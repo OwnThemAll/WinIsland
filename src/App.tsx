@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Settings2, Wifi, X } from "lucide-react";
 
 type ClockParts = { time: string; date: string };
+type BatteryStatus = { percentage: number | null; state: string };
 
 function getClock(): ClockParts {
   const now = new Date();
@@ -17,10 +19,31 @@ export default function App() {
   const [expanded, setExpanded] = useState(false);
   const [clock, setClock] = useState(getClock);
   const [activeTab, setActiveTab] = useState<"overview" | "tools">("overview");
+  const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
+  const [online, setOnline] = useState(navigator.onLine);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(getClock()), 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const refreshBattery = () => {
+      void invoke<BatteryStatus>("get_battery_status")
+        .then(setBattery)
+        .catch(() => setBattery({ percentage: null, state: "Unavailable" }));
+    };
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+    refreshBattery();
+    const timer = window.setInterval(refreshBattery, 30000);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -97,14 +120,14 @@ export default function App() {
                 <div className="widget-card">
                   <div className="widget-icon green"><Wifi size={17} /></div>
                   <span className="widget-label">CONNECTION</span>
-                  <strong>Online</strong>
-                  <small>Network status preview</small>
+                  <strong>{online ? "Online" : "Offline"}</strong>
+                  <small>Network connection</small>
                 </div>
                 <div className="widget-card">
                   <div className="widget-icon blue"><Battery size={17} /></div>
                   <span className="widget-label">POWER</span>
-                  <strong>Ready</strong>
-                  <small>Battery integration next</small>
+                  <strong>{battery.percentage === null ? "—" : String(battery.percentage) + "%"}</strong>
+                  <small>{battery.state === "Unavailable" ? "Battery unavailable" : battery.state}</small>
                 </div>
               </div>
               <div className="now-playing">
