@@ -35,6 +35,7 @@
     "active": true,
     "targets": ["nsis", "msi"],
     "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": {
         "displayLanguageSelector": false
       }
