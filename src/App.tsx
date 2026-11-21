@@ -6,28 +6,42 @@ import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Settin
 
 type ClockParts = { time: string; date: string };
 type BatteryStatus = { percentage: number | null; state: string };
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean };
+const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true };
 
-function getClock(): ClockParts {
+function loadPreferences(): Preferences {
+  try {
+    const saved = localStorage.getItem("winisland.preferences");
+    return saved ? { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) } : DEFAULT_PREFERENCES;
+  } catch { return DEFAULT_PREFERENCES; }
+}
+
+function getClock(clock24Hour: boolean): ClockParts {
   const now = new Date();
   return {
-    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24Hour }),
     date: now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
   };
 }
 
 export default function App() {
   const [expanded, setExpanded] = useState(false);
-  const [clock, setClock] = useState(getClock);
-  const [activeTab, setActiveTab] = useState<"overview" | "tools">("overview");
+  const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const [clock, setClock] = useState(() => getClock(preferences.clock24Hour));
+  const [activeTab, setActiveTab] = useState<"overview" | "tools" | "settings">("overview");
   const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
   const [online, setOnline] = useState(navigator.onLine);
   const [focusMode, setFocusMode] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(getClock()), 1000);
+    const timer = window.setInterval(() => setClock(getClock(preferences.clock24Hour)), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [preferences.clock24Hour]);
+
+  useEffect(() => {
+    localStorage.setItem("winisland.preferences", JSON.stringify(preferences));
+  }, [preferences]);
 
   useEffect(() => {
     const refreshBattery = () => {
@@ -84,7 +98,7 @@ export default function App() {
     <main className={`desktop-shell ${expanded ? "is-expanded" : ""}`}>
       <section
         className="island"
-        onMouseEnter={() => setExpanded(true)}
+        onMouseEnter={() => { if (preferences.expandOnHover) setExpanded(true); }}
         onMouseLeave={() => setExpanded(false)}
         aria-label="WinIsland"
       >
@@ -110,6 +124,7 @@ export default function App() {
           <div className="tab-row">
             <button className={activeTab === "overview" ? "tab active" : "tab"} onClick={() => setActiveTab("overview")}>Overview</button>
             <button className={activeTab === "tools" ? "tab active" : "tab"} onClick={() => setActiveTab("tools")}>Quick tools</button>
+            <button className={activeTab === "settings" ? "tab active" : "tab"} onClick={() => setActiveTab("settings")}>Settings</button>
           </div>
 
           {activeTab === "overview" ? (
@@ -148,19 +163,26 @@ export default function App() {
                 <span className="coming-pill">SOON</span>
               </div>
             </>
-          ) : (
+          ) : activeTab === "tools" ? (
             <div className="tools-grid">
               <button className="tool-tile"><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
               <button className="tool-tile" onClick={() => void enableNotifications()}><Bell size={19} /><span>Notifications</span><small>{notificationStatus}</small></button>
               <button className={`tool-tile ${focusMode ? "enabled" : ""}`} onClick={() => setFocusMode(value => !value)}><Moon size={19} /><span>Focus mode</span><small>{focusMode ? "Enabled" : "Disabled"}</small></button>
               <button className="tool-tile"><Settings2 size={19} /><span>Preferences</span><small>Coming soon</small></button>
             </div>
+          ) : (
+            <div className="settings-list">
+              <div className="settings-row"><div className="settings-copy"><strong>24-hour clock</strong><span>Use 14:30 instead of 2:30 PM</span></div><button className={`setting-switch ${preferences.clock24Hour ? "on" : ""}`} role="switch" aria-checked={preferences.clock24Hour} onClick={() => setPreferences(value => ({ ...value, clock24Hour: !value.clock24Hour }))}><span /></button></div>
+              <div className="settings-row"><div className="settings-copy"><strong>Expand on hover</strong><span>Open the island when the pointer enters it</span></div><button className={`setting-switch ${preferences.expandOnHover ? "on" : ""}`} role="switch" aria-checked={preferences.expandOnHover} onClick={() => setPreferences(value => ({ ...value, expandOnHover: !value.expandOnHover }))}><span /></button></div>
+              <div className="settings-row"><div className="settings-copy"><strong>Keyboard hint</strong><span>Show the Ctrl + ↓ shortcut hint</span></div><button className={`setting-switch ${preferences.showShortcutHint ? "on" : ""}`} role="switch" aria-checked={preferences.showShortcutHint} onClick={() => setPreferences(value => ({ ...value, showShortcutHint: !value.showShortcutHint }))}><span /></button></div>
+              <div className="settings-note">Preferences are saved automatically on this device.</div>
+            </div>
           )}
 
           <div className="panel-footer"><span><span className="footer-dot" /> ALL SYSTEMS READY</span><span>WINISLAND 0.1.0</span></div>
         </div>
       </section>
-      <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>
+      {preferences.showShortcutHint && <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>}
     </main>
   );
 }
