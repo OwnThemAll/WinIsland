@@ -14,7 +14,7 @@ fn get_battery_status() -> BatteryStatus {
     let mut batteries = match manager.batteries() { Ok(batteries) => batteries, Err(_) => return unavailable() };
     match batteries.next() {
         Some(Ok(battery)) => BatteryStatus {
-            percentage: Some((battery.state_of_charge().value * 100.0).round().clamp(0.0, 100.0) as u8),
+            percentage: Some(battery.state_of_charge().get::<battery::units::ratio::percent>().round().clamp(0.0, 100.0) as u8),
             state: format!("{:?}", battery.state()),
         },
         _ => unavailable(),
