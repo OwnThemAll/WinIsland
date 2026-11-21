@@ -1,7 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
 :root {
-  font-family: "DM Sans", "Segoe UI", sans-serif;
+  font-family: "Segoe UI", Arial, sans-serif;
   color: #f6f5fa;
   background: transparent;
   font-synthesis: none;
@@ -22,14 +20,14 @@ button { color: inherit; font: inherit; }
 .brand-mark { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(145deg,#a78bfa,#6d4aff); box-shadow: 0 0 22px rgba(139,92,246,.32); }
 .brand-mark span { width: 10px; height: 10px; border: 2px solid white; border-radius: 4px; transform: rotate(45deg); }
 .compact-center { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.compact-title { font-family: "Space Grotesk", sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.compact-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .compact-subtitle { color: #85838e; font-size: 10px; }
 .compact-right { display: flex; align-items: center; gap: 7px; color: #c9c5d3; font-size: 11px; font-variant-numeric: tabular-nums; }
 .live-dot, .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: #6ee7ad; box-shadow: 0 0 10px rgba(110,231,173,.65); }
 .expand-chevron { color: #777480; transition: transform .3s ease; }
 .expand-chevron.turned { transform: rotate(180deg); }
 .panel { display: grid; grid-template-rows: 0fr; max-height: 0; opacity: 0; padding: 0 20px; pointer-events: none; transition: max-height .45s cubic-bezier(.2,.8,.2,1), opacity .25s ease, padding .35s ease; }
-.is-expanded .panel { max-height: 520px; opacity: 1; padding: 4px 20px 17px; pointer-events: auto; }
+.is-expanded .panel { grid-template-rows: 1fr; max-height: 520px; opacity: 1; padding: 4px 20px 17px; pointer-events: auto; }
 .panel-topline { display: flex; justify-content: space-between; align-items: center; padding: 8px 1px 13px; }
 .eyebrow, .widget-label { color: #777382; font-size: 9px; font-weight: 700; letter-spacing: .14em; }
 .panel-date { margin-top: 5px; font-family: "Space Grotesk", sans-serif; font-size: 17px; font-weight: 600; }
