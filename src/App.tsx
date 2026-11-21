@@ -21,6 +21,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"overview" | "tools">("overview");
   const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
   const [online, setOnline] = useState(navigator.onLine);
+  const [focusMode, setFocusMode] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(getClock()), 1000);
@@ -65,6 +67,19 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const enableNotifications = async () => {
+    if (!("Notification" in window)) {
+      setNotificationStatus("Not supported on this system");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      setNotificationStatus("Enabled");
+      new Notification("WinIsland", { body: "Desktop notifications are enabled." });
+    } else {
+      setNotificationStatus(permission === "denied" ? "Blocked in Windows settings" : "Not enabled");
+    }
+  };
   return (
     <main className={`desktop-shell ${expanded ? "is-expanded" : ""}`}>
       <section
@@ -136,8 +151,8 @@ export default function App() {
           ) : (
             <div className="tools-grid">
               <button className="tool-tile"><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
-              <button className="tool-tile"><Bell size={19} /><span>Notifications</span><small>Coming soon</small></button>
-              <button className="tool-tile"><Moon size={19} /><span>Focus mode</span><small>Coming soon</small></button>
+              <button className="tool-tile" onClick={() => void enableNotifications()}><Bell size={19} /><span>Notifications</span><small>{notificationStatus}</small></button>
+              <button className={`tool-tile ${focusMode ? "enabled" : ""}`} onClick={() => setFocusMode(value => !value)}><Moon size={19} /><span>Focus mode</span><small>{focusMode ? "Enabled" : "Disabled"}</small></button>
               <button className="tool-tile"><Settings2 size={19} /><span>Preferences</span><small>Coming soon</small></button>
             </div>
           )}
