@@ -27,7 +27,10 @@ export default function App() {
     const resizeIsland = async () => {
       const window = getCurrentWindow();
       await window.setSize(new LogicalSize(564, expanded ? 520 : 104));
-      const x = Math.max(0, Math.round((screen.width - 564) / 2));
+      const monitor = await window.currentMonitor();
+      const scale = monitor?.scaleFactor ?? 1;
+      const monitorWidth = monitor ? monitor.size.width / scale : screen.width;
+      const x = Math.max(0, Math.round((monitorWidth - 564) / 2));
       await window.setPosition(new LogicalPosition(x, 8));
     };
     void resizeIsland();
