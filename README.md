@@ -4,7 +4,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Current milestone
 
-The first milestone is a lightweight, always-on-top island shell with an animated compact state and an expandable quick panel. Native Windows integrations will be added incrementally.
+The first milestone is a lightweight, always-on-top island shell with an animated compact state and an expandable quick panel. The current prototype includes live clock, network state, native battery status, a basic notification permission flow, and a local Focus mode toggle. Media-session controls and deeper Windows integrations are still in development.
 
 ## Requirements
 
