@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Settings2, Wifi, X } from "lucide-react";
+
+type ClockParts = { time: string; date: string };
+
+function getClock(): ClockParts {
+  const now = new Date();
+  return {
+    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    date: now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
+  };
+}
+
+export default function App() {
+  const [expanded, setExpanded] = useState(false);
+  const [clock, setClock] = useState(getClock);
+  const [activeTab, setActiveTab] = useState<"overview" | "tools">("overview");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(getClock()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+      if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") setExpanded(value => !value);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  return (
+    <main className={`desktop-shell ${expanded ? "is-expanded" : ""}`}>
+      <section
+        className="island"
+        onMouseEnter={() => setExpanded(true)}
+        onMouseLeave={() => setExpanded(false)}
+        aria-label="WinIsland"
+      >
+        <button className="island-compact" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
+          <span className="brand-mark"><span /></span>
+          <span className="compact-center">
+            <span className="compact-title">WinIsland</span>
+            <span className="compact-subtitle">Your desktop, in focus</span>
+          </span>
+          <span className="compact-right"><span className="live-dot" />{clock.time}</span>
+          <ChevronDown className={`expand-chevron ${expanded ? "turned" : ""}`} size={15} />
+        </button>
+
+        <div className="panel" aria-hidden={!expanded}>
+          <div className="panel-topline">
+            <div>
+              <div className="eyebrow">WINISLAND DESKTOP</div>
+              <div className="panel-date">{clock.date}</div>
+            </div>
+            <button className="icon-button close-button" onClick={() => setExpanded(false)} aria-label="Close panel"><X size={16} /></button>
+          </div>
+
+          <div className="tab-row">
+            <button className={activeTab === "overview" ? "tab active" : "tab"} onClick={() => setActiveTab("overview")}>Overview</button>
+            <button className={activeTab === "tools" ? "tab active" : "tab"} onClick={() => setActiveTab("tools")}>Quick tools</button>
+          </div>
+
+          {activeTab === "overview" ? (
+            <>
+              <div className="welcome-card">
+                <div className="welcome-copy">
+                  <span className="eyebrow">A LITTLE MORE ROOM</span>
+                  <strong>Everything at a glance.</strong>
+                  <span>Your new desktop companion is ready.</span>
+                </div>
+                <div className="orbital-art"><span /><i /><b /></div>
+              </div>
+              <div className="widget-grid">
+                <div className="widget-card">
+                  <div className="widget-icon purple"><CalendarDays size={17} /></div>
+                  <span className="widget-label">TODAY</span>
+                  <strong>{new Date().getDate()}</strong>
+                  <small>{new Date().toLocaleDateString([], { month: "long" })}</small>
+                </div>
+                <div className="widget-card">
+                  <div className="widget-icon green"><Wifi size={17} /></div>
+                  <span className="widget-label">CONNECTION</span>
+                  <strong>Online</strong>
+                  <small>Network status preview</small>
+                </div>
+                <div className="widget-card">
+                  <div className="widget-icon blue"><Battery size={17} /></div>
+                  <span className="widget-label">POWER</span>
+                  <strong>Ready</strong>
+                  <small>Battery integration next</small>
+                </div>
+              </div>
+              <div className="now-playing">
+                <div className="album-art"><Music2 size={19} /></div>
+                <div className="track-copy"><strong>Music activity</strong><span>Media integration coming soon</span></div>
+                <span className="coming-pill">SOON</span>
+              </div>
+            </>
+          ) : (
+            <div className="tools-grid">
+              <button className="tool-tile"><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
+              <button className="tool-tile"><Bell size={19} /><span>Notifications</span><small>Coming soon</small></button>
+              <button className="tool-tile"><Moon size={19} /><span>Focus mode</span><small>Coming soon</small></button>
+              <button className="tool-tile"><Settings2 size={19} /><span>Preferences</span><small>Coming soon</small></button>
+            </div>
+          )}
+
+          <div className="panel-footer"><span><span className="footer-dot" /> ALL SYSTEMS READY</span><span>WINISLAND 0.1.0</span></div>
+        </div>
+      </section>
+      <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>
+    </main>
+  );
+}
