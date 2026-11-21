@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
+import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Settings2, Wifi, X } from "lucide-react";
 
 type ClockParts = { time: string; date: string };
@@ -27,12 +27,8 @@ export default function App() {
     const resizeIsland = async () => {
       const window = getCurrentWindow();
       await window.setSize(new LogicalSize(564, expanded ? 520 : 104));
-      const monitor = await window.primaryMonitor();
-      if (monitor) {
-        const scale = monitor.scaleFactor;
-        const x = Math.max(0, Math.round((monitor.size.width - 564 * scale) / 2));
-        await window.setPosition(new PhysicalPosition(x, Math.round(8 * scale)));
-      }
+      const x = Math.max(0, Math.round((screen.width - 564) / 2));
+      await window.setPosition(new LogicalPosition(x, 8));
     };
     void resizeIsland();
   }, [expanded]);
