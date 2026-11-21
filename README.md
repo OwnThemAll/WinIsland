@@ -8,10 +8,14 @@ The first milestone is a lightweight, always-on-top island shell with an animate
 
 ## Requirements
 
-- Windows 10/11
-- Node.js 20+
+### For developers
+- Node.js 20+ and npm
 - Rust stable with the MSVC toolchain
-- WebView2 Runtime (normally included with Windows 11)
+- WebView2 Runtime for running the app locally on Windows
+
+### For users
+- Windows 10 or Windows 11 (64-bit)
+- WebView2 Runtime. The Windows installer is configured to download and run Microsoft's WebView2 bootstrapper if the runtime is missing. Node.js and Rust are **not** required to install or run WinIsland.
 
 ## Development
 
