@@ -31,7 +31,6 @@ mod platform {
     use super::MediaSession;
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use windows::{
-        core::init_mta,
         Media::Control::{
             GlobalSystemMediaTransportControlsSession,
             GlobalSystemMediaTransportControlsSessionManager,
@@ -41,7 +40,7 @@ mod platform {
     };
 
     fn current_session() -> Result<GlobalSystemMediaTransportControlsSession, String> {
-        init_mta().map_err(|error| error.to_string())?;
+        windows_core::init_mta().map_err(|error| error.to_string())?;
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| error.to_string())?
             .join()
@@ -116,11 +115,11 @@ mod platform {
     pub fn control(action: &str) -> Result<bool, String> {
         let session = current_session()?;
         let operation = match action {
-            "toggle" => session.TryTogglePlayPause(),
-            "next" => session.TrySkipNext(),
-            "previous" => session.TrySkipPrevious(),
-            "play" => session.TryPlay(),
-            "pause" => session.TryPause(),
+            "toggle" => session.TryTogglePlayPauseAsync(),
+            "next" => session.TrySkipNextAsync(),
+            "previous" => session.TrySkipPreviousAsync(),
+            "play" => session.TryPlayAsync(),
+            "pause" => session.TryPauseAsync(),
             _ => return Err("Unsupported media action".to_string()),
         }
         .map_err(|error| error.to_string())?;
