@@ -2,10 +2,6 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-## Current milestone
-
-The first milestone is a lightweight, always-on-top island shell with an animated compact state and an expandable quick panel. The current prototype includes a live clock, network state, native battery status, a notification permission flow, a local Focus mode toggle, and a Preferences tab. Preferences are persisted locally and currently control 12/24-hour time, expand-on-hover behavior, and the keyboard shortcut hint. Media-session controls, startup integration, and deeper Windows integrations are still in development.
-
 ## Requirements
 
 ### For developers
@@ -15,7 +11,7 @@ The first milestone is a lightweight, always-on-top island shell with an animate
 
 ### For users
 - Windows 10 or Windows 11 (64-bit)
-- WebView2 Runtime. The Windows installer is configured to download and run Microsoft's WebView2 bootstrapper if the runtime is missing. Node.js and Rust are **not** required to install or run WinIsland.
+- WebView2 Runtime. 
 
 ## Current feature status
 
