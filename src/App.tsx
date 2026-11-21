@@ -99,7 +99,7 @@ export default function App() {
       <section
         className="island"
         onMouseEnter={() => { if (preferences.expandOnHover) setExpanded(true); }}
-        onMouseLeave={() => setExpanded(false)}
+        onMouseLeave={() => { if (preferences.expandOnHover) setExpanded(false); }}
         aria-label="WinIsland"
       >
         <button className="island-compact" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
