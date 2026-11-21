@@ -63,6 +63,8 @@ button { color: inherit; font: inherit; }
 .tool-tile svg { grid-row: span 2; }
 .tool-tile span { color: #e7e4ed; font-size: 11px; }
 .tool-tile small { margin-top: 3px; color: #777481; font-size: 9px; }
+.tool-tile.enabled { border-color: rgba(110,231,173,.25); background: rgba(110,231,173,.07); }
+.tool-tile.enabled small { color: #86efac; }
 .panel-footer { display: flex; justify-content: space-between; margin-top: 15px; padding: 11px 1px 0; border-top: 1px solid rgba(255,255,255,.06); color: #696673; font-size: 8px; font-weight: 700; letter-spacing: .1em; }
 .panel-footer > span:first-child { display: flex; align-items: center; gap: 7px; }
 .footer-dot { width: 5px; height: 5px; }
