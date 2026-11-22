@@ -16,13 +16,14 @@ Last reviewed: 2026-11-23
 - Added the eight-tab desktop panel: media home, clipboard, AI chat shell, notes, timer, weather, system, and appearance.
 - Replaced the compact header logo with current track artwork when available.
 - Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
-- Added manually selected weather locations using Open-Meteo geocoding and forecast APIs.
+- Added manually selected weather locations using Open-Meteo geocoding and forecast APIs, with a 15-second request deadline, cancellation of superseded searches, safe unmount cleanup, and validation of geocoding/forecast response fields.
 - Added weather condition labels and matching icons based on the WMO weather code.
 - Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates; storage reads and writes now fail safely when WebView storage is unavailable or full.
 - Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
 - Added Escape and Ctrl+Down panel shortcuts.
 - Reworked the timer to count against an absolute deadline, so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes.
-- Added periodic battery status refresh.
+- Added periodic battery status refresh with a guard against overlapping native reads and state updates after unmount.
+- Hardened weather requests against slow or malformed API responses; a timed-out lookup now shows a recoverable message instead of leaving the weather panel busy.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
 - Cached the last valid media snapshot so a temporarily busy Windows media provider does not blank the player UI.
 - Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
