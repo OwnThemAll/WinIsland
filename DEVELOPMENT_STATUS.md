@@ -19,6 +19,7 @@ Last reviewed: 2026-11-22
 - Implemented Windows System Media Transport Controls session reading and play/pause/previous/next commands.
 - Added current track, artist, source app, optional artwork, and transport controls to the frontend.
 - Preserved and merged the existing preferences/settings UI.
+- Disabled unfinished Command bar and Focus mode tiles so preview controls no longer appear operational when they are placeholders.
 - Removed the duplicate Windows workflow and retained the canonical `windows-build.yml`.
 - Synced the feature branch with the latest `main`.
 - Verified successful Windows x64 CI run #44966557009 (commit `2090ff7b2e85cdd300484dcd7cdc3c3a8e08fcaf`).
@@ -31,6 +32,7 @@ Last reviewed: 2026-11-22
 - [x] Windows x64 compile and bundle completed in GitHub Actions.
 - [x] NSIS EXE installer artifact uploaded.
 - [x] MSI installer artifact uploaded.
+- [x] Unfinished quick-tool placeholders are visibly disabled.
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
 - [ ] Verify media metadata and playback controls against supported media apps.
@@ -41,7 +43,7 @@ Last reviewed: 2026-11-22
 
 1. Run a real-device smoke test using the generated EXE or MSI.
 2. Fix any runtime or installation issues found during that test.
-3. Audit startup behavior, notification permission handling, and the current placeholder quick tools.
+3. Audit startup behavior, notification permission handling, and decide which quick tools should be implemented next.
 4. Add automated frontend/Rust checks where practical.
 5. Merge PR #1 only after the build remains green and the implementation has been reviewed.
 6. Publish the first test release only after installation and runtime validation on Windows 10/11.
