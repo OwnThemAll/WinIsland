@@ -55,7 +55,7 @@
 
 
 /* WinIsland compact-scale redesign and theme system */
-.island{width:640px;transform:scale(.5);transform-origin:top center}
+.island{width:640px;flex:0 0 640px;transform:scale(.5);transform-origin:top center}
 .desktop-shell{padding-top:4px}
 .island-compact{height:76px}
 .is-expanded .panel{max-height:610px}
