@@ -70,7 +70,7 @@ pub fn run() {
         })
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, quit_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
