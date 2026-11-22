@@ -238,7 +238,7 @@ export default function App() {
     const value = chatInput.trim(); if (!value) return;
     setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено в локальной истории; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
   };
-  useEffect(() => () => { weatherRequest.current?.abort(); }, []);
+  useEffect(() => () => { weatherRequest.current?.abort(); weatherRequest.current = null; }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
     if (!query) { setWeather("Сначала введи город или населённый пункт."); return; }
@@ -254,7 +254,7 @@ export default function App() {
       const geo: unknown = await geoResponse.json();
       const results = geo && typeof geo === "object" && "results" in geo ? (geo as { results?: unknown }).results : null;
       const place = Array.isArray(results) ? results[0] as { name?: unknown; admin1?: unknown; country?: unknown; latitude?: unknown; longitude?: unknown } | undefined : undefined;
-      if (!place || typeof place.name !== "string" || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+      if (!place || typeof place.name !== "string" || typeof place.latitude !== "number" || !Number.isFinite(place.latitude) || typeof place.longitude !== "number" || !Number.isFinite(place.longitude)) {
         if (!controller.signal.aborted && weatherRequest.current === controller) setWeather("Место не найдено. Проверь название и попробуй ещё раз.");
         return;
       }
