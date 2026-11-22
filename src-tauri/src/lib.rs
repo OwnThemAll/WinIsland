@@ -59,7 +59,6 @@ fn audio_endpoint() -> Result<windows::Win32::Media::Audio::Endpoints::IAudioEnd
         eMultimedia, eRender, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator,
     };
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
-    let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
     let enumerator: IMMDeviceEnumerator = unsafe {
         CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
     }.map_err(|error| error.to_string())?;
@@ -73,7 +72,7 @@ fn audio_endpoint() -> Result<windows::Win32::Media::Audio::Endpoints::IAudioEnd
 #[tauri::command]
 fn get_system_volume() -> Result<f32, String> {
     #[cfg(target_os = "windows")]
-    { return unsafe { audio_endpoint()?.GetMasterVolumeLevelScalar() }.map_err(|error| error.to_string()); }
+    { let _com = windows_core::init_mta().map_err(|error| error.to_string())?; return unsafe { audio_endpoint()?.GetMasterVolumeLevelScalar() }.map_err(|error| error.to_string()); }
     #[cfg(not(target_os = "windows"))]
     { Err("System volume is available on Windows only".to_string()) }
 }
@@ -84,6 +83,7 @@ fn set_system_volume(level: f32) -> Result<f32, String> {
     let level = level.clamp(0.0, 1.0);
     #[cfg(target_os = "windows")]
     {
+        let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
         unsafe { audio_endpoint()?.SetMasterVolumeLevelScalar(level, std::ptr::null()) }
             .map_err(|error| error.to_string())?;
         Ok(level)
