@@ -34,6 +34,7 @@ impl MediaSession {
 mod platform {
     use super::MediaSession;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Mutex, OnceLock};
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use windows::{
         Media::Control::{
@@ -45,6 +46,37 @@ mod platform {
     };
 
     static REFRESH_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
+    static CONTROL_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
+    static LAST_SESSION: OnceLock<Mutex<MediaSession>> = OnceLock::new();
+    static THUMBNAIL_CACHE: OnceLock<Mutex<Option<(String, Option<String>)>>> = OnceLock::new();
+
+    fn last_snapshot() -> MediaSession {
+        LAST_SESSION.get_or_init(|| Mutex::new(MediaSession::unavailable()))
+            .lock().map(|session| session.clone()).unwrap_or_else(|_| MediaSession::unavailable())
+    }
+
+    fn store_snapshot(session: &MediaSession) {
+        if let Ok(mut cached) = LAST_SESSION.get_or_init(|| Mutex::new(MediaSession::unavailable())).lock() {
+            *cached = session.clone();
+        }
+    }
+
+    fn cached_thumbnail(
+        properties: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties,
+        key: &str,
+    ) -> Option<String> {
+        let cache = THUMBNAIL_CACHE.get_or_init(|| Mutex::new(None));
+        if let Ok(cached) = cache.lock() {
+            if let Some((cached_key, thumbnail)) = cached.as_ref() {
+                if cached_key == key { return thumbnail.clone(); }
+            }
+        }
+        let thumbnail = thumbnail_data_uri(properties);
+        if let Ok(mut cached) = cache.lock() {
+            *cached = Some((key.to_string(), thumbnail.clone()));
+        }
+        thumbnail
+    }
 
     struct RefreshGuard;
 
@@ -91,7 +123,7 @@ mod platform {
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
-            return MediaSession::unavailable();
+            return last_snapshot();
         }
         let _refresh_guard = RefreshGuard;
 
@@ -137,23 +169,39 @@ mod platform {
             (position.max(0.0), duration.max(0.0))
         }).unwrap_or((0.0, 0.0));
 
-        MediaSession {
+        let title = properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default();
+        let artist = properties.Artist().map(|value| value.to_string_lossy()).unwrap_or_default();
+        let album = properties.AlbumTitle().map(|value| value.to_string_lossy()).unwrap_or_default();
+        let app_id = session.SourceAppUserModelId().map(|value| value.to_string_lossy()).unwrap_or_default();
+        let thumbnail_key = format!("{app_id}\u{1f}{title}\u{1f}{artist}\u{1f}{album}");
+        let result = MediaSession {
             available: true,
-            title: properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default(),
-            artist: properties.Artist().map(|value| value.to_string_lossy()).unwrap_or_default(),
-            album: properties.AlbumTitle().map(|value| value.to_string_lossy()).unwrap_or_default(),
-            app_id: session.SourceAppUserModelId().map(|value| value.to_string_lossy()).unwrap_or_default(),
+            title,
+            artist,
+            album,
+            app_id,
             playback_state,
-            thumbnail: thumbnail_data_uri(&properties),
+            thumbnail: cached_thumbnail(&properties, &thumbnail_key),
             position_seconds,
             duration_seconds,
-        }
+        };
+        store_snapshot(&result);
+        result
     }
 
     pub fn control(action: &str) -> Result<bool, String> {
         if !matches!(action, "toggle" | "next" | "previous" | "play" | "pause") {
             return Err("Unsupported media action".to_string());
         }
+
+        if CONTROL_IN_PROGRESS.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+            return Err("A media command is already in progress".to_string());
+        }
+        struct ControlGuard;
+        impl Drop for ControlGuard {
+            fn drop(&mut self) { CONTROL_IN_PROGRESS.store(false, Ordering::Release); }
+        }
+        let _control_guard = ControlGuard;
 
         // The apartment must outlive the session and the async transport call.
         let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
