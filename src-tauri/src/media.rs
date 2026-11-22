@@ -96,12 +96,22 @@ mod platform {
         }
     }
 
-    fn current_session() -> Result<GlobalSystemMediaTransportControlsSession, String> {
+    fn current_session() -> Result<Option<GlobalSystemMediaTransportControlsSession>, String> {
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| error.to_string())?
             .join()
             .map_err(|error| error.to_string())?;
-        manager.GetCurrentSession().map_err(|error| error.to_string())
+
+        // GetSessions distinguishes a confirmed empty session list from a
+        // transient failure to resolve the OS-selected current session.
+        let sessions = manager.GetSessions().map_err(|error| error.to_string())?;
+        if sessions.Size().map_err(|error| error.to_string())? == 0 {
+            return Ok(None);
+        }
+
+        manager.GetCurrentSession()
+            .map(Some)
+            .map_err(|error| error.to_string())
     }
 
     fn thumbnail_data_uri(
@@ -145,8 +155,16 @@ mod platform {
         };
 
         let session = match current_session() {
-            Ok(session) => session,
-            Err(_) => return MediaSession::unavailable(),
+            Ok(Some(session)) => session,
+            Ok(None) => {
+                let unavailable = MediaSession::unavailable();
+                store_snapshot(&unavailable);
+                return unavailable;
+            }
+            // A manager or current-session lookup failure is transient; do
+            // not clear a previously valid track unless the session list
+            // was successfully read and confirmed empty.
+            Err(_) => return last_snapshot(),
         };
 
         let properties = match session.TryGetMediaPropertiesAsync().and_then(|operation| {
@@ -218,7 +236,8 @@ mod platform {
 
         // The apartment must outlive the session and the async transport call.
         let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
-        let session = current_session()?;
+        let session = current_session()?
+            .ok_or_else(|| "No active media session".to_string())?;
         let operation = match action {
             "toggle" => session.TryTogglePlayPauseAsync(),
             "next" => session.TrySkipNextAsync(),
