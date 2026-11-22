@@ -2,13 +2,13 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default capabilities for the WinIsland desktop window",
-  "windows": [
-    "main"
-  ],
+  "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-set-size",
     "core:window:allow-set-position",
-    "autostart:default"
+    "core:window:allow-start-dragging",
+    "autostart:default",
+    "clipboard-manager:allow-read-text"
   ]
 }
