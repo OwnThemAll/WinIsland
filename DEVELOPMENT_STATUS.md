@@ -24,9 +24,12 @@ Last reviewed: 2026-11-23
 - Added Escape and Ctrl+Down panel shortcuts.
 - Kept the timer deadline-based so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes. Notes and timer are presented together in one split-screen tab.
 - Added periodic battery status refresh with a guard against overlapping native reads and state updates after unmount.
+- Moved battery hardware reads to a bounded blocking worker so slow device queries do not run on Tauri's UI thread.
 - Hardened weather requests against slow or malformed API responses; a timed-out lookup now shows a recoverable message instead of leaving the weather panel busy.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
 - Cached the last valid media snapshot so a temporarily busy Windows media provider does not blank the player UI.
+- Preserved the last valid frontend media snapshot when a transient Tauri bridge timeout occurs; a confirmed empty session still clears it.
+- Added explicit image-read error handling and data-URI validation for custom wallpapers, and reset the file picker so the same image can be selected again.
 - Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
 - Added a native guard against overlapping playback-control commands.
 - Moved Windows Core Audio volume reads and writes to bounded `spawn_blocking` workers so COM initialization and endpoint calls do not block Tauri's UI thread.
