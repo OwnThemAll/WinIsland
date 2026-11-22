@@ -4,7 +4,8 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Branding
 
-- The application mark, browser icon and Windows executable icon use the supplied four-point WinIsland logo.
+- The application mark, browser icon and Windows executable icon use the WinIsland logo.
+- The compact island uses the current media artwork when a Windows media session provides it.
 
 ## Requirements
 
@@ -19,19 +20,29 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Current feature status
 
-- [x] Animated compact island and expandable panel
+- [x] Compact draggable island with expandable panel and smooth transitions
+- [x] Eight sections: media, clipboard, AI chat interface, notes, timer, weather, system and appearance
 - [x] Live clock and date
-- [x] Network connectivity indicator
-- [x] Native battery status when hardware exposes it
-- [x] Quick tools: notification permission
-- [ ] Command bar and Focus mode (planned)
-- [x] Persistent local preferences (clock format, hover behavior, shortcut hint, accent color)
-- [x] Appearance accents: violet, blue, teal and rose
-- [x] Windows media session integration and playback controls
-- [x] Optional launch at Windows startup (user-controlled)
+- [x] Windows media-session metadata, artwork and playback controls
+- [x] Network connectivity and battery indicators
+- [x] Text clipboard history while the app is running
+- [x] Local notes and preferences
+- [x] Manually selected weather location and current forecast through Open-Meteo
+- [x] Appearance accents, custom image/GIF background and 24-hour clock option
+- [x] Optional launch at Windows startup
 - [x] Windows notification-area icon with Show/Hide and Quit actions
-- [ ] Expanded appearance settings (additional themes and layout options)
-- [ ] Release installer validation on Windows 10/11
+- [x] Escape and Ctrl+Down shortcuts
+- [ ] AI provider connection (the current chat is a local UI shell)
+- [ ] Bluetooth connected-device enumeration
+- [ ] Latest-commit Windows installer validation and real-device smoke tests
+
+## Data and limitations
+
+- Notes, clipboard history, preferences, selected weather location and island position are stored locally in the app's WebView storage.
+- Clipboard history stores text only and is collected while WinIsland is running.
+- Weather uses the city or settlement entered by the user; Windows location services are not accessed.
+- AI chat does not send messages to an AI service until a provider integration is configured.
+- Media controls depend on the active player's Windows System Media Transport Controls support.
 
 ## Development
 
