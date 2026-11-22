@@ -70,23 +70,49 @@ fn audio_endpoint() -> Result<windows::Win32::Media::Audio::Endpoints::IAudioEnd
 }
 
 #[tauri::command]
-fn get_system_volume() -> Result<f32, String> {
+async fn get_system_volume() -> Result<f32, String> {
     #[cfg(target_os = "windows")]
-    { let _com = windows_core::init_mta().map_err(|error| error.to_string())?; return unsafe { audio_endpoint()?.GetMasterVolumeLevelScalar() }.map_err(|error| error.to_string()); }
+    {
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            tauri::async_runtime::spawn_blocking(|| {
+                // Core Audio COM objects must be created and used on the same
+                // worker thread, not on Tauri's UI thread.
+                let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
+                unsafe { audio_endpoint()?.GetMasterVolumeLevelScalar() }
+                    .map_err(|error| error.to_string())
+            }),
+        ).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err("Reading system volume timed out".to_string()),
+        }
+    }
     #[cfg(not(target_os = "windows"))]
     { Err("System volume is available on Windows only".to_string()) }
 }
 
 #[tauri::command]
-fn set_system_volume(level: f32) -> Result<f32, String> {
+async fn set_system_volume(level: f32) -> Result<f32, String> {
     if !level.is_finite() { return Err("Volume must be a finite number".to_string()); }
     let level = level.clamp(0.0, 1.0);
     #[cfg(target_os = "windows")]
     {
-        let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
-        unsafe { audio_endpoint()?.SetMasterVolumeLevelScalar(level, std::ptr::null()) }
-            .map_err(|error| error.to_string())?;
-        Ok(level)
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            tauri::async_runtime::spawn_blocking(move || {
+                // Keep COM initialization, endpoint lookup and the write on
+                // one blocking worker so the WebView remains responsive.
+                let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
+                unsafe { audio_endpoint()?.SetMasterVolumeLevelScalar(level, std::ptr::null()) }
+                    .map_err(|error| error.to_string())?;
+                Ok(level)
+            }),
+        ).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err("Changing system volume timed out".to_string()),
+        }
     }
     #[cfg(not(target_os = "windows"))]
     { let _ = level; Err("System volume is available on Windows only".to_string()) }
