@@ -5,7 +5,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ## Branding
 
 - The application mark, browser icon and Windows executable icon use the WinIsland logo.
-- The compact island uses the current media artwork when a Windows media session provides it.
+- The compact island uses current media artwork when a Windows media session provides it.
 
 ## Requirements
 
@@ -20,30 +20,37 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Current feature status
 
-- [x] Compact draggable island with expandable panel and smooth transitions
-- [x] Eight sections: media, clipboard, AI chat interface, notes, timer, weather, system and appearance
+- [x] Compact draggable island with an expandable panel, glass blur and smooth transitions
+- [x] Seven sections: media and shortcuts, clipboard, local AI chat shell, combined notes/timer, weather, system, and appearance
 - [x] Live clock and date
-- [x] Windows media-session metadata, cached artwork, guarded playback controls and smoothed progress display
-- [x] Network connectivity and battery indicators
+- [x] Windows media metadata, cached artwork, play/pause/next/previous controls and smoothed timeline display
+- [x] Spotify and browser-media activity labels (browser sessions are currently labeled YouTube)
+- [x] Windows master-output volume control
+- [x] Network connectivity and battery indicators in the system section
 - [x] Manual text clipboard capture and optional background history (off by default)
-- [x] Local notes and preferences
-- [x] Manually selected weather location and current forecast through Open-Meteo, with request timeout, cancellation and response validation
-- [x] Appearance accents, custom image/GIF background and 24-hour clock option
+- [x] Local notes, timer, shortcuts, and appearance preferences
+- [x] Manually selected weather location and current forecast through Open-Meteo
+- [x] Dark, light, winter, autumn, Christmas and custom themes; winter snowfall can be disabled
+- [x] Custom accent, panel, background and text colors, plus a custom image/GIF background
 - [x] Optional launch at Windows startup
 - [x] Windows notification-area icon with Show/Hide and Quit actions
-- [x] Escape and Ctrl+Down shortcuts
-- [x] Timer with custom 1–180 minute durations and deadline-based countdown
+- [x] Local toast feedback for supported in-app actions
+- [x] Escape and Ctrl+Down panel shortcuts
 - [ ] AI provider connection (the current chat is a local UI shell)
 - [ ] Bluetooth connected-device enumeration
+- [ ] File download manager and file-operation tracking
 - [ ] Latest-commit Windows installer validation and real-device smoke tests
 
 ## Data and limitations
 
-- Notes, clipboard history, preferences, selected weather location and island position are stored locally in the app's WebView storage. Storage access failures are handled without crashing the interface; writes may not persist if the WebView storage quota is exhausted.
+- Notes, clipboard history, preferences, shortcuts, selected weather location and island position are stored locally in the app's WebView storage.
 - Clipboard history stores text only. Background capture is opt-in and disabled by default; the history can be cleared at any time from the clipboard tab.
+- The app does not currently manage file downloads or file copies. Its toast messages are limited to actions that already exist inside WinIsland.
 - Weather uses the city or settlement entered by the user; Windows location services are not accessed.
+- The Windows volume slider changes the master output volume, not an individual application's volume.
+- Browser media sessions do not expose a reliable active-tab URL through the Windows media-session API. The current browser label is therefore a fixed YouTube mapping rather than verified tab/domain detection.
 - AI chat does not send messages to an AI service until a provider integration is configured.
-- Media controls depend on the active player's Windows System Media Transport Controls support.
+- Media controls depend on Windows and the active media application's support for System Media Transport Controls.
 
 ## Development
 
