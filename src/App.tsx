@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import {
-  Battery, Bluetooth, Check, ChevronDown, Clipboard, CloudSun, Copy,
+  Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
   Wifi, X, StickyNote, Grip
@@ -30,7 +30,25 @@ function readPrefs(): Preferences {
     return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "" };
   } catch { return DEFAULT_PREFS; }
 }
-function formatTime(seconds: number) { return new Date(seconds * 1000).toISOString().slice(14, 19); }
+function formatTime(seconds: number) {
+  const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const minutes = Math.floor(total / 60);
+  const remainder = String(total % 60).padStart(2, "0");
+  return minutes >= 60
+    ? String(Math.floor(minutes / 60)) + ":" + String(minutes % 60).padStart(2, "0") + ":" + remainder
+    : String(minutes) + ":" + remainder;
+}
+function weatherPresentation(code: number) {
+  if (code === 0) return { label: "Ясно", icon: Sun };
+  if ([1, 2].includes(code)) return { label: "Переменная облачность", icon: CloudSun };
+  if (code === 3) return { label: "Пасмурно", icon: Cloud };
+  if ([45, 48].includes(code)) return { label: "Туман", icon: CloudFog };
+  if ([51, 53, 55, 56, 57].includes(code)) return { label: "Морось", icon: CloudDrizzle };
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { label: "Дождь", icon: CloudRain };
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: "Снег", icon: CloudSnow };
+  if ([95, 96, 99].includes(code)) return { label: "Гроза", icon: CloudLightning };
+  return { label: "Погодные условия", icon: CloudSun };
+}
 
 export default function App() {
   const [expanded, setExpanded] = useState(false);
@@ -39,6 +57,7 @@ export default function App() {
   const [clock, setClock] = useState(() => new Date());
   const [media, setMedia] = useState<MediaSession>(EMPTY_MEDIA);
   const [mediaBusy, setMediaBusy] = useState(false);
+  const mediaRefreshInFlight = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [battery, setBattery] = useState("Проверка…");
   const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); } catch { return []; } });
@@ -62,7 +81,13 @@ export default function App() {
   const [startup, setStartup] = useState(false);
   const [toast, setToast] = useState("");
 
-  const refreshMedia = async () => { try { setMedia(await invoke<MediaSession>("get_media_session")); } catch { setMedia(EMPTY_MEDIA); } };
+  const refreshMedia = async () => {
+    if (mediaRefreshInFlight.current) return;
+    mediaRefreshInFlight.current = true;
+    try { setMedia(await invoke<MediaSession>("get_media_session")); }
+    catch { setMedia(EMPTY_MEDIA); }
+    finally { mediaRefreshInFlight.current = false; }
+  };
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
     if (mediaBusy || !media.available) return;
     setMediaBusy(true); try { await invoke("control_media", { action }); await refreshMedia(); } catch { setToast("Эта команда не поддерживается проигрывателем"); } finally { setMediaBusy(false); }
@@ -93,12 +118,26 @@ export default function App() {
     refresh(); const mediaTimer = window.setInterval(refresh, 4000);
     const onlineOn = () => setOnline(true), onlineOff = () => setOnline(false);
     window.addEventListener("online", onlineOn); window.addEventListener("offline", onlineOff);
-    void invoke<{ percentage: number | null; state: string }>("get_battery_status").then(v => setBattery(v.percentage === null ? "Нет данных" : v.percentage + "% · " + v.state)).catch(() => setBattery("Недоступно"));
+    const refreshBattery = () => {
+      void invoke<{ percentage: number | null; state: string }>("get_battery_status")
+        .then(v => setBattery(v.percentage === null ? "Нет данных" : v.percentage + "% · " + v.state))
+        .catch(() => setBattery("Недоступно"));
+    };
+    refreshBattery();
+    const batteryTimer = window.setInterval(refreshBattery, 30000);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+      if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") {
+        event.preventDefault();
+        setExpanded(value => !value);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
     void isAutostartEnabled().then(setStartup).catch(() => setStartup(false));
     const api = (navigator as Navigator & { bluetooth?: { getAvailability: () => Promise<boolean> } }).bluetooth;
     if (api) void api.getAvailability().then(v => setBluetooth(v ? "Адаптер доступен" : "Адаптер недоступен")).catch(() => setBluetooth("Нет доступа"));
     else setBluetooth("Нет данных Web Bluetooth");
-    return () => { clearInterval(timer); clearInterval(mediaTimer); window.removeEventListener("online", onlineOn); window.removeEventListener("offline", onlineOff); };
+    return () => { clearInterval(timer); clearInterval(mediaTimer); clearInterval(batteryTimer); window.removeEventListener("online", onlineOn); window.removeEventListener("offline", onlineOff); window.removeEventListener("keydown", onKeyDown); };
   }, []);
   useEffect(() => { if (!timerRunning) return; const id = window.setInterval(() => setRemaining(v => { if (v <= 1) { setTimerRunning(false); setToast("Таймер завершён"); return 0; } return v - 1; }), 1000); return () => clearInterval(id); }, [timerRunning]);
   useEffect(() => {
@@ -130,7 +169,7 @@ export default function App() {
       const response = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto");
       if (!response.ok) throw new Error("Не удалось получить прогноз");
       const data = await response.json();
-      setWeather(JSON.stringify({ place: label, temperature: data.current.temperature_2m, feels: data.current.apparent_temperature, humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m, high: data.daily.temperature_2m_max?.[0], low: data.daily.temperature_2m_min?.[0] }));
+      setWeather(JSON.stringify({ place: label, code: data.current.weather_code, temperature: data.current.temperature_2m, feels: data.current.apparent_temperature, humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m, high: data.daily.temperature_2m_max?.[0], low: data.daily.temperature_2m_min?.[0] }));
       setWeatherPlace(label);
       localStorage.setItem("winisland.weatherPlace", label);
     } catch (error) {
@@ -175,7 +214,7 @@ export default function App() {
           {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Локальный интерфейс диалога</p></div><span className="status-pill">Нужен API</span></div><div className="chat-messages">{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" /><button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button></form><p className="muted">Для реальных ответов потребуется выбрать ИИ-сервис и добавить API-подключение.</p></section>}
           {tab === "notes" && <section className="tool-page"><div className="section-title"><div><h2>Заметки</h2><p>Сохраняются автоматически на этом компьютере</p></div><span className="status-pill"><Check size={13}/> Автосохранение</span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></section>}
           {tab === "timer" && <section className="tool-page timer-page"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} onClick={() => { setSeconds(v); setRemaining(v); setTimerRunning(false); }}>{v === 60 ? "1 мин" : v === 300 ? "5 мин" : v === 600 ? "10 мин" : "25 мин"}</button>)}</div><div className="timer-actions"><button className="primary-button" onClick={() => { if (remaining === 0) setRemaining(seconds); setTimerRunning(v => !v); }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повторить" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setRemaining(seconds); }}>Сброс</button></div></section>}
-          {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><Sun size={38}/><strong>{w.temperature}°C</strong><span>Ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
+          {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
           {tab === "system" && <section className="tool-page"><div className="section-title"><div><h2>Система</h2><p>Состояние устройства и управление островом</p></div></div><div className="system-list"><div><Wifi/><span>Интернет</span><b>{online ? "Подключён" : "Нет подключения"}</b></div><div><Bluetooth/><span>Bluetooth</span><b>{bluetooth}</b></div><div><Battery/><span>Батарея</span><b>{battery}</b></div><div><Moon/><span>Тема Windows</span><b>{window.matchMedia("(prefers-color-scheme: dark)").matches ? "Тёмная" : "Светлая"}</b></div><div><Settings2/><span>Автозапуск</span><button className={"setting-switch " + (startup ? "on" : "")} onClick={() => void toggleStartup()} aria-label="Автозапуск"><i/></button></div></div><div className="system-actions"><button className="secondary-button" onClick={() => void invoke("restart_app").catch(() => setToast("Не удалось перезапустить остров"))}><RotateCcw size={15}/> Перезапустить остров</button><button className="danger-button" onClick={() => void quit()}><Power size={15}/> Выключить остров</button></div><p className="muted">Выключение закрывает WinIsland, не выключая компьютер. Перезагрузка Windows не выполняется.</p></section>}
           {tab === "appearance" && <section className="tool-page"><div className="section-title"><div><h2>Оформление</h2><p>Цвет и собственный фон панели</p></div></div><div className="appearance-block"><strong>Акцентный цвет</strong><div className="accent-options">{(["violet","blue","teal","rose"] as AccentColor[]).map(c => <button key={c} className={"accent-swatch " + c + (prefs.accentColor === c ? " selected" : "")} onClick={() => setPrefs(p => ({ ...p, accentColor: c }))} aria-label={c}/>)}</div></div><div className="appearance-block"><strong>Фото или GIF для фона</strong><label className="upload-button"><ImageIcon size={16}/> Выбрать изображение<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => setWallpaper(e.target.files?.[0])}/></label>{prefs.wallpaperName && <div className="wallpaper-current"><span>{prefs.wallpaperName}</span><button className="icon-button" onClick={() => setPrefs(p => ({ ...p, wallpaper: "", wallpaperName: "" }))}><X size={14}/></button></div>}<p className="muted">Поддерживаются PNG, JPG, WEBP и GIF до 3 МБ. Фон хранится локально.</p></div><div className="appearance-block setting-line"><div><strong>Раскрывать при наведении</strong><small>Автоматически открывать панель</small></div><button className={"setting-switch " + (prefs.expandOnHover ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, expandOnHover: !p.expandOnHover }))}><i/></button></div><div className="appearance-block setting-line"><div><strong>24-часовой формат</strong><small>Например, 18:45</small></div><button className={"setting-switch " + (prefs.clock24Hour ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, clock24Hour: !p.clock24Hour }))}><i/></button></div></section>}
         </div>
