@@ -131,3 +131,8 @@
 .custom-color-grid input{width:42px;height:30px;padding:2px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:transparent;cursor:pointer}
 .theme-light .custom-color-grid label{color:#687084}
 .theme-winter .custom-color-grid label{color:#54728d}
+
+
+/* Separate notes and timer tabs */
+.notes-page{padding-top:14px}
+.notes-page .notes-area{height:350px;min-height:250px;resize:none}
