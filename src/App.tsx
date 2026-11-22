@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
-import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Settings2, Wifi, X } from "lucide-react";
+import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause, Play, Settings2, SkipBack, SkipForward, Wifi, X } from "lucide-react";
 
 type ClockParts = { time: string; date: string };
 type BatteryStatus = { percentage: number | null; state: string };
+type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null };
 type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean };
 const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true };
+const emptyMedia: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
 
 function loadPreferences(): Preferences {
   try {
@@ -33,6 +35,21 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [focusMode, setFocusMode] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
+  const [media, setMedia] = useState<MediaSession>(emptyMedia);
+  const [mediaBusy, setMediaBusy] = useState(false);
+
+  const refreshMedia = async () => {
+    try { setMedia(await invoke<MediaSession>("get_media_session")); }
+    catch { setMedia(emptyMedia); }
+  };
+
+  const controlMedia = async (action: "toggle" | "next" | "previous") => {
+    if (mediaBusy || !media.available) return;
+    setMediaBusy(true);
+    try { await invoke<boolean>("control_media", { action }); await refreshMedia(); }
+    catch { /* The active media app may not support every transport command. */ }
+    finally { setMediaBusy(false); }
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(getClock(preferences.clock24Hour)), 1000);
@@ -60,6 +77,12 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
+  }, []);
+
+  useEffect(() => {
+    void refreshMedia();
+    const timer = window.setInterval(() => void refreshMedia(), 5000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -158,9 +181,18 @@ export default function App() {
                 </div>
               </div>
               <div className="now-playing">
-                <div className="album-art"><Music2 size={19} /></div>
-                <div className="track-copy"><strong>Music activity</strong><span>Media integration coming soon</span></div>
-                <span className="coming-pill">SOON</span>
+                <div className="album-art">{media.thumbnail ? <img src={media.thumbnail} alt="" /> : <Music2 size={19} />}</div>
+                <div className="track-copy">
+                  <strong>{media.available ? (media.title || "Unknown track") : "Nothing playing"}</strong>
+                  <span>{media.available ? [media.artist, media.appId].filter(Boolean).join(" · ") : "Start playback in a media app"}</span>
+                </div>
+                {media.available ? (
+                  <div className="media-controls">
+                    <button onClick={() => void controlMedia("previous")} disabled={mediaBusy} aria-label="Previous track"><SkipBack size={14} /></button>
+                    <button onClick={() => void controlMedia("toggle")} disabled={mediaBusy} aria-label={media.playbackState === "Playing" ? "Pause" : "Play"}>{media.playbackState === "Playing" ? <Pause size={14} /> : <Play size={14} />}</button>
+                    <button onClick={() => void controlMedia("next")} disabled={mediaBusy} aria-label="Next track"><SkipForward size={14} /></button>
+                  </div>
+                ) : <span className="coming-pill">MEDIA</span>}
               </div>
             </>
           ) : activeTab === "tools" ? (

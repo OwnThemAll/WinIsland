@@ -1,0 +1,150 @@
+use serde::Serialize;
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSession {
+    pub available: bool,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub app_id: String,
+    pub playback_state: String,
+    pub thumbnail: Option<String>,
+}
+
+impl MediaSession {
+    fn unavailable() -> Self {
+        Self {
+            available: false,
+            title: String::new(),
+            artist: String::new(),
+            album: String::new(),
+            app_id: String::new(),
+            playback_state: "Unavailable".to_string(),
+            thumbnail: None,
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod platform {
+    use super::MediaSession;
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use windows::{
+        Media::Control::{
+            GlobalSystemMediaTransportControlsSession,
+            GlobalSystemMediaTransportControlsSessionManager,
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+        },
+        Storage::Streams::DataReader,
+    };
+
+    fn current_session() -> Result<GlobalSystemMediaTransportControlsSession, String> {
+        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            .map_err(|error| error.to_string())?
+            .join()
+            .map_err(|error| error.to_string())?;
+        manager.GetCurrentSession().map_err(|error| error.to_string())
+    }
+
+    fn thumbnail_data_uri(
+        properties: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties,
+    ) -> Option<String> {
+        let reference = properties.Thumbnail().ok()?;
+        let stream = reference.OpenReadAsync().ok()?.join().ok()?;
+        let size = stream.Size().ok()?;
+        if size == 0 || size > 2 * 1024 * 1024 {
+            return None;
+        }
+
+        let content_type = stream.ContentType().ok()?.to_string_lossy();
+        if !content_type.starts_with("image/") {
+            return None;
+        }
+
+        let input = stream.GetInputStreamAt(0).ok()?;
+        let reader = DataReader::CreateDataReader(&input).ok()?;
+        reader.LoadAsync(size as u32).ok()?.join().ok()?;
+        let mut bytes = vec![0u8; size as usize];
+        reader.ReadBytes(&mut bytes).ok()?;
+        Some(format!("data:{content_type};base64,{}", STANDARD.encode(bytes)))
+    }
+
+    pub fn get_current() -> MediaSession {
+        // Keep the COM apartment initialized until every WinRT object and async
+        // operation used by this call has been dropped/completed.
+        let _com = match windows_core::init_mta() {
+            Ok(apartment) => apartment,
+            Err(_) => return MediaSession::unavailable(),
+        };
+
+        let session = match current_session() {
+            Ok(session) => session,
+            Err(_) => return MediaSession::unavailable(),
+        };
+
+        let properties = match session.TryGetMediaPropertiesAsync().and_then(|operation| {
+            operation.join()
+        }) {
+            Ok(properties) => properties,
+            Err(_) => return MediaSession::unavailable(),
+        };
+
+        let playback_state = session
+            .GetPlaybackInfo()
+            .and_then(|info| info.PlaybackStatus())
+            .map(|status| {
+                if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing {
+                    "Playing"
+                } else if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused {
+                    "Paused"
+                } else if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped {
+                    "Stopped"
+                } else {
+                    "Idle"
+                }
+            })
+            .unwrap_or("Unknown")
+            .to_string();
+
+        MediaSession {
+            available: true,
+            title: properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default(),
+            artist: properties.Artist().map(|value| value.to_string_lossy()).unwrap_or_default(),
+            album: properties.AlbumTitle().map(|value| value.to_string_lossy()).unwrap_or_default(),
+            app_id: session.SourceAppUserModelId().map(|value| value.to_string_lossy()).unwrap_or_default(),
+            playback_state,
+            thumbnail: thumbnail_data_uri(&properties),
+        }
+    }
+
+    pub fn control(action: &str) -> Result<bool, String> {
+        // The apartment must outlive the session and the async transport call.
+        let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
+        let session = current_session()?;
+        let operation = match action {
+            "toggle" => session.TryTogglePlayPauseAsync(),
+            "next" => session.TrySkipNextAsync(),
+            "previous" => session.TrySkipPreviousAsync(),
+            "play" => session.TryPlayAsync(),
+            "pause" => session.TryPauseAsync(),
+            _ => return Err("Unsupported media action".to_string()),
+        }
+        .map_err(|error| error.to_string())?;
+
+        operation.join().map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub use platform::{control, get_current};
+
+#[cfg(not(target_os = "windows"))]
+pub fn get_current() -> MediaSession {
+    MediaSession::unavailable()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn control(_action: &str) -> Result<bool, String> {
+    Err("Media controls are available on Windows only".to_string())
+}

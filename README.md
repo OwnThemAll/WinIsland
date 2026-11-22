@@ -21,7 +21,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Native battery status when hardware exposes it
 - [x] Quick tools: notification permission and local Focus mode
 - [x] Persistent local preferences (clock format, hover behavior, shortcut hint)
-- [ ] Windows media session integration and playback controls
+- [x] Windows media session integration and playback controls
 - [ ] Launch at Windows startup
 - [ ] Configurable notification and appearance settings
 - [ ] Release installer validation on Windows 10/11
