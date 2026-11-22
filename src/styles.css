@@ -186,3 +186,21 @@ button:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Final interaction details for the compact header and navigation. */
+.island-compact:focus-visible { outline: 2px solid rgba(183,160,255,.95); outline-offset: -5px; border-radius: 24px; }
+.tab:active, .tool-tile:not(:disabled):active { transform: scale(.985); }
+.tool-tile:focus-visible, .media-controls button:focus-visible, .icon-button:focus-visible {
+  outline: 2px solid rgba(183,160,255,.9);
+  outline-offset: 2px;
+}
+.widget-card { min-width: 0; }
+.widget-card small { line-height: 1.35; }
+@media (max-width: 360px) {
+  .compact-right { font-size: 10px; }
+  .island-compact { gap: 7px; padding-right: 10px; padding-left: 10px; }
+  .welcome-card { padding-right: 12px; padding-left: 14px; }
+  .welcome-copy > span:last-child { max-width: 190px; line-height: 1.4; }
+  .media-controls { gap: 2px; }
+}
