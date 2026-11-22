@@ -7,7 +7,7 @@ Last reviewed: 2026-11-23
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- The latest branch updates triggered the push-based Windows build workflow. The run result and matching EXE/MSI artifact are not yet confirmed by the available status data.
+- The Windows build workflow now runs on both pushes to `feature/eight-tab-island` and pull-request updates targeting `main`. The run result and matching EXE/MSI artifact for the latest commit are not yet confirmed.
 - An earlier revision passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload. Those results do not validate the latest redesign commit.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
@@ -38,6 +38,7 @@ Last reviewed: 2026-11-23
 - Queued refresh requests that arrive during an active poll, so a refresh requested immediately after a playback command is not silently dropped.
 - Fixed track time formatting for durations longer than one hour.
 - Normalized Windows media timelines against their actual StartTime, and added Rust unit tests for non-zero starts, out-of-range positions, and reversed ranges.
+- Added a `pull_request` trigger to the Windows build workflow so every update to PR #4 targeting `main` is tested automatically.
 - Updated the PR description to reflect current behavior and limitations.
 
 ## Known limitations
