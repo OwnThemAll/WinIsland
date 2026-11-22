@@ -7,8 +7,9 @@ Last reviewed: 2026-11-23
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- Existing Windows CI history includes successful installer builds for earlier commits.
-- The latest validation run observed during this pass was cancelled before Rust tests, frontend dependency installation, or installer packaging completed. The newest source commits therefore still require a fresh successful CI run.
+- Latest Windows x64 validation: GitHub Actions run #65 on commit c3043b285d6272b80bd16ba7b4340aa5a1492692.
+- Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload all completed successfully.
+- Uploaded artifact: WinIsland-Windows-x64 (contains both NSIS EXE and WiX MSI installers; artifact ID 14775060154).
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed in this development pass
@@ -44,9 +45,12 @@ Last reviewed: 2026-11-23
 
 ## Validation status
 
-- [x] Earlier Windows x64 installer builds succeeded.
-- [ ] Latest source commit passes Windows x64 Rust tests and frontend build.
-- [ ] Latest source commit produces fresh EXE and MSI artifacts.
+- [x] Latest Windows x64 Rust unit tests passed.
+- [x] Frontend dependencies installed successfully.
+- [x] Latest source produced an NSIS EXE installer.
+- [x] Latest source produced a WiX MSI installer.
+- [x] Both installer outputs were verified as present and non-empty.
+- [x] Windows installers uploaded as GitHub Actions artifact.
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
 - [ ] Verify media metadata and transport controls against supported media apps.
@@ -55,12 +59,11 @@ Last reviewed: 2026-11-23
 
 ## Next tasks
 
-1. Obtain a green Windows x64 CI run for the latest source commit.
-2. Inspect any CI failure before sharing a new installer.
-3. Run a real-device smoke test with the generated EXE or MSI.
-4. Fix runtime issues discovered during testing.
-5. Complete the AI provider integration only after choosing a provider and a safe way to store credentials.
+1. Run a real-device smoke test with the generated EXE or MSI.
+2. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
+3. Verify the eight tabs, weather lookup, clipboard controls, timer, tray menu, autostart, and persistence.
+4. Complete the AI provider integration only after choosing a provider and a safe way to store credentials.
 
 ## Release gate
 
-WinIsland is still a development preview. Do not treat the current branch as release-ready until the latest Windows build passes and installation/runtime checks have been completed on Windows 10/11.
+WinIsland is still a development preview. Do not treat the current branch as release-ready until installation and runtime checks have been completed on Windows 10/11.
