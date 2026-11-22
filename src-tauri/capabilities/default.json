@@ -13,6 +13,8 @@
     "autostart:default",
     "clipboard-manager:allow-read-text",
     "opener:default",
-    "clipboard-manager:allow-write-text"
+    "clipboard-manager:allow-write-text",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-set-fullscreen"
   ]
 }
