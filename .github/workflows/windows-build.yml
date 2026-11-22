@@ -16,7 +16,7 @@ jobs:
   build:
     name: Build WinIsland (Windows x64)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,8 +43,19 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Build Windows installers
-        run: npx tauri build
+      - name: Build Windows EXE and MSI installers
+        run: npx tauri build --bundles nsis,msi
+
+      - name: Verify both installer outputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter '*.exe' -File -ErrorAction SilentlyContinue
+          $msi = Get-ChildItem 'src-tauri/target/release/bundle/msi' -Filter '*.msi' -File -ErrorAction SilentlyContinue
+          if (-not $exe) { throw 'NSIS EXE installer was not produced.' }
+          if (-not $msi) { throw 'WiX MSI installer was not produced.' }
+          $exe | ForEach-Object { if ($_.Length -le 0) { throw "Empty installer: $($_.FullName)" }; Write-Host "EXE: $($_.FullName) ($($_.Length) bytes)" }
+          $msi | ForEach-Object { if ($_.Length -le 0) { throw "Empty installer: $($_.FullName)" }; Write-Host "MSI: $($_.FullName) ($($_.Length) bytes)" }
 
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
