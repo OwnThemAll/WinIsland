@@ -48,7 +48,13 @@ export default function App() {
   const [remaining, setRemaining] = useState(300);
   const [timerRunning, setTimerRunning] = useState(false);
   const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([{ role: "assistant", text: "Привет! Интерфейс ИИ-чата готов. Для реальных ответов нужно подключить выбранного ИИ-провайдера и его API-ключ." }]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("winisland.chat") || "[]");
+      if (Array.isArray(saved) && saved.every(item => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")) return saved.slice(-100);
+    } catch { /* Start with an empty chat if saved history is invalid. */ }
+    return [{ role: "assistant", text: "Привет! Интерфейс ИИ-чата готов. Для реальных ответов нужно подключить выбранного ИИ-провайдера и его API-ключ." }];
+  });
   const [weather, setWeather] = useState("");
   const [weatherPlace, setWeatherPlace] = useState(() => localStorage.getItem("winisland.weatherPlace") || "");
   const [weatherBusy, setWeatherBusy] = useState(false);
@@ -63,6 +69,7 @@ export default function App() {
   };
   useEffect(() => { localStorage.setItem("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
+  useEffect(() => { localStorage.setItem("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
   useEffect(() => { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); }, [clipboardItems]);
   useEffect(() => {
     let lastSeen = "";
