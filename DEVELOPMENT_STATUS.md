@@ -13,8 +13,8 @@ Last reviewed: 2026-11-23
 
 ## Work completed in this development pass
 
-- Added the eight-tab desktop panel: media home, clipboard, AI chat shell, notes, timer, weather, system, and appearance.
-- Kept Notes and Timer as separate tabs, matching the eight-section product layout.
+- Restored the eight-tab desktop panel: media, quick launch, clipboard, AI chat shell, combined notes/timer, weather, system, and appearance.
+- Notes and Timer share one tab in a side-by-side layout; Quick Launch is a separate tab so the overall navigation remains eight tabs.
 - Replaced the compact header logo with current track artwork when available.
 - Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs, with a 15-second request deadline, cancellation of superseded searches, safe unmount cleanup, and validation of geocoding/forecast response fields.
@@ -22,7 +22,7 @@ Last reviewed: 2026-11-23
 - Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates; storage reads and writes now fail safely when WebView storage is unavailable or full.
 - Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
 - Added Escape and Ctrl+Down panel shortcuts.
-- Reworked the timer to count against an absolute deadline, so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes.
+- Kept the timer deadline-based so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes. Notes and timer are presented together in one split-screen tab.
 - Added periodic battery status refresh with a guard against overlapping native reads and state updates after unmount.
 - Hardened weather requests against slow or malformed API responses; a timed-out lookup now shows a recoverable message instead of leaving the weather panel busy.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
