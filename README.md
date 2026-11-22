@@ -65,7 +65,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-GitHub Actions builds the Windows x64 NSIS EXE and WiX MSI installers on pushes to the development branch and on pull-request updates targeting `main`. The workflow also runs the Rust library tests and uploads both installers as a build artifact.
+GitHub Actions builds the Windows x64 NSIS EXE and WiX MSI installers on pull-request updates targeting `main` (or via manual dispatch). The workflow also runs the Rust library tests and uploads both installers as a build artifact.
 
 ## Project structure
 
