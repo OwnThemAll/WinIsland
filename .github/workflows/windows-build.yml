@@ -3,6 +3,8 @@ name: Windows build
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [feature/eight-tab-island]
   workflow_dispatch:
 
 permissions:
