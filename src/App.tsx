@@ -1,260 +1,154 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
-import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
-import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause, Play, Settings2, SkipBack, SkipForward, Wifi, X } from "lucide-react";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+import {
+  Battery, Bluetooth, Check, ChevronDown, Clipboard, CloudSun, Copy, ExternalLink,
+  Image as ImageIcon, MessageCircle, Minus, Moon, Music2, Pause, Play, Plus,
+  Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
+  Wifi, X, StickyNote, Grip
+} from "lucide-react";
 
-const winislandLogo = "/winisland-logo.png";
-
-type ClockParts = { time: string; date: string };
-type BatteryStatus = { percentage: number | null; state: string };
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null };
 type AccentColor = "violet" | "blue" | "teal" | "rose";
-type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean; accentColor: AccentColor };
-const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true, accentColor: "violet" };
-const emptyMedia: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
-
-function loadPreferences(): Preferences {
-  try {
-    const saved = localStorage.getItem("winisland.preferences");
-    if (!saved) return DEFAULT_PREFERENCES;
-    const parsed = JSON.parse(saved) as Partial<Preferences>;
-    const accentColor = (["violet", "blue", "teal", "rose"] as const).includes(parsed.accentColor as AccentColor)
-      ? parsed.accentColor as AccentColor
-      : DEFAULT_PREFERENCES.accentColor;
-    return { ...DEFAULT_PREFERENCES, ...parsed, accentColor };
-  } catch { return DEFAULT_PREFERENCES; }
+type TabId = "home" | "clipboard" | "chat" | "notes" | "timer" | "weather" | "system" | "appearance";
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean };
+type ChatMessage = { role: "user" | "assistant"; text: string };
+const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
+const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false };
+const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
+  { id: "home", label: "Главная", icon: Music2 }, { id: "clipboard", label: "Буфер", icon: Clipboard },
+  { id: "chat", label: "ИИ-чат", icon: MessageCircle }, { id: "notes", label: "Заметки", icon: StickyNote },
+  { id: "timer", label: "Таймер", icon: TimerIcon }, { id: "weather", label: "Погода", icon: CloudSun },
+  { id: "system", label: "Система", icon: Wifi }, { id: "appearance", label: "Оформление", icon: ImageIcon }
+];
+function readPrefs(): Preferences {
+  try { const v = JSON.parse(localStorage.getItem("winisland.preferences") || "{}") as Partial<Preferences>;
+    const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
+    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "" };
+  } catch { return DEFAULT_PREFS; }
 }
-
-function getClock(clock24Hour: boolean): ClockParts {
-  const now = new Date();
-  return {
-    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24Hour }),
-    date: now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
-  };
-}
+function formatTime(seconds: number) { return new Date(seconds * 1000).toISOString().slice(14, 19); }
 
 export default function App() {
   const [expanded, setExpanded] = useState(false);
-  const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
-  const [clock, setClock] = useState(() => getClock(preferences.clock24Hour));
-  const [activeTab, setActiveTab] = useState<"overview" | "tools" | "settings">("overview");
-  const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
-  const [online, setOnline] = useState(navigator.onLine);
-  const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
-  const [launchAtStartup, setLaunchAtStartup] = useState(false);
-  const [startupStatus, setStartupStatus] = useState("Checking startup setting");
-  const [media, setMedia] = useState<MediaSession>(emptyMedia);
+  const [tab, setTab] = useState<TabId>("home");
+  const [prefs, setPrefs] = useState<Preferences>(readPrefs);
+  const [clock, setClock] = useState(() => new Date());
+  const [media, setMedia] = useState<MediaSession>(EMPTY_MEDIA);
   const [mediaBusy, setMediaBusy] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [battery, setBattery] = useState("Проверка…");
+  const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); } catch { return []; } });
+  const [clipboardStatus, setClipboardStatus] = useState("Нажми «Считать буфер», чтобы добавить текущий текст");
+  const [note, setNote] = useState(() => localStorage.getItem("winisland.note") || "");
+  const [seconds, setSeconds] = useState(300);
+  const [remaining, setRemaining] = useState(300);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([{ role: "assistant", text: "Привет! Интерфейс ИИ-чата готов. Для реальных ответов нужно подключить выбранного ИИ-провайдера и его API-ключ." }]);
+  const [weather, setWeather] = useState("Разреши геолокацию, чтобы получить прогноз для своего места.");
+  const [weatherBusy, setWeatherBusy] = useState(false);
+  const [bluetooth, setBluetooth] = useState("Проверка…");
+  const [startup, setStartup] = useState(false);
+  const [toast, setToast] = useState("");
 
-  const refreshMedia = async () => {
-    try { setMedia(await invoke<MediaSession>("get_media_session")); }
-    catch { setMedia(emptyMedia); }
-  };
-
+  const refreshMedia = async () => { try { setMedia(await invoke<MediaSession>("get_media_session")); } catch { setMedia(EMPTY_MEDIA); } };
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
     if (mediaBusy || !media.available) return;
-    setMediaBusy(true);
-    try { await invoke<boolean>("control_media", { action }); await refreshMedia(); }
-    catch { /* The active media app may not support every transport command. */ }
-    finally { setMediaBusy(false); }
+    setMediaBusy(true); try { await invoke("control_media", { action }); await refreshMedia(); } catch { setToast("Эта команда не поддерживается проигрывателем"); } finally { setMediaBusy(false); }
   };
-
+  useEffect(() => { localStorage.setItem("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
+  useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
+  useEffect(() => { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); }, [clipboardItems]);
   useEffect(() => {
-    void isAutostartEnabled()
-      .then(enabled => { setLaunchAtStartup(enabled); setStartupStatus(enabled ? "Enabled" : "Disabled"); })
-      .catch(() => setStartupStatus("Unavailable"));
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    const refresh = () => { void refreshMedia(); };
+    refresh(); const mediaTimer = window.setInterval(refresh, 4000);
+    const onlineOn = () => setOnline(true), onlineOff = () => setOnline(false);
+    window.addEventListener("online", onlineOn); window.addEventListener("offline", onlineOff);
+    void invoke<{ percentage: number | null; state: string }>("get_battery_status").then(v => setBattery(v.percentage === null ? "Нет данных" : v.percentage + "% · " + v.state)).catch(() => setBattery("Недоступно"));
+    void isAutostartEnabled().then(setStartup).catch(() => setStartup(false));
+    const api = (navigator as Navigator & { bluetooth?: { getAvailability: () => Promise<boolean> } }).bluetooth;
+    if (api) void api.getAvailability().then(v => setBluetooth(v ? "Адаптер доступен" : "Адаптер недоступен")).catch(() => setBluetooth("Нет доступа"));
+    else setBluetooth("Нет данных Web Bluetooth");
+    return () => { clearInterval(timer); clearInterval(mediaTimer); window.removeEventListener("online", onlineOn); window.removeEventListener("offline", onlineOff); };
   }, []);
-
+  useEffect(() => { if (!timerRunning) return; const id = window.setInterval(() => setRemaining(v => { if (v <= 1) { setTimerRunning(false); setToast("Таймер завершён"); return 0; } return v - 1; }), 1000); return () => clearInterval(id); }, [timerRunning]);
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(getClock(preferences.clock24Hour)), 1000);
-    return () => window.clearInterval(timer);
-  }, [preferences.clock24Hour]);
-
-  useEffect(() => {
-    localStorage.setItem("winisland.preferences", JSON.stringify(preferences));
-  }, [preferences]);
-
-  useEffect(() => {
-    const refreshBattery = () => {
-      void invoke<BatteryStatus>("get_battery_status")
-        .then(setBattery)
-        .catch(() => setBattery({ percentage: null, state: "Unavailable" }));
-    };
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
-    refreshBattery();
-    const timer = window.setInterval(refreshBattery, 30000);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    void refreshMedia();
-    const timer = window.setInterval(() => void refreshMedia(), 5000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    const resizeIsland = async () => {
-      const window = getCurrentWindow();
-      await window.setSize(new LogicalSize(564, expanded ? 560 : 104));
-      const x = Math.max(0, Math.round((screen.width - 564) / 2));
-      await window.setPosition(new LogicalPosition(x, 8));
-    };
-    void resizeIsland();
+    const resize = async () => { try { await getCurrentWindow().setSize(new LogicalSize(660, expanded ? 700 : 92)); } catch {} };
+    void resize();
   }, [expanded]);
+  useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setExpanded(false);
-      if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") setExpanded(value => !value);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const toggleStartup = async () => {
-    const next = !launchAtStartup;
-    setStartupStatus("Saving setting…");
-    try {
-      if (next) await enableAutostart();
-      else await disableAutostart();
-      const enabled = await isAutostartEnabled();
-      setLaunchAtStartup(enabled);
-      setStartupStatus(enabled ? "Enabled" : "Disabled");
-    } catch {
-      setStartupStatus("Could not update startup setting");
-    }
+  const clockText = useMemo(() => clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !prefs.clock24Hour }), [clock, prefs.clock24Hour]);
+  const addClipboard = async () => {
+    try { const value = await navigator.clipboard.readText(); if (!value.trim()) { setClipboardStatus("В буфере нет текста"); return; } setClipboardItems(items => [value, ...items.filter(x => x !== value)].slice(0, 30)); setClipboardStatus("Текст добавлен в историю"); }
+    catch { setClipboardStatus("Windows не разрешил чтение буфера. Скопируй текст и попробуй снова."); }
   };
-
-  const enableNotifications = async () => {
-    if (!("Notification" in window)) {
-      setNotificationStatus("Not supported on this system");
-      return;
-    }
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission === "granted") {
-        setNotificationStatus("Enabled");
-        try {
-          new Notification("WinIsland", { body: "Desktop notifications are enabled." });
-        } catch {
-          // Permission can be granted even when the WebView cannot show this test notification.
-        }
-      } else {
-        setNotificationStatus(permission === "denied" ? "Blocked in Windows settings" : "Not enabled");
-      }
-    } catch {
-      setNotificationStatus("Permission request failed");
-    }
+  const sendChat = () => {
+    const value = chatInput.trim(); if (!value) return;
+    setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено только в текущем сеансе; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
   };
-  return (
-    <main className={`desktop-shell accent-${preferences.accentColor} ${expanded ? "is-expanded" : ""}`}>
-      <section
-        className="island"
-        onMouseEnter={() => { if (preferences.expandOnHover) setExpanded(true); }}
-        onMouseLeave={() => { if (preferences.expandOnHover) setExpanded(false); }}
-        aria-label="WinIsland"
-      >
-        <button className="island-compact" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
-          <span className="brand-mark"><img src={winislandLogo} alt="" /></span>
-          <span className="compact-center">
-            <span className="compact-title">WinIsland</span>
-            <span className="compact-subtitle">Your desktop, in focus</span>
-          </span>
-          <span className="compact-right"><span className="live-dot" />{clock.time}</span>
-          <ChevronDown className={`expand-chevron ${expanded ? "turned" : ""}`} size={15} />
+  const loadWeather = () => {
+    if (!navigator.geolocation) { setWeather("Геолокация не поддерживается этим устройством."); return; }
+    setWeatherBusy(true); setWeather("Определяем местоположение…");
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        const { latitude, longitude } = pos.coords;
+        const response = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + latitude + "&longitude=" + longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto");
+        if (!response.ok) throw new Error("Weather request failed");
+        const data = await response.json();
+        setWeather(JSON.stringify({ temperature: data.current.temperature_2m, feels: data.current.apparent_temperature, humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m, high: data.daily.temperature_2m_max?.[0], low: data.daily.temperature_2m_min?.[0] }));
+      } catch { setWeather("Не удалось загрузить прогноз. Проверь подключение к интернету."); } finally { setWeatherBusy(false); }
+    }, () => { setWeather("Доступ к геолокации отклонён. Разреши его в Windows и WebView."); setWeatherBusy(false); });
+  };
+  const setWallpaper = (file?: File) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) { setToast("Поддерживаются PNG, JPG, WEBP и GIF"); return; }
+    if (file.size > 3 * 1024 * 1024) { setToast("Файл должен быть меньше 3 МБ"); return; }
+    const reader = new FileReader(); reader.onload = () => setPrefs(p => ({ ...p, wallpaper: String(reader.result), wallpaperName: file.name })); reader.readAsDataURL(file);
+  };
+  const toggleStartup = async () => { try { if (startup) await disableAutostart(); else await enableAutostart(); setStartup(await isAutostartEnabled()); } catch { setToast("Не удалось изменить автозапуск"); } };
+  const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
+
+  return <main className={"desktop-shell accent-" + prefs.accentColor + (expanded ? " is-expanded" : "")} style={prefs.wallpaper ? { backgroundImage: "linear-gradient(rgba(8,8,12,.78),rgba(8,8,12,.88)),url(" + prefs.wallpaper + ")" } : undefined}>
+    <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
+      <header className="island-compact">
+        <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
+        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <Music2 size={19}/>}</button>
+        <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
+          <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
+          <span>{media.available ? media.artist || media.appId || "Сейчас играет" : "Открой панель · " + clockText}</span>
         </button>
-
-        <div className="panel" aria-hidden={!expanded}>
-          <div className="panel-topline">
-            <div>
-              <div className="eyebrow">WINISLAND DESKTOP</div>
-              <div className="panel-date">{clock.date}</div>
+        <span className="compact-live">{media.playbackState === "Playing" ? <i/> : null}{clockText}</span>
+        <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
+      </header>
+      <div className="panel">
+        <div className="panel-heading"><div><span className="eyebrow">WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div>
+        <nav className="tab-row" aria-label="Разделы">{TABS.map(({ id, label, icon: Icon }) => <button key={id} className={"tab " + (tab === id ? "active" : "")} onClick={() => setTab(id)}><Icon size={15}/><span>{label}</span></button>)}</nav>
+        <div className="page-content" key={tab}>
+          {tab === "home" && <section className="home-page">
+            <div className="player-hero">
+              <div className="hero-art">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка альбома"/> : <Music2 size={42}/>}</div>
+              <div className="hero-info"><span className="eyebrow">{media.available ? media.playbackState === "Playing" ? "СЕЙЧАС ИГРАЕТ" : "МЕДИА-СЕССИЯ" : "МЕДИАПЛЕЕР"}</span><h2>{media.available ? media.title || "Без названия" : "Ничего не воспроизводится"}</h2><p>{media.available ? [media.artist, media.album].filter(Boolean).join(" · ") : "Запусти музыку в поддерживаемом приложении"}</p><small>{media.available ? media.appId : "Windows Media Sessions"}</small></div>
             </div>
-            <button className="icon-button close-button" onClick={() => setExpanded(false)} aria-label="Close panel"><X size={16} /></button>
-          </div>
-
-          <div className="tab-row">
-            <button className={activeTab === "overview" ? "tab active" : "tab"} onClick={() => setActiveTab("overview")}>Overview</button>
-            <button className={activeTab === "tools" ? "tab active" : "tab"} onClick={() => setActiveTab("tools")}>Quick tools</button>
-            <button className={activeTab === "settings" ? "tab active" : "tab"} onClick={() => setActiveTab("settings")}>Settings</button>
-          </div>
-
-          {activeTab === "overview" ? (
-            <>
-              <div className="welcome-card">
-                <div className="welcome-copy">
-                  <span className="eyebrow">A LITTLE MORE ROOM</span>
-                  <strong>Everything at a glance.</strong>
-                  <span>Your new desktop companion is ready.</span>
-                </div>
-                <div className="orbital-art"><span /><i /><b /></div>
-              </div>
-              <div className="widget-grid">
-                <div className="widget-card">
-                  <div className="widget-icon purple"><CalendarDays size={17} /></div>
-                  <span className="widget-label">TODAY</span>
-                  <strong>{new Date().getDate()}</strong>
-                  <small>{new Date().toLocaleDateString([], { month: "long" })}</small>
-                </div>
-                <div className="widget-card">
-                  <div className="widget-icon green"><Wifi size={17} /></div>
-                  <span className="widget-label">CONNECTION</span>
-                  <strong>{online ? "Online" : "Offline"}</strong>
-                  <small>Network connection</small>
-                </div>
-                <div className="widget-card">
-                  <div className="widget-icon blue"><Battery size={17} /></div>
-                  <span className="widget-label">POWER</span>
-                  <strong>{battery.percentage === null ? "—" : String(battery.percentage) + "%"}</strong>
-                  <small>{battery.state === "Unavailable" ? "Battery unavailable" : battery.state}</small>
-                </div>
-              </div>
-              <div className="now-playing">
-                <div className="album-art">{media.thumbnail ? <img src={media.thumbnail} alt="" /> : <Music2 size={19} />}</div>
-                <div className="track-copy">
-                  <strong>{media.available ? (media.title || "Unknown track") : "Nothing playing"}</strong>
-                  <span>{media.available ? [media.artist, media.appId].filter(Boolean).join(" · ") : "Start playback in a media app"}</span>
-                </div>
-                {media.available ? (
-                  <div className="media-controls">
-                    <button onClick={() => void controlMedia("previous")} disabled={mediaBusy} aria-label="Previous track"><SkipBack size={14} /></button>
-                    <button onClick={() => void controlMedia("toggle")} disabled={mediaBusy} aria-label={media.playbackState === "Playing" ? "Pause" : "Play"}>{media.playbackState === "Playing" ? <Pause size={14} /> : <Play size={14} />}</button>
-                    <button onClick={() => void controlMedia("next")} disabled={mediaBusy} aria-label="Next track"><SkipForward size={14} /></button>
-                  </div>
-                ) : <span className="coming-pill">MEDIA</span>}
-              </div>
-            </>
-          ) : activeTab === "tools" ? (
-            <div className="tools-grid">
-              <button className="tool-tile" disabled><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
-              <button className="tool-tile" onClick={() => void enableNotifications()}><Bell size={19} /><span>Notifications</span><small>{notificationStatus}</small></button>
-              <button className="tool-tile" disabled><Moon size={19} /><span>Focus mode</span><small>Coming soon</small></button>
-              <button className="tool-tile" onClick={() => setActiveTab("settings")}><Settings2 size={19} /><span>Preferences</span><small>Configure island</small></button>
-            </div>
-          ) : (
-            <div className="settings-list">
-              <div className="settings-row accent-picker-row"><div className="settings-copy"><strong>Accent color</strong><span>Choose the island highlight color</span></div><div className="accent-options" role="radiogroup" aria-label="Accent color">{(["violet", "blue", "teal", "rose"] as const).map(color => <button key={color} className={`accent-swatch ${color} ${preferences.accentColor === color ? "selected" : ""}`} role="radio" aria-checked={preferences.accentColor === color} aria-label={`${color} accent`} title={`${color} accent`} onClick={() => setPreferences(value => ({ ...value, accentColor: color }))} />)}</div></div>
-              <div className="settings-row"><div className="settings-copy"><strong>24-hour clock</strong><span>Use 14:30 instead of 2:30 PM</span></div><button className={`setting-switch ${preferences.clock24Hour ? "on" : ""}`} role="switch" aria-label="24-hour clock" aria-checked={preferences.clock24Hour} onClick={() => setPreferences(value => ({ ...value, clock24Hour: !value.clock24Hour }))}><span /></button></div>
-              <div className="settings-row"><div className="settings-copy"><strong>Expand on hover</strong><span>Open the island when the pointer enters it</span></div><button className={`setting-switch ${preferences.expandOnHover ? "on" : ""}`} role="switch" aria-label="Expand on hover" aria-checked={preferences.expandOnHover} onClick={() => setPreferences(value => ({ ...value, expandOnHover: !value.expandOnHover }))}><span /></button></div>
-              <div className="settings-row"><div className="settings-copy"><strong>Keyboard hint</strong><span>Show the Ctrl + ↓ shortcut hint</span></div><button className={`setting-switch ${preferences.showShortcutHint ? "on" : ""}`} role="switch" aria-label="Keyboard shortcut hint" aria-checked={preferences.showShortcutHint} onClick={() => setPreferences(value => ({ ...value, showShortcutHint: !value.showShortcutHint }))}><span /></button></div>
-              <div className="settings-row"><div className="settings-copy"><strong>Launch at Windows startup</strong><span>{startupStatus === "Enabled" ? "WinIsland starts when you sign in" : startupStatus === "Disabled" ? "Start WinIsland manually" : startupStatus}</span></div><button className={`setting-switch ${launchAtStartup ? "on" : ""}`} role="switch" aria-label="Launch at Windows startup" aria-checked={launchAtStartup} aria-busy={startupStatus === "Saving setting…"} disabled={startupStatus === "Checking startup setting" || startupStatus === "Saving setting…" || startupStatus === "Unavailable"} onClick={() => void toggleStartup()}><span /></button></div>
-              <div className="settings-note">Preferences are saved automatically on this device.</div>
-            </div>
-          )}
-
-          <div className="panel-footer"><span><span className="footer-dot" /> PREVIEW BUILD</span><span>WINISLAND 0.1.0</span></div>
+            <div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
+            <div className="player-foot"><span>{media.available ? "Управление через Windows Media Sessions" : "Ожидание активного проигрывателя"}</span><span>{media.playbackState}</span></div>
+            <div className="mini-status"><div><Wifi size={16}/><span>Интернет</span><b>{online ? "Подключён" : "Нет связи"}</b></div><div><Battery size={16}/><span>Питание</span><b>{battery}</b></div></div>
+          </section>}
+          {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать буфер</button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void navigator.clipboard.writeText(item).then(() => setToast("Скопировано")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
+          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Локальный интерфейс диалога</p></div><span className="status-pill">Нужен API</span></div><div className="chat-messages">{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" /><button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button></form><p className="muted">Для реальных ответов потребуется выбрать ИИ-сервис и добавить API-подключение.</p></section>}
+          {tab === "notes" && <section className="tool-page"><div className="section-title"><div><h2>Заметки</h2><p>Сохраняются автоматически на этом компьютере</p></div><span className="status-pill"><Check size={13}/> Автосохранение</span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></section>}
+          {tab === "timer" && <section className="tool-page timer-page"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} onClick={() => { setSeconds(v); setRemaining(v); setTimerRunning(false); }}>{v === 60 ? "1 мин" : v === 300 ? "5 мин" : v === 600 ? "10 мин" : "25 мин"}</button>)}</div><div className="timer-actions"><button className="primary-button" onClick={() => { if (remaining === 0) setRemaining(seconds); setTimerRunning(v => !v); }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повторить" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setRemaining(seconds); }}>Сброс</button></div></section>}
+          {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Прогноз по текущему местоположению</p></div><button className="primary-button" onClick={loadWeather} disabled={weatherBusy}><RotateCcw size={14}/> Обновить</button></div>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); return <div className="weather-card"><Sun size={38}/><strong>{w.temperature}°C</strong><span>Ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div></div>; })() : <div className="empty-state"><CloudSun size={34}/><span>{weather}</span><button className="primary-button" onClick={loadWeather} disabled={weatherBusy}>Определить погоду</button></div>}<p className="muted">Погода загружается из Open-Meteo; координаты используются только для запроса прогноза.</p></section>}
+          {tab === "system" && <section className="tool-page"><div className="section-title"><div><h2>Система</h2><p>Состояние устройства и управление островом</p></div></div><div className="system-list"><div><Wifi/><span>Интернет</span><b>{online ? "Подключён" : "Нет подключения"}</b></div><div><Bluetooth/><span>Bluetooth</span><b>{bluetooth}</b></div><div><Battery/><span>Батарея</span><b>{battery}</b></div><div><Moon/><span>Тема Windows</span><b>{window.matchMedia("(prefers-color-scheme: dark)").matches ? "Тёмная" : "Светлая"}</b></div><div><Settings2/><span>Автозапуск</span><button className={"setting-switch " + (startup ? "on" : "")} onClick={() => void toggleStartup()} aria-label="Автозапуск"><i/></button></div></div><div className="system-actions"><button className="secondary-button" onClick={() => window.location.reload()}><RotateCcw size={15}/> Перезапустить остров</button><button className="danger-button" onClick={() => void quit()}><Power size={15}/> Выключить остров</button></div><p className="muted">Выключение закрывает WinIsland, не выключая компьютер. Перезагрузка Windows не выполняется.</p></section>}
+          {tab === "appearance" && <section className="tool-page"><div className="section-title"><div><h2>Оформление</h2><p>Цвет и собственный фон панели</p></div></div><div className="appearance-block"><strong>Акцентный цвет</strong><div className="accent-options">{(["violet","blue","teal","rose"] as AccentColor[]).map(c => <button key={c} className={"accent-swatch " + c + (prefs.accentColor === c ? " selected" : "")} onClick={() => setPrefs(p => ({ ...p, accentColor: c }))} aria-label={c}/>)}</div></div><div className="appearance-block"><strong>Фото или GIF для фона</strong><label className="upload-button"><ImageIcon size={16}/> Выбрать изображение<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => setWallpaper(e.target.files?.[0])}/></label>{prefs.wallpaperName && <div className="wallpaper-current"><span>{prefs.wallpaperName}</span><button className="icon-button" onClick={() => setPrefs(p => ({ ...p, wallpaper: "", wallpaperName: "" }))}><X size={14}/></button></div>}<p className="muted">Поддерживаются PNG, JPG, WEBP и GIF до 3 МБ. Фон хранится локально.</p></div><div className="appearance-block setting-line"><div><strong>Раскрывать при наведении</strong><small>Автоматически открывать панель</small></div><button className={"setting-switch " + (prefs.expandOnHover ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, expandOnHover: !p.expandOnHover }))}><i/></button></div><div className="appearance-block setting-line"><div><strong>24-часовой формат</strong><small>Например, 18:45</small></div><button className={"setting-switch " + (prefs.clock24Hour ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, clock24Hour: !p.clock24Hour }))}><i/></button></div></section>}
         </div>
-      </section>
-      {preferences.showShortcutHint && <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>}
-    </main>
-  );
+        <footer className="panel-footer"><span><i/> WINISLAND DESKTOP</span><span>0.2 PREVIEW</span></footer>
+      </div>
+    </section>
+    {toast && <div className="toast">{toast}</div>}
+  </main>;
 }
