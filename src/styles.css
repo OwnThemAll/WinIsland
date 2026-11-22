@@ -87,8 +87,6 @@
 .timer-column .timer-custom{width:100%}
 .timer-column .timer-actions{width:100%;gap:6px}
 .timer-column .timer-actions button{min-width:0;flex:1;padding:0 8px}
-.shortcut-panel{margin-top:22px;padding:15px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.025)}
-.shortcut-panel .section-title{margin-bottom:10px}
 .shortcut-form{display:grid;grid-template-columns:1fr 1.5fr 38px;gap:8px}
 .shortcut-form input{min-width:0;height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(255,255,255,.045);font-size:11px}
 .shortcut-form .primary-button{min-width:38px;padding:0}
