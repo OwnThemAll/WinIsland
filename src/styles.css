@@ -133,6 +133,7 @@
 .theme-winter .custom-color-grid label{color:#54728d}
 
 
-/* Separate notes and timer tabs */
-.notes-page{padding-top:14px}
-.notes-page .notes-area{height:350px;min-height:250px;resize:none}
+/* Dedicated launcher tab; notes and timer share the existing split layout. */
+.shortcut-page .shortcut-form{margin-bottom:16px}
+.shortcut-page .shortcut-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:500px){.shortcut-page .shortcut-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
