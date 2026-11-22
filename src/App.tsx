@@ -3,8 +3,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
-import winislandLogo from "/winisland-logo.png";
 import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause, Play, Settings2, SkipBack, SkipForward, Wifi, X } from "lucide-react";
+
+const winislandLogo = "/winisland-logo.png";
 
 type ClockParts = { time: string; date: string };
 type BatteryStatus = { percentage: number | null; state: string };

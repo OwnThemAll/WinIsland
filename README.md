@@ -29,6 +29,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Appearance accents: violet, blue, teal and rose
 - [x] Windows media session integration and playback controls
 - [x] Optional launch at Windows startup (user-controlled)
+- [x] Windows notification-area icon with Show/Hide and Quit actions
 - [ ] Expanded appearance settings (additional themes and layout options)
 - [ ] Release installer validation on Windows 10/11
 
