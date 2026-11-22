@@ -21,17 +21,21 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ## Current feature status
 
 - [x] Compact draggable island with an expandable panel, glass blur and smooth transitions
-- [x] Eight tabs: media, quick launch, clipboard, local AI chat shell, combined notes and timer, weather, system, and appearance
+- [x] Seven navigation tabs: Media (Quick Launch directly below volume), Clipboard, local AI chat shell, Notebook, Weather, System, and Appearance
 - [x] Live clock and date
 - [x] Windows media metadata, cached artwork, play/pause/next/previous controls, smoothed timeline display, and last-known track fallback on transient timeouts
 - [x] Spotify, browser, VLC, and generic media activity labels
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
-- [x] Notes and timer share one split-screen tab; notes, selected timer duration, and quick-launch shortcuts are locally stored
+- [x] Notebook and timer share one split-screen tab; notes, selected timer duration, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
-- [x] Dark, light, winter, autumn, Christmas and custom themes; winter snowfall can be disabled
+- [x] Dark, light, winter, autumn, Christmas and custom themes; selectable rain, orange autumn leaves, snow, and sakura-petal overlays with full-screen mode
 - [x] Custom accent, panel, background and text colors, plus a custom image/GIF background
+- [x] Optional liquid-glass island with animated highlights and contour movement; compatible with saved wallpapers and reduced-motion settings
+- [x] Adjustable island scale and pin-to-top control for the expanded panel
+- [x] Animated pixel-cat companion reacts to music playback, notebook use, and timer activity
+- [x] Compact island shows track title and artist/source beside the larger clock; expanded text and controls are enlarged
 - [x] Optional launch at Windows startup
 - [x] Windows notification-area icon with Show/Hide and Quit actions
 - [x] Local toast feedback for supported in-app actions
@@ -39,7 +43,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [ ] AI provider connection (the current chat is a local UI shell)
 - [ ] Bluetooth connected-device enumeration
 - [ ] File download manager and file-operation tracking
-- [ ] Latest-commit Windows installer validation and real-device smoke tests
+- [ ] Latest UI revision Windows installer validation and real-device smoke tests
 
 ## Data and limitations
 
@@ -65,7 +69,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-GitHub Actions builds the Windows x64 NSIS EXE and WiX MSI installers on pull-request updates targeting `main` (or via manual dispatch). The workflow also runs the Rust library tests and uploads both installers as a build artifact.
+GitHub Actions builds the Windows x64 NSIS EXE and WiX MSI installers on pull-request updates targeting `main` (or via manual dispatch). The workflow also runs the Rust library tests, verifies both installer outputs, and uploads them as a build artifact.
 
 ## Project structure
 
