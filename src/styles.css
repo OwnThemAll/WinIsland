@@ -135,3 +135,97 @@
 .shortcut-page .shortcut-form{margin-bottom:16px}
 .shortcut-page .shortcut-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:500px){.shortcut-page .shortcut-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Readability and proportional scaling */
+.island{position:relative;z-index:2;transform:scale(var(--island-scale,.56));transform-origin:top center}
+.compact-track strong{font-size:22px;line-height:1.2}
+.compact-track span{font-size:17px;line-height:1.25}
+.compact-live{gap:8px;font-size:22px}
+.compact-clock{min-width:68px;font-size:27px;font-weight:700;letter-spacing:-.035em;text-align:right;font-variant-numeric:tabular-nums;color:#f5f2fb}
+.pixel-cat{width:34px;height:34px;flex:0 0 34px;overflow:visible;image-rendering:pixelated;transform-origin:50% 85%}
+.pixel-cat.mood-dance{animation:pixel-cat-dance .65s steps(2,end) infinite}
+.pixel-cat.mood-writing{animation:pixel-cat-write 1.05s steps(2,end) infinite}
+.pixel-cat.mood-focus{animation:pixel-cat-focus 1.5s ease-in-out infinite}
+.pixel-cat.mood-sleep{animation:pixel-cat-sleep 2.5s ease-in-out infinite}
+.pixel-cat.mood-idle{animation:pixel-cat-idle 3.2s ease-in-out infinite}
+@keyframes pixel-cat-dance{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
+@keyframes pixel-cat-write{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(-3deg)}}
+@keyframes pixel-cat-focus{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes pixel-cat-sleep{0%,100%{transform:rotate(0)}50%{transform:rotate(4deg) translateY(1px)}}
+@keyframes pixel-cat-idle{0%,90%,100%{transform:translateY(0)}94%{transform:translateY(-2px)}}
+.compact-clock{font-size:28px}
+.panel-heading strong{font-size:22px}
+.panel-heading-actions{display:flex;align-items:center;gap:8px}
+.icon-button.pinned{color:#fff;background:rgba(var(--accent-rgb),.22);border-color:rgba(var(--accent-rgb),.65);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.12)}
+.tab{font-size:15px;padding:14px 12px 15px}
+.panel-heading .eyebrow,.eyebrow{font-size:14px}
+.section-title h2{font-size:27px}
+.section-title p,.muted{font-size:15px;line-height:1.5}
+.hero-info h2{font-size:29px}
+.hero-info p{font-size:17px}
+.hero-info small{font-size:14px}
+.player-controls button{font-size:16px}
+.progress-times,.player-foot{font-size:14px}
+.primary-button,.secondary-button,.danger-button{font-size:15px;min-height:40px;padding:0 14px}
+.volume-control{font-size:15px}
+.volume-control span{font-size:15px}
+.settings-copy strong,.setting-line strong,.appearance-block>strong{font-size:17px}
+.settings-copy span,.setting-line small{font-size:14px}
+.appearance-block{font-size:15px}
+.timer-column .timer-display{font-size:56px}
+.timer-column .timer-presets button{font-size:14px}
+.timer-custom label,.timer-custom input{font-size:14px}
+.shortcut-form input{font-size:14px}
+.shortcut-tile span{font-size:14px}
+.notes-area{font-size:16px;line-height:1.55}
+.clip-item,.chat-message{font-size:15px}
+.weather-search input{font-size:15px}
+
+/* Quick launch below the Windows volume control */
+.launcher-home{padding:8px 12px 14px;border:1px solid rgba(255,255,255,.075);border-radius:14px;background:rgba(255,255,255,.025)}
+.launcher-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;color:#e7e2ef;font-size:16px}
+.launcher-heading span{color:#9692a1;font-size:13px}
+.launcher-home .shortcut-form{grid-template-columns:1fr 1.5fr 42px}
+.launcher-home .shortcut-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+.launcher-home .shortcut-tile>button:first-child{min-height:54px}
+.launcher-home .shortcut-tile span{font-size:12px}
+
+/* Appearance sub-navigation and selectable weather moods */
+.appearance-subtabs{display:flex;gap:8px;margin:4px 0 16px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(255,255,255,.025)}
+.appearance-subtabs button{flex:1;min-height:40px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:#aaa6b4;font-size:15px}
+.appearance-subtabs button.selected{background:rgba(var(--accent-rgb),.17);color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.32)}
+.weather-effect-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+.weather-effect-choice{min-width:0;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px 4px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035);color:#e8e2ef;transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.weather-effect-choice:hover{transform:translateY(-2px);background:rgba(255,255,255,.07)}
+.weather-effect-choice.selected{border-color:var(--accent);background:rgba(var(--accent-rgb),.14);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.1)}
+.weather-effect-choice>span{font-size:25px;line-height:1}
+.weather-effect-choice strong{font-size:12px;font-weight:600;text-align:center}
+.effects-fullscreen-button{width:100%;margin-top:8px}
+
+/* Full-window atmospheric particles; island content remains above the effect */
+.weather-overlay{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none;contain:layout paint}
+.weather-overlay span{position:absolute;top:-12%;display:block;will-change:transform;animation-timing-function:linear;animation-iteration-count:infinite}
+.weather-rain span{width:2px;height:21px;border-radius:2px;background:linear-gradient(180deg,transparent,rgba(160,205,255,.95));box-shadow:0 0 5px rgba(120,180,255,.25);animation-name:weather-rain-fall}
+@keyframes weather-rain-fall{0%{transform:translate3d(0,-8vh,0) rotate(12deg)}100%{transform:translate3d(-7vw,118vh,0) rotate(12deg)}}
+.weather-snow span{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 0 8px rgba(220,240,255,.75);animation-name:weather-snow-fall}
+.weather-snow span:nth-child(3n){width:4px;height:4px;opacity:.7}
+@keyframes weather-snow-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}50%{transform:translate3d(34px,52vh,0) rotate(180deg)}100%{transform:translate3d(-18px,118vh,0) rotate(360deg)}}
+.weather-autumn span{width:13px;height:18px;border-radius:90% 0 90% 0;background:linear-gradient(135deg,#ffd36c 0%,#f08a27 55%,#b7461e 100%);box-shadow:0 2px 7px rgba(122,57,15,.25);animation-name:weather-leaf-fall}
+.weather-autumn span:nth-child(3n){background:linear-gradient(135deg,#f8c45b,#d95d22 65%,#8c321d)}
+@keyframes weather-leaf-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}50%{transform:translate3d(48px,52vh,0) rotate(240deg)}100%{transform:translate3d(-30px,118vh,0) rotate(600deg)}}
+.weather-sakura span{width:11px;height:16px;border-radius:85% 15% 75% 25%;background:linear-gradient(145deg,#fff0f5,#ffb7d0 60%,#ea77a4);box-shadow:0 1px 8px rgba(255,155,200,.25);animation-name:weather-petal-fall}
+.weather-sakura span:nth-child(3n){width:9px;height:13px;background:linear-gradient(145deg,#fff5fa,#ffc8dc 65%,#ed94b5)}
+@keyframes weather-petal-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}35%{transform:translate3d(-32px,38vh,0) rotate(150deg)}70%{transform:translate3d(42px,78vh,0) rotate(280deg)}100%{transform:translate3d(8px,118vh,0) rotate(480deg)}}
+.effects-exit-button{position:fixed;right:20px;top:20px;z-index:10;padding:11px 15px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(17,17,24,.82);backdrop-filter:blur(16px);color:#fff;font-size:14px;cursor:pointer}
+
+/* Optional liquid-glass treatment */
+.liquid-enabled .island{isolation:isolate;border-color:rgba(255,255,255,.38);border-radius:30px 25px 31px 24px;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(180,205,255,.055) 35%,rgba(255,255,255,.09) 70%,rgba(255,255,255,.035)),linear-gradient(145deg,rgba(23,25,38,.72),rgba(7,9,16,.78));backdrop-filter:blur(34px) saturate(190%) contrast(112%);box-shadow:0 22px 80px rgba(0,0,0,.38),inset 0 1px 1px rgba(255,255,255,.64),inset 0 -1px 1px rgba(255,255,255,.13),0 0 32px rgba(var(--accent-rgb),.12)}
+.liquid-enabled .island::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse at 8% 0%,rgba(255,255,255,.42),transparent 36%),radial-gradient(ellipse at 92% 8%,rgba(170,205,255,.23),transparent 36%),radial-gradient(ellipse at 50% 115%,rgba(var(--accent-rgb),.2),transparent 48%);opacity:.8;animation:liquid-shimmer 12s ease-in-out infinite alternate}
+.liquid-enabled .island::after{content:"";position:absolute;inset:1px;z-index:0;pointer-events:none;border-radius:inherit;border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 0 24px rgba(255,255,255,.055)}
+.liquid-enabled .island>*{position:relative;z-index:1}
+.liquid-enabled .player-hero,.liquid-enabled .timer-column,.liquid-enabled .launcher-home,.liquid-enabled .shortcut-tile,.liquid-enabled .weather-effect-choice{backdrop-filter:blur(18px) saturate(160%);background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.16)}
+.liquid-enabled .compact-cover{border-color:rgba(255,255,255,.38);box-shadow:0 4px 18px rgba(0,0,0,.22),inset 0 1px 1px rgba(255,255,255,.45)}
+@keyframes liquid-shimmer{0%{transform:translate3d(-1.5%,0,0) scale(1);filter:hue-rotate(0deg)}100%{transform:translate3d(1.5%,1%,0) scale(1.035);filter:hue-rotate(18deg)}}
+@media(prefers-reduced-motion:reduce){.pixel-cat,.weather-overlay span,.liquid-enabled .island::before{animation:none!important}.weather-overlay span{transform:none!important}}
+
