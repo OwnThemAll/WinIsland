@@ -10,6 +10,8 @@ pub struct MediaSession {
     pub app_id: String,
     pub playback_state: String,
     pub thumbnail: Option<String>,
+    pub position_seconds: f64,
+    pub duration_seconds: f64,
 }
 
 impl MediaSession {
@@ -22,6 +24,8 @@ impl MediaSession {
             app_id: String::new(),
             playback_state: "Unavailable".to_string(),
             thumbnail: None,
+            position_seconds: 0.0,
+            duration_seconds: 0.0,
         }
     }
 }
@@ -127,6 +131,12 @@ mod platform {
             .unwrap_or("Unknown")
             .to_string();
 
+        let (position_seconds, duration_seconds) = session.GetTimelineProperties().ok().map(|timeline| {
+            let position = timeline.Position().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
+            let duration = timeline.EndTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
+            (position.max(0.0), duration.max(0.0))
+        }).unwrap_or((0.0, 0.0));
+
         MediaSession {
             available: true,
             title: properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default(),
@@ -135,6 +145,8 @@ mod platform {
             app_id: session.SourceAppUserModelId().map(|value| value.to_string_lossy()).unwrap_or_default(),
             playback_state,
             thumbnail: thumbnail_data_uri(&properties),
+            position_seconds,
+            duration_seconds,
         }
     }
 
@@ -187,6 +199,8 @@ mod tests {
         assert_eq!(session.app_id, "");
         assert_eq!(session.playback_state, "Unavailable");
         assert!(session.thumbnail.is_none());
+        assert_eq!(session.position_seconds, 0.0);
+        assert_eq!(session.duration_seconds, 0.0);
     }
 
     #[cfg(target_os = "windows")]
