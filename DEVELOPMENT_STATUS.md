@@ -30,6 +30,7 @@ Last reviewed: 2026-11-23
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
 - Cached the last valid media snapshot so a temporarily busy Windows media provider does not blank the player UI.
 - Preserved the last valid frontend media snapshot when a transient Tauri bridge timeout occurs; a confirmed empty session still clears it.
+- Preserved the last valid Rust media snapshot when the native media-session worker exceeds its 8-second command timeout.
 - Added explicit image-read error handling and data-URI validation for custom wallpapers, and reset the file picker so the same image can be selected again.
 - Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
 - Added a native guard against overlapping playback-control commands.
