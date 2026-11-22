@@ -19,6 +19,7 @@ Last reviewed: 2026-11-23
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs.
 - Added weather condition labels and matching icons based on the WMO weather code.
 - Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates.
+- Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
 - Added Escape and Ctrl+Down panel shortcuts.
 - Added periodic battery status refresh.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
@@ -28,7 +29,7 @@ Last reviewed: 2026-11-23
 ## Known limitations
 
 - AI chat is a local interface only. A real provider and secure API-key configuration are not connected.
-- Clipboard history captures text only while WinIsland is running.
+- Clipboard history stores text only. Background capture is opt-in and disabled by default; manual capture remains available, and the history can be cleared from the clipboard tab.
 - Bluetooth reports adapter availability where Web Bluetooth is exposed; connected-device enumeration is not implemented.
 - Weather location is selected manually by entering a city or settlement. Windows geolocation is not used.
 - Media-session behavior depends on Windows and the active media application's support for System Media Transport Controls.
