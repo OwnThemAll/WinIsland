@@ -1,8 +1,6 @@
 name: Windows build
 
 on:
-  push:
-    branches: [feature/eight-tab-island]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-build-winisland
+  group: windows-build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
