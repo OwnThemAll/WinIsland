@@ -108,12 +108,20 @@ export default function App() {
       setNotificationStatus("Not supported on this system");
       return;
     }
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      setNotificationStatus("Enabled");
-      new Notification("WinIsland", { body: "Desktop notifications are enabled." });
-    } else {
-      setNotificationStatus(permission === "denied" ? "Blocked in Windows settings" : "Not enabled");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        setNotificationStatus("Enabled");
+        try {
+          new Notification("WinIsland", { body: "Desktop notifications are enabled." });
+        } catch {
+          // Permission can be granted even when the WebView cannot show this test notification.
+        }
+      } else {
+        setNotificationStatus(permission === "denied" ? "Blocked in Windows settings" : "Not enabled");
+      }
+    } catch {
+      setNotificationStatus("Permission request failed");
     }
   };
   return (
