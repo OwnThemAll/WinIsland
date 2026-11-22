@@ -33,7 +33,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"overview" | "tools" | "settings">("overview");
   const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
   const [online, setOnline] = useState(navigator.onLine);
-  const [focusMode, setFocusMode] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
   const [media, setMedia] = useState<MediaSession>(emptyMedia);
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -197,9 +196,9 @@ export default function App() {
             </>
           ) : activeTab === "tools" ? (
             <div className="tools-grid">
-              <button className="tool-tile"><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
+              <button className="tool-tile" disabled><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
               <button className="tool-tile" onClick={() => void enableNotifications()}><Bell size={19} /><span>Notifications</span><small>{notificationStatus}</small></button>
-              <button className={`tool-tile ${focusMode ? "enabled" : ""}`} onClick={() => setFocusMode(value => !value)}><Moon size={19} /><span>Focus mode</span><small>{focusMode ? "Enabled" : "Disabled"}</small></button>
+              <button className="tool-tile" disabled><Moon size={19} /><span>Focus mode</span><small>Coming soon</small></button>
               <button className="tool-tile" onClick={() => setActiveTab("settings")}><Settings2 size={19} /><span>Preferences</span><small>Configure island</small></button>
             </div>
           ) : (
