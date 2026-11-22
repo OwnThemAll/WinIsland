@@ -11,8 +11,7 @@ mod media;
 #[serde(rename_all = "camelCase")]
 struct BatteryStatus { percentage: Option<u8>, state: String }
 
-#[tauri::command]
-fn get_battery_status() -> BatteryStatus {
+fn read_battery_status() -> BatteryStatus {
     let unavailable = || BatteryStatus { percentage: None, state: "Unavailable".to_string() };
     let manager = match battery::Manager::new() { Ok(v) => v, Err(_) => return unavailable() };
     let mut batteries = match manager.batteries() { Ok(v) => v, Err(_) => return unavailable() };
@@ -22,6 +21,17 @@ fn get_battery_status() -> BatteryStatus {
             state: format!("{:?}", b.state()),
         },
         _ => unavailable(),
+    }
+}
+
+#[tauri::command]
+async fn get_battery_status() -> BatteryStatus {
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        tauri::async_runtime::spawn_blocking(read_battery_status),
+    ).await {
+        Ok(Ok(status)) => status,
+        _ => BatteryStatus { percentage: None, state: "Unavailable".to_string() },
     }
 }
 
