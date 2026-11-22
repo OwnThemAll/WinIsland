@@ -59,6 +59,7 @@ export default function App() {
   const [mediaUpdatedAt, setMediaUpdatedAt] = useState(0);
   const [mediaBusy, setMediaBusy] = useState(false);
   const mediaRefreshInFlight = useRef(false);
+  const mediaRefreshQueued = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [battery, setBattery] = useState("Проверка…");
   const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { const saved: unknown = JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 30) : []; } catch { return []; } });
@@ -86,7 +87,10 @@ export default function App() {
   const [toast, setToast] = useState("");
 
   const refreshMedia = async () => {
-    if (mediaRefreshInFlight.current) return;
+    if (mediaRefreshInFlight.current) {
+      mediaRefreshQueued.current = true;
+      return;
+    }
     mediaRefreshInFlight.current = true;
     try {
       const next = await invoke<MediaSession>("get_media_session");
@@ -95,8 +99,13 @@ export default function App() {
     } catch {
       setMedia(EMPTY_MEDIA);
       setMediaUpdatedAt(Date.now());
+    } finally {
+      mediaRefreshInFlight.current = false;
+      if (mediaRefreshQueued.current) {
+        mediaRefreshQueued.current = false;
+        void refreshMedia();
+      }
     }
-    finally { mediaRefreshInFlight.current = false; }
   };
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
     if (mediaBusy || !media.available) return;
