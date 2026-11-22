@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+mod media;
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BatteryStatus {
@@ -21,10 +23,24 @@ fn get_battery_status() -> BatteryStatus {
     }
 }
 
+#[tauri::command]
+fn get_media_session() -> media::MediaSession {
+    media::get_current()
+}
+
+#[tauri::command]
+fn control_media(action: String) -> Result<bool, String> {
+    media::control(&action)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_battery_status])
+        .invoke_handler(tauri::generate_handler![
+            get_battery_status,
+            get_media_session,
+            control_media
+        ])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
