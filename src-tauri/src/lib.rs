@@ -37,8 +37,14 @@ async fn get_battery_status() -> BatteryStatus {
 
 #[tauri::command]
 async fn get_media_session() -> media::MediaSession {
-    match tokio::time::timeout(std::time::Duration::from_secs(8), tauri::async_runtime::spawn_blocking(media::get_current)).await {
-        Ok(Ok(v)) => v, _ => media::MediaSession::unavailable(),
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        tauri::async_runtime::spawn_blocking(media::get_current),
+    ).await {
+        Ok(Ok(session)) => session,
+        // A timeout is transient: keep the last known track artwork and metadata.
+        // A successful read with no current session still returns unavailable().
+        _ => media::get_cached(),
     }
 }
 
