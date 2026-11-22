@@ -40,7 +40,6 @@ mod platform {
     };
 
     fn current_session() -> Result<GlobalSystemMediaTransportControlsSession, String> {
-        windows_core::init_mta().map_err(|error| error.to_string())?;
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| error.to_string())?
             .join()
@@ -72,6 +71,13 @@ mod platform {
     }
 
     pub fn get_current() -> MediaSession {
+        // Keep the COM apartment initialized until every WinRT object and async
+        // operation used by this call has been dropped/completed.
+        let _com = match windows_core::init_mta() {
+            Ok(apartment) => apartment,
+            Err(_) => return MediaSession::unavailable(),
+        };
+
         let session = match current_session() {
             Ok(session) => session,
             Err(_) => return MediaSession::unavailable(),
@@ -113,6 +119,8 @@ mod platform {
     }
 
     pub fn control(action: &str) -> Result<bool, String> {
+        // The apartment must outlive the session and the async transport call.
+        let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
         let session = current_session()?;
         let operation = match action {
             "toggle" => session.TryTogglePlayPauseAsync(),
