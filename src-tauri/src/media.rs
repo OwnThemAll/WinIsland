@@ -30,6 +30,12 @@ impl MediaSession {
     }
 }
 
+fn normalize_timeline_seconds(start: f64, end: f64, position: f64) -> (f64, f64) {
+    let duration = (end - start).max(0.0);
+    let elapsed = (position - start).clamp(0.0, duration);
+    (elapsed, duration)
+}
+
 #[cfg(target_os = "windows")]
 mod platform {
     use super::MediaSession;
@@ -164,9 +170,10 @@ mod platform {
             .to_string();
 
         let (position_seconds, duration_seconds) = session.GetTimelineProperties().ok().map(|timeline| {
-            let position = timeline.Position().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
-            let duration = timeline.EndTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
-            (position.max(0.0), duration.max(0.0))
+            let start = timeline.StartTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
+            let end = timeline.EndTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
+            let position = timeline.Position().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(start);
+            super::normalize_timeline_seconds(start, end, position)
         }).unwrap_or((0.0, 0.0));
 
         let title = properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default();
@@ -236,6 +243,22 @@ pub fn control(_action: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::MediaSession;
+
+    #[test]
+    fn timeline_uses_start_time_as_zero_and_subtracts_it_from_duration() {
+        assert_eq!(super::normalize_timeline_seconds(10.0, 70.0, 25.0), (15.0, 60.0));
+    }
+
+    #[test]
+    fn timeline_position_is_clamped_to_the_segment_bounds() {
+        assert_eq!(super::normalize_timeline_seconds(10.0, 70.0, 5.0), (0.0, 60.0));
+        assert_eq!(super::normalize_timeline_seconds(10.0, 70.0, 80.0), (60.0, 60.0));
+    }
+
+    #[test]
+    fn invalid_or_reversed_timeline_has_zero_duration() {
+        assert_eq!(super::normalize_timeline_seconds(70.0, 10.0, 50.0), (0.0, 0.0));
+    }
 
     #[test]
     fn unavailable_session_has_safe_empty_defaults() {
