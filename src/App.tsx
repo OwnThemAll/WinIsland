@@ -114,7 +114,7 @@ export default function App() {
   };
   const sendChat = () => {
     const value = chatInput.trim(); if (!value) return;
-    setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено только в текущем сеансе; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
+    setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено в локальной истории; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
   };
   const loadWeather = async () => {
     const query = weatherPlace.trim();
