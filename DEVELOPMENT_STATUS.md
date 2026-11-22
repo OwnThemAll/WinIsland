@@ -6,37 +6,46 @@ Last reviewed: 2026-11-22
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
-- Installer targets are configured for NSIS (EXE) and WiX (MSI).
-- The main branch has produced successful Windows x64 installer artifacts in GitHub Actions.
-- Real-device installation and runtime behavior still require validation.
+- Installer targets: NSIS (EXE) and WiX (MSI).
+- The Windows x64 GitHub Actions build for PR #1 completed successfully.
+- The build uploaded both installer formats: EXE and MSI.
+- A successful CI build confirms compilation and packaging, not successful installation or runtime behavior on a user's PC.
 
 ## Work completed during this development pass
 
 - Audited the repository structure, Tauri configuration, frontend entry points, Rust commands, and Windows CI workflows.
-- Verified successful Windows x64 CI runs and confirmed that installer artifacts were uploaded.
-- Reviewed PR #1 (`feature/windows-media-sessions`) and identified its Windows CI compile failure.
-- Root cause: the PR used `windows_core::init_mta()` while depending on `windows-core 0.62`, where that function is not available.
-- Updated the PR dependency to `windows-core 0.100`, which provides the documented `init_mta` API.
-- Removed the duplicate `build-windows.yml` workflow and restored the canonical `windows-build.yml` workflow on the feature branch.
-- Fixed COM apartment lifetime: media reads and transport commands now keep the MTA initialization guard alive until all WinRT objects and async operations have completed.
-- Reconciled the feature branch with the latest main-branch preferences/settings UI, README feature checklist, and matching CSS so existing functionality is preserved.
+- Fixed the PR's Windows compile failure by updating `windows-core` from `0.62` to `0.100`, which provides the `init_mta` API used by the integration.
+- Fixed COM apartment lifetime: media reads and transport commands keep the MTA initialization guard alive until WinRT objects and async operations have completed.
+- Implemented Windows System Media Transport Controls session reading and play/pause/previous/next commands.
+- Added current track, artist, source app, optional artwork, and transport controls to the frontend.
+- Preserved and merged the existing preferences/settings UI.
+- Removed the duplicate Windows workflow and retained the canonical `windows-build.yml`.
+- Synced the feature branch with the latest `main`.
+- Verified successful Windows x64 CI run #44966557009 (commit `2090ff7b2e85cdd300484dcd7cdc3c3a8e08fcaf`).
+- Confirmed the uploaded artifact contains:
+  - `nsis/WinIsland_0.1.0_x64-setup.exe`
+  - `msi/WinIsland_0.1.0_x64_en-US.msi`
+
+## Current validation status
+
+- [x] Windows x64 compile and bundle completed in GitHub Actions.
+- [x] NSIS EXE installer artifact uploaded.
+- [x] MSI installer artifact uploaded.
+- [ ] Install and launch on Windows 10.
+- [ ] Install and launch on Windows 11.
+- [ ] Verify media metadata and playback controls against supported media apps.
+- [ ] Verify battery reporting, window placement, hover behavior, and persisted preferences.
+- [ ] Verify uninstall and clean reinstall behavior.
 
 ## Next tasks
 
-1. Obtain a fresh Windows x64 Actions run for the reconciled branch and verify the EXE/MSI build. The connector-authored commits have not produced a new Actions run yet.
-2. Confirm PR mergeability after syncing with main; merge only after the Windows build passes.
-3. Consolidate the Windows CI workflow configuration and keep EXE/MSI artifacts mandatory.
-4. Add and validate launch-at-startup support.
-5. Improve configurable appearance and notification settings.
-6. Add automated frontend/Rust checks where practical.
-7. Test installation, first launch, update/uninstall behavior, media controls, battery reporting, and window positioning on Windows 10 and Windows 11.
-8. Publish the first test release only after a successful Windows x64 installer build and real-device smoke test.
+1. Run a real-device smoke test using the generated EXE or MSI.
+2. Fix any runtime or installation issues found during that test.
+3. Audit startup behavior, notification permission handling, and the current placeholder quick tools.
+4. Add automated frontend/Rust checks where practical.
+5. Merge PR #1 only after the build remains green and the implementation has been reviewed.
+6. Publish the first test release only after installation and runtime validation on Windows 10/11.
 
 ## Release gate
 
-WinIsland is **not yet declared ready for testing or release**. A successful CI artifact is necessary but does not replace installation and runtime validation on Windows 10/11.
-
-
-## Validation note
-
-The previously observed PR build failed because `windows_core::init_mta()` was unavailable in `windows-core 0.62`. The dependency was raised to `0.100`, and the COM guard lifetime was corrected. These source-level changes have not yet been confirmed by a new Windows CI run. The earlier successful main-branch builds predate this media integration.
+The project has a successful Windows installer build and is ready for an initial installation test. It is **not yet declared release-ready**: real Windows 10/11 installation and runtime checks are still outstanding.
