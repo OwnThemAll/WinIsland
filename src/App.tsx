@@ -8,14 +8,20 @@ import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause,
 type ClockParts = { time: string; date: string };
 type BatteryStatus = { percentage: number | null; state: string };
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null };
-type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean };
-const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true };
+type AccentColor = "violet" | "blue" | "teal" | "rose";
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean; accentColor: AccentColor };
+const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true, accentColor: "violet" };
 const emptyMedia: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
 
 function loadPreferences(): Preferences {
   try {
     const saved = localStorage.getItem("winisland.preferences");
-    return saved ? { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) } : DEFAULT_PREFERENCES;
+    if (!saved) return DEFAULT_PREFERENCES;
+    const parsed = JSON.parse(saved) as Partial<Preferences>;
+    const accentColor = (["violet", "blue", "teal", "rose"] as const).includes(parsed.accentColor as AccentColor)
+      ? parsed.accentColor as AccentColor
+      : DEFAULT_PREFERENCES.accentColor;
+    return { ...DEFAULT_PREFERENCES, ...parsed, accentColor };
   } catch { return DEFAULT_PREFERENCES; }
 }
 
@@ -96,7 +102,7 @@ export default function App() {
   useEffect(() => {
     const resizeIsland = async () => {
       const window = getCurrentWindow();
-      await window.setSize(new LogicalSize(564, expanded ? 520 : 104));
+      await window.setSize(new LogicalSize(564, expanded ? 560 : 104));
       const x = Math.max(0, Math.round((screen.width - 564) / 2));
       await window.setPosition(new LogicalPosition(x, 8));
     };
@@ -148,7 +154,7 @@ export default function App() {
     }
   };
   return (
-    <main className={`desktop-shell ${expanded ? "is-expanded" : ""}`}>
+    <main className={`desktop-shell accent-${preferences.accentColor} ${expanded ? "is-expanded" : ""}`}>
       <section
         className="island"
         onMouseEnter={() => { if (preferences.expandOnHover) setExpanded(true); }}
@@ -234,6 +240,7 @@ export default function App() {
             </div>
           ) : (
             <div className="settings-list">
+              <div className="settings-row accent-picker-row"><div className="settings-copy"><strong>Accent color</strong><span>Choose the island highlight color</span></div><div className="accent-options" role="radiogroup" aria-label="Accent color">{(["violet", "blue", "teal", "rose"] as const).map(color => <button key={color} className={`accent-swatch ${color} ${preferences.accentColor === color ? "selected" : ""}`} role="radio" aria-checked={preferences.accentColor === color} aria-label={`${color} accent`} title={`${color} accent`} onClick={() => setPreferences(value => ({ ...value, accentColor: color }))} />)}</div></div>
               <div className="settings-row"><div className="settings-copy"><strong>24-hour clock</strong><span>Use 14:30 instead of 2:30 PM</span></div><button className={`setting-switch ${preferences.clock24Hour ? "on" : ""}`} role="switch" aria-label="24-hour clock" aria-checked={preferences.clock24Hour} onClick={() => setPreferences(value => ({ ...value, clock24Hour: !value.clock24Hour }))}><span /></button></div>
               <div className="settings-row"><div className="settings-copy"><strong>Expand on hover</strong><span>Open the island when the pointer enters it</span></div><button className={`setting-switch ${preferences.expandOnHover ? "on" : ""}`} role="switch" aria-label="Expand on hover" aria-checked={preferences.expandOnHover} onClick={() => setPreferences(value => ({ ...value, expandOnHover: !value.expandOnHover }))}><span /></button></div>
               <div className="settings-row"><div className="settings-copy"><strong>Keyboard hint</strong><span>Show the Ctrl + ↓ shortcut hint</span></div><button className={`setting-switch ${preferences.showShortcutHint ? "on" : ""}`} role="switch" aria-label="Keyboard shortcut hint" aria-checked={preferences.showShortcutHint} onClick={() => setPreferences(value => ({ ...value, showShortcutHint: !value.showShortcutHint }))}><span /></button></div>
