@@ -77,3 +77,14 @@ button { color: inherit; font: inherit; }
 .desktop-shell:hover .keyboard-hint { opacity: 1; }
 .keyboard-hint span { color: rgba(255,255,255,.17); letter-spacing: 0; }
 @media (max-width: 420px) { .island-compact { padding: 0 13px; gap: 9px; } .compact-subtitle { display: none; } .widget-card { padding: 9px; } .widget-card small { font-size: 8px; } .welcome-copy strong { font-size: 14px; } .orbital-art { transform: scale(.8); margin-right: -8px; } }
+
+.settings-list { display: flex; flex-direction: column; gap: 0; padding: 7px 1px 0; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 3px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.settings-copy { display: flex; flex-direction: column; gap: 4px; }
+.settings-copy strong { color: #e7e4ed; font-size: 11px; font-weight: 600; }
+.settings-copy span { color: #777481; font-size: 9px; }
+.setting-switch { width: 34px; height: 19px; flex: 0 0 auto; padding: 2px; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; background: rgba(255,255,255,.1); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
+.setting-switch span { display: block; width: 13px; height: 13px; border-radius: 50%; background: #aaa6b4; transition: transform .2s ease, background .2s ease; }
+.setting-switch.on { border-color: rgba(167,139,250,.5); background: #7958dc; }
+.setting-switch.on span { transform: translateX(15px); background: white; }
+.settings-note { padding: 12px 3px 2px; color: #777481; font-size: 9px; }
