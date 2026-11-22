@@ -24,6 +24,10 @@ Last reviewed: 2026-11-23
 - Reworked the timer to count against an absolute deadline, so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes.
 - Added periodic battery status refresh.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
+- Cached the last valid media snapshot so a temporarily busy Windows media provider does not blank the player UI.
+- Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
+- Added a native guard against overlapping playback-control commands.
+- Made the playback progress display advance smoothly between Windows metadata refreshes using the local clock.
 - Fixed track time formatting for durations longer than one hour.
 - Updated the PR description to reflect current behavior and limitations.
 
