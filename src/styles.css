@@ -27,7 +27,7 @@ button { color: inherit; font: inherit; }
 .expand-chevron { color: #777480; transition: transform .3s ease; }
 .expand-chevron.turned { transform: rotate(180deg); }
 .panel { display: grid; grid-template-rows: 0fr; max-height: 0; opacity: 0; padding: 0 20px; pointer-events: none; transition: max-height .45s cubic-bezier(.2,.8,.2,1), opacity .25s ease, padding .35s ease; }
-.is-expanded .panel { grid-template-rows: 1fr; max-height: 520px; opacity: 1; padding: 4px 20px 17px; pointer-events: auto; }
+.is-expanded .panel { grid-template-rows: 1fr; max-height: 560px; opacity: 1; padding: 4px 20px 17px; pointer-events: auto; }
 .panel-topline { display: flex; justify-content: space-between; align-items: center; padding: 8px 1px 13px; }
 .eyebrow, .widget-label { color: #777382; font-size: 9px; font-weight: 700; letter-spacing: .14em; }
 .panel-date { margin-top: 5px; font-family: "Segoe UI", Arial, sans-serif; font-size: 17px; font-weight: 600; }
@@ -203,4 +203,58 @@ button:focus-visible {
   .welcome-card { padding-right: 12px; padding-left: 14px; }
   .welcome-copy > span:last-child { max-width: 190px; line-height: 1.4; }
   .media-controls { gap: 2px; }
+}
+
+
+/* User-selectable accent colors. */
+.desktop-shell { --accent: #a78bfa; --accent-rgb: 167,139,250; }
+.desktop-shell.accent-blue { --accent: #79aaff; --accent-rgb: 121,170,255; }
+.desktop-shell.accent-teal { --accent: #55d6c2; --accent-rgb: 85,214,194; }
+.desktop-shell.accent-rose { --accent: #ff8caf; --accent-rgb: 255,140,175; }
+.brand-mark {
+  background: linear-gradient(145deg, rgba(var(--accent-rgb),.95), var(--accent));
+  box-shadow: 0 0 22px rgba(var(--accent-rgb),.32);
+}
+.brand-mark::after { border-color: rgba(var(--accent-rgb),.2); }
+.tab.active { border-bottom-color: var(--accent); }
+.tab:hover { color: rgba(var(--accent-rgb),.95); }
+.welcome-card {
+  border-color: rgba(var(--accent-rgb),.2);
+  background:
+    radial-gradient(ellipse at 88% 46%, rgba(var(--accent-rgb),.23), transparent 43%),
+    linear-gradient(112deg, rgba(42,36,62,.9), rgba(22,21,32,.94));
+}
+.orbital-art span, .orbital-art i { border-color: rgba(var(--accent-rgb),.68); }
+.orbital-art span { box-shadow: 0 0 24px rgba(var(--accent-rgb),.3), inset 0 0 18px rgba(var(--accent-rgb),.2); }
+.orbital-art b { background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+.coming-pill { border-color: rgba(var(--accent-rgb),.22); color: var(--accent); }
+.setting-switch.on {
+  border-color: rgba(var(--accent-rgb),.55);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb),.95), var(--accent));
+  box-shadow: 0 0 12px rgba(var(--accent-rgb),.18);
+}
+.settings-row.accent-picker-row { min-height: 61px; }
+.accent-options { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.accent-swatch {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 2px solid rgba(255,255,255,.18);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.accent-swatch.violet { background: #a78bfa; }
+.accent-swatch.blue { background: #79aaff; }
+.accent-swatch.teal { background: #55d6c2; }
+.accent-swatch.rose { background: #ff8caf; }
+.accent-swatch:hover { transform: scale(1.12); }
+.accent-swatch.selected {
+  border-color: white;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.28), 0 0 12px rgba(var(--accent-rgb),.35);
+}
+.accent-swatch:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+@media (max-width: 360px) {
+  .accent-options { gap: 6px; }
+  .accent-swatch { width: 17px; height: 17px; }
 }
