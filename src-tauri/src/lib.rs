@@ -24,13 +24,30 @@ fn get_battery_status() -> BatteryStatus {
 }
 
 #[tauri::command]
-fn get_media_session() -> media::MediaSession {
-    media::get_current()
+async fn get_media_session() -> media::MediaSession {
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        tauri::async_runtime::spawn_blocking(media::get_current),
+    )
+    .await
+    {
+        Ok(Ok(session)) => session,
+        Ok(Err(_)) | Err(_) => media::MediaSession::unavailable(),
+    }
 }
 
 #[tauri::command]
-fn control_media(action: String) -> Result<bool, String> {
-    media::control(&action)
+async fn control_media(action: String) -> Result<bool, String> {
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        tauri::async_runtime::spawn_blocking(move || media::control(&action)),
+    )
+    .await
+    {
+        Ok(Ok(result)) => result,
+        Ok(Err(error)) => Err(error.to_string()),
+        Err(_) => Err("Media command timed out".to_string()),
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
