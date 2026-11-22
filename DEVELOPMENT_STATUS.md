@@ -37,6 +37,7 @@ Last reviewed: 2026-11-23
 - Made the playback progress display advance smoothly between Windows metadata refreshes using the local clock.
 - Queued refresh requests that arrive during an active poll, so a refresh requested immediately after a playback command is not silently dropped.
 - Fixed track time formatting for durations longer than one hour.
+- Normalized Windows media timelines against their actual StartTime, and added Rust unit tests for non-zero starts, out-of-range positions, and reversed ranges.
 - Updated the PR description to reflect current behavior and limitations.
 
 ## Known limitations
