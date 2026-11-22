@@ -8,7 +8,7 @@ import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
-  Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
+  Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun,
   Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2
 } from "lucide-react";
 
