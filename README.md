@@ -45,4 +45,4 @@ npm run tauri build
 - `src-tauri/` — Tauri and Rust desktop shell
 - `.github/workflows/` — Windows CI build
 
-This project is an independent implementation. It does not contain or redistribute source code from exuupery/island.
+This project is an independent implementation.
