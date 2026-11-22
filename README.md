@@ -25,7 +25,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Live clock and date
 - [x] Windows media-session metadata, artwork and playback controls
 - [x] Network connectivity and battery indicators
-- [x] Text clipboard history while the app is running
+- [x] Manual text clipboard capture and optional background history (off by default)
 - [x] Local notes and preferences
 - [x] Manually selected weather location and current forecast through Open-Meteo
 - [x] Appearance accents, custom image/GIF background and 24-hour clock option
@@ -39,7 +39,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ## Data and limitations
 
 - Notes, clipboard history, preferences, selected weather location and island position are stored locally in the app's WebView storage.
-- Clipboard history stores text only and is collected while WinIsland is running.
+- Clipboard history stores text only. Background capture is opt-in and disabled by default; the history can be cleared at any time from the clipboard tab.
 - Weather uses the city or settlement entered by the user; Windows location services are not accessed.
 - AI chat does not send messages to an AI service until a provider integration is configured.
 - Media controls depend on the active player's Windows System Media Transport Controls support.
