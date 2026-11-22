@@ -3,7 +3,7 @@ import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
-import { LogicalSize } from "@tauri-apps/api/dpi";
+import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
@@ -92,6 +92,36 @@ export default function App() {
     if (mediaBusy || !media.available) return;
     setMediaBusy(true); try { await invoke("control_media", { action }); await refreshMedia(); } catch { setToast("Эта команда не поддерживается проигрывателем"); } finally { setMediaBusy(false); }
   };
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    const windowHandle = getCurrentWindow();
+    const restorePosition = async () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("winisland.windowPosition") || "null") as { x?: unknown; y?: unknown } | null;
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          await windowHandle.setPosition(new PhysicalPosition(Number(saved.x), Number(saved.y)));
+        }
+      } catch { /* Ignore unavailable or outdated saved window coordinates. */ }
+    };
+    void restorePosition();
+    void windowHandle.onMoved(event => {
+      if (!active) return;
+      try {
+        localStorage.setItem("winisland.windowPosition", JSON.stringify({
+          x: event.payload.x,
+          y: event.payload.y
+        }));
+      } catch { /* Position persistence is optional. */ }
+    }).then(stop => {
+      if (active) unlisten = stop;
+      else stop();
+    }).catch(() => { /* Window movement still works without persistence. */ });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
   useEffect(() => { localStorage.setItem("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
   useEffect(() => { localStorage.setItem("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
