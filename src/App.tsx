@@ -60,7 +60,7 @@ export default function App() {
   const mediaRefreshInFlight = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [battery, setBattery] = useState("Проверка…");
-  const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); } catch { return []; } });
+  const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { const saved: unknown = JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 30) : []; } catch { return []; } });
   const [clipboardStatus, setClipboardStatus] = useState("Нажми «Считать буфер», чтобы добавить текущий текст");
   const [clipboardAutoCapture, setClipboardAutoCapture] = useState(() => localStorage.getItem("winisland.clipboardAutoCapture") === "true");
   const [note, setNote] = useState(() => localStorage.getItem("winisland.note") || "");
@@ -126,7 +126,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
   useEffect(() => { localStorage.setItem("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
-  useEffect(() => { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); }, [clipboardItems]);
+  useEffect(() => { try { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); } catch { /* Keep the app usable if local storage is full or unavailable. */ } }, [clipboardItems]);
   useEffect(() => { localStorage.setItem("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
   useEffect(() => {
     if (!clipboardAutoCapture) return;
