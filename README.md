@@ -19,7 +19,8 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Live clock and date
 - [x] Network connectivity indicator
 - [x] Native battery status when hardware exposes it
-- [x] Quick tools: notification permission and local Focus mode
+- [x] Quick tools: notification permission
+- [ ] Command bar and Focus mode (planned)
 - [x] Persistent local preferences (clock format, hover behavior, shortcut hint)
 - [x] Windows media session integration and playback controls
 - [ ] Launch at Windows startup
