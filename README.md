@@ -21,7 +21,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ## Current feature status
 
 - [x] Compact draggable island with an expandable panel, glass blur and smooth transitions
-- [x] Seven sections: media and shortcuts, clipboard, local AI chat shell, combined notes/timer, weather, system, and appearance
+- [x] Eight sections: media and shortcuts, clipboard, local AI chat shell, notes, timer, weather, system, and appearance
 - [x] Live clock and date
 - [x] Windows media metadata, cached artwork, play/pause/next/previous controls and smoothed timeline display
 - [x] Spotify and browser-media activity labels (browser sessions are currently labeled YouTube)
