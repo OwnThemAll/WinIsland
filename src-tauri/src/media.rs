@@ -13,7 +13,7 @@ pub struct MediaSession {
 }
 
 impl MediaSession {
-    fn unavailable() -> Self {
+    pub fn unavailable() -> Self {
         Self {
             available: false,
             title: String::new(),
@@ -29,6 +29,7 @@ impl MediaSession {
 #[cfg(target_os = "windows")]
 mod platform {
     use super::MediaSession;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use windows::{
         Media::Control::{
@@ -38,6 +39,16 @@ mod platform {
         },
         Storage::Streams::DataReader,
     };
+
+    static REFRESH_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
+
+    struct RefreshGuard;
+
+    impl Drop for RefreshGuard {
+        fn drop(&mut self) {
+            REFRESH_IN_PROGRESS.store(false, Ordering::Release);
+        }
+    }
 
     fn current_session() -> Result<GlobalSystemMediaTransportControlsSession, String> {
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
@@ -71,6 +82,15 @@ mod platform {
     }
 
     pub fn get_current() -> MediaSession {
+        // A stalled Windows media provider must not cause a queue of refresh workers.
+        if REFRESH_IN_PROGRESS
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            return MediaSession::unavailable();
+        }
+        let _refresh_guard = RefreshGuard;
+
         // Keep the COM apartment initialized until every WinRT object and async
         // operation used by this call has been dropped/completed.
         let _com = match windows_core::init_mta() {
