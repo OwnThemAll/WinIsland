@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
@@ -63,6 +64,22 @@ export default function App() {
   useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
   useEffect(() => { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); }, [clipboardItems]);
   useEffect(() => {
+    let lastSeen = "";
+    let active = true;
+    const pollClipboard = async () => {
+      try {
+        const value = await readText();
+        if (active && value && value !== lastSeen) {
+          lastSeen = value;
+          setClipboardItems(items => [value, ...items.filter(item => item !== value)].slice(0, 30));
+        }
+      } catch { /* Clipboard may be temporarily unavailable while Windows owns it. */ }
+    };
+    void pollClipboard();
+    const id = window.setInterval(() => void pollClipboard(), 1400);
+    return () => { active = false; window.clearInterval(id); };
+  }, []);
+  useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     const refresh = () => { void refreshMedia(); };
     refresh(); const mediaTimer = window.setInterval(refresh, 4000);
@@ -113,7 +130,7 @@ export default function App() {
   const toggleStartup = async () => { try { if (startup) await disableAutostart(); else await enableAutostart(); setStartup(await isAutostartEnabled()); } catch { setToast("Не удалось изменить автозапуск"); } };
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
-  return <main className={"desktop-shell accent-" + prefs.accentColor + (expanded ? " is-expanded" : "")} style={prefs.wallpaper ? { backgroundImage: "linear-gradient(rgba(8,8,12,.78),rgba(8,8,12,.88)),url(" + prefs.wallpaper + ")" } : undefined}>
+  return <main className={"desktop-shell accent-" + prefs.accentColor + (expanded ? " is-expanded" : "")} style={prefs.wallpaper ? ({ "--island-wallpaper": "url(" + prefs.wallpaper + ")" } as CSSProperties) : undefined}>
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
