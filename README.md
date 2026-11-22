@@ -24,7 +24,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Eight tabs: media, quick launch, clipboard, local AI chat shell, combined notes and timer, weather, system, and appearance
 - [x] Live clock and date
 - [x] Windows media metadata, cached artwork, play/pause/next/previous controls and smoothed timeline display
-- [x] Spotify and browser-media activity labels (browser sessions are currently labeled YouTube)
+- [x] Spotify, browser, VLC, and generic media activity labels
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
