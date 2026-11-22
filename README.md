@@ -26,7 +26,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Windows media metadata, cached artwork, play/pause/next/previous controls and smoothed timeline display
 - [x] Spotify, browser, VLC, and generic media activity labels
 - [x] Windows master-output volume control
-- [x] Network connectivity and battery indicators in the system section
+- [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
 - [x] Notes and timer share one split-screen tab; notes, timer settings, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
