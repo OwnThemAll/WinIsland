@@ -6,33 +6,31 @@ import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause,
 
 type ClockParts = { time: string; date: string };
 type BatteryStatus = { percentage: number | null; state: string };
-type MediaSession = {
-  available: boolean;
-  title: string;
-  artist: string;
-  album: string;
-  appId: string;
-  playbackState: string;
-  thumbnail: string | null;
-};
+type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null };
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; showShortcutHint: boolean };
+const DEFAULT_PREFERENCES: Preferences = { clock24Hour: true, expandOnHover: true, showShortcutHint: true };
+const emptyMedia: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
 
-function getClock(): ClockParts {
+function loadPreferences(): Preferences {
+  try {
+    const saved = localStorage.getItem("winisland.preferences");
+    return saved ? { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) } : DEFAULT_PREFERENCES;
+  } catch { return DEFAULT_PREFERENCES; }
+}
+
+function getClock(clock24Hour: boolean): ClockParts {
   const now = new Date();
   return {
-    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24Hour }),
     date: now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })
   };
 }
 
-const emptyMedia: MediaSession = {
-  available: false, title: "", artist: "", album: "", appId: "",
-  playbackState: "Unavailable", thumbnail: null
-};
-
 export default function App() {
   const [expanded, setExpanded] = useState(false);
-  const [clock, setClock] = useState(getClock);
-  const [activeTab, setActiveTab] = useState<"overview" | "tools">("overview");
+  const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const [clock, setClock] = useState(() => getClock(preferences.clock24Hour));
+  const [activeTab, setActiveTab] = useState<"overview" | "tools" | "settings">("overview");
   const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
   const [online, setOnline] = useState(navigator.onLine);
   const [focusMode, setFocusMode] = useState(false);
@@ -41,31 +39,26 @@ export default function App() {
   const [mediaBusy, setMediaBusy] = useState(false);
 
   const refreshMedia = async () => {
-    try {
-      const current = await invoke<MediaSession>("get_media_session");
-      setMedia(current);
-    } catch {
-      setMedia(emptyMedia);
-    }
+    try { setMedia(await invoke<MediaSession>("get_media_session")); }
+    catch { setMedia(emptyMedia); }
   };
 
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
     if (mediaBusy || !media.available) return;
     setMediaBusy(true);
-    try {
-      await invoke<boolean>("control_media", { action });
-      await refreshMedia();
-    } catch {
-      // The active media app may not support every transport command.
-    } finally {
-      setMediaBusy(false);
-    }
+    try { await invoke<boolean>("control_media", { action }); await refreshMedia(); }
+    catch { /* The active media app may not support every transport command. */ }
+    finally { setMediaBusy(false); }
   };
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(getClock()), 1000);
+    const timer = window.setInterval(() => setClock(getClock(preferences.clock24Hour)), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [preferences.clock24Hour]);
+
+  useEffect(() => {
+    localStorage.setItem("winisland.preferences", JSON.stringify(preferences));
+  }, [preferences]);
 
   useEffect(() => {
     const refreshBattery = () => {
@@ -128,8 +121,8 @@ export default function App() {
     <main className={`desktop-shell ${expanded ? "is-expanded" : ""}`}>
       <section
         className="island"
-        onMouseEnter={() => setExpanded(true)}
-        onMouseLeave={() => setExpanded(false)}
+        onMouseEnter={() => { if (preferences.expandOnHover) setExpanded(true); }}
+        onMouseLeave={() => { if (preferences.expandOnHover) setExpanded(false); }}
         aria-label="WinIsland"
       >
         <button className="island-compact" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
@@ -154,6 +147,7 @@ export default function App() {
           <div className="tab-row">
             <button className={activeTab === "overview" ? "tab active" : "tab"} onClick={() => setActiveTab("overview")}>Overview</button>
             <button className={activeTab === "tools" ? "tab active" : "tab"} onClick={() => setActiveTab("tools")}>Quick tools</button>
+            <button className={activeTab === "settings" ? "tab active" : "tab"} onClick={() => setActiveTab("settings")}>Settings</button>
           </div>
 
           {activeTab === "overview" ? (
@@ -187,9 +181,7 @@ export default function App() {
                 </div>
               </div>
               <div className="now-playing">
-                <div className="album-art">
-                  {media.thumbnail ? <img src={media.thumbnail} alt="" /> : <Music2 size={19} />}
-                </div>
+                <div className="album-art">{media.thumbnail ? <img src={media.thumbnail} alt="" /> : <Music2 size={19} />}</div>
                 <div className="track-copy">
                   <strong>{media.available ? (media.title || "Unknown track") : "Nothing playing"}</strong>
                   <span>{media.available ? [media.artist, media.appId].filter(Boolean).join(" · ") : "Start playback in a media app"}</span>
@@ -197,27 +189,32 @@ export default function App() {
                 {media.available ? (
                   <div className="media-controls">
                     <button onClick={() => void controlMedia("previous")} disabled={mediaBusy} aria-label="Previous track"><SkipBack size={14} /></button>
-                    <button onClick={() => void controlMedia("toggle")} disabled={mediaBusy} aria-label={media.playbackState === "Playing" ? "Pause" : "Play"}>
-                      {media.playbackState === "Playing" ? <Pause size={14} /> : <Play size={14} />}
-                    </button>
+                    <button onClick={() => void controlMedia("toggle")} disabled={mediaBusy} aria-label={media.playbackState === "Playing" ? "Pause" : "Play"}>{media.playbackState === "Playing" ? <Pause size={14} /> : <Play size={14} />}</button>
                     <button onClick={() => void controlMedia("next")} disabled={mediaBusy} aria-label="Next track"><SkipForward size={14} /></button>
                   </div>
                 ) : <span className="coming-pill">MEDIA</span>}
               </div>
             </>
-          ) : (
+          ) : activeTab === "tools" ? (
             <div className="tools-grid">
               <button className="tool-tile"><Command size={19} /><span>Command bar</span><small>Coming soon</small></button>
               <button className="tool-tile" onClick={() => void enableNotifications()}><Bell size={19} /><span>Notifications</span><small>{notificationStatus}</small></button>
               <button className={`tool-tile ${focusMode ? "enabled" : ""}`} onClick={() => setFocusMode(value => !value)}><Moon size={19} /><span>Focus mode</span><small>{focusMode ? "Enabled" : "Disabled"}</small></button>
-              <button className="tool-tile"><Settings2 size={19} /><span>Preferences</span><small>Coming soon</small></button>
+              <button className="tool-tile" onClick={() => setActiveTab("settings")}><Settings2 size={19} /><span>Preferences</span><small>Configure island</small></button>
+            </div>
+          ) : (
+            <div className="settings-list">
+              <div className="settings-row"><div className="settings-copy"><strong>24-hour clock</strong><span>Use 14:30 instead of 2:30 PM</span></div><button className={`setting-switch ${preferences.clock24Hour ? "on" : ""}`} role="switch" aria-label="24-hour clock" aria-checked={preferences.clock24Hour} onClick={() => setPreferences(value => ({ ...value, clock24Hour: !value.clock24Hour }))}><span /></button></div>
+              <div className="settings-row"><div className="settings-copy"><strong>Expand on hover</strong><span>Open the island when the pointer enters it</span></div><button className={`setting-switch ${preferences.expandOnHover ? "on" : ""}`} role="switch" aria-label="Expand on hover" aria-checked={preferences.expandOnHover} onClick={() => setPreferences(value => ({ ...value, expandOnHover: !value.expandOnHover }))}><span /></button></div>
+              <div className="settings-row"><div className="settings-copy"><strong>Keyboard hint</strong><span>Show the Ctrl + ↓ shortcut hint</span></div><button className={`setting-switch ${preferences.showShortcutHint ? "on" : ""}`} role="switch" aria-label="Keyboard shortcut hint" aria-checked={preferences.showShortcutHint} onClick={() => setPreferences(value => ({ ...value, showShortcutHint: !value.showShortcutHint }))}><span /></button></div>
+              <div className="settings-note">Preferences are saved automatically on this device.</div>
             </div>
           )}
 
           <div className="panel-footer"><span><span className="footer-dot" /> ALL SYSTEMS READY</span><span>WINISLAND 0.1.0</span></div>
         </div>
       </section>
-      <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>
+      {preferences.showShortcutHint && <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>}
     </main>
   );
 }
