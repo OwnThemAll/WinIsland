@@ -114,3 +114,8 @@
 .snow-overlay:after{content:"";position:absolute;inset:-220px 0 0;background-image:radial-gradient(2px 2px at 40px 50px,#fff 98%,transparent),radial-gradient(1px 1px at 190px 110px,#fff 98%,transparent),radial-gradient(2px 2px at 260px 190px,#fff 98%,transparent);background-size:300px 240px;animation:snow-fall 18s linear infinite reverse}
 @keyframes snow-fall{from{background-position:0 -220px}to{background-position:0 100vh}}
 @media(max-width:500px){.notes-timer-page{grid-template-columns:minmax(0,1fr) 190px;gap:10px}.notes-area{height:340px}.timer-column .timer-display{font-size:40px}.shortcut-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.volume-control{display:flex;align-items:center;gap:10px;padding:0 12px 12px;color:#aaa6b4}
+.volume-control svg{flex:0 0 auto;color:var(--accent)}
+.volume-control input{min-width:0;flex:1;accent-color:var(--accent)}
+.volume-control span{width:36px;color:inherit;font-size:10px;text-align:right;font-variant-numeric:tabular-nums}
