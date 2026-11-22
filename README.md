@@ -27,7 +27,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Spotify and browser-media activity labels (browser sessions are currently labeled YouTube)
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section
-- [x] Manual text clipboard capture and optional background history (off by default)
+- [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
 - [x] Notes and timer share one split-screen tab; notes, timer settings, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
 - [x] Dark, light, winter, autumn, Christmas and custom themes; winter snowfall can be disabled
