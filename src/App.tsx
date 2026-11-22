@@ -211,7 +211,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="panel-footer"><span><span className="footer-dot" /> ALL SYSTEMS READY</span><span>WINISLAND 0.1.0</span></div>
+          <div className="panel-footer"><span><span className="footer-dot" /> PREVIEW BUILD</span><span>WINISLAND 0.1.0</span></div>
         </div>
       </section>
       {preferences.showShortcutHint && <div className="keyboard-hint">CTRL + ↓ <span>to toggle island</span></div>}
