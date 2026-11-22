@@ -18,7 +18,7 @@ Last reviewed: 2026-11-23
 - Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs.
 - Added weather condition labels and matching icons based on the WMO weather code.
-- Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates.
+- Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates; storage reads and writes now fail safely when WebView storage is unavailable or full.
 - Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
 - Added Escape and Ctrl+Down panel shortcuts.
 - Reworked the timer to count against an absolute deadline, so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes.
