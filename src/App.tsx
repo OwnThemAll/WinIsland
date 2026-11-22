@@ -8,7 +8,7 @@ import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
-  Wifi, X, StickyNote, Grip
+  Wifi, X, StickyNote, Grip, Trash2
 } from "lucide-react";
 
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number };
@@ -62,6 +62,7 @@ export default function App() {
   const [battery, setBattery] = useState("Проверка…");
   const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); } catch { return []; } });
   const [clipboardStatus, setClipboardStatus] = useState("Нажми «Считать буфер», чтобы добавить текущий текст");
+  const [clipboardAutoCapture, setClipboardAutoCapture] = useState(() => localStorage.getItem("winisland.clipboardAutoCapture") === "true");
   const [note, setNote] = useState(() => localStorage.getItem("winisland.note") || "");
   const [seconds, setSeconds] = useState(300);
   const [remaining, setRemaining] = useState(300);
@@ -126,10 +127,15 @@ export default function App() {
   useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
   useEffect(() => { localStorage.setItem("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
   useEffect(() => { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); }, [clipboardItems]);
+  useEffect(() => { localStorage.setItem("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
   useEffect(() => {
+    if (!clipboardAutoCapture) return;
     let lastSeen = "";
     let active = true;
+    let reading = false;
     const pollClipboard = async () => {
+      if (reading) return;
+      reading = true;
       try {
         const value = await readText();
         if (active && value && value !== lastSeen) {
@@ -137,11 +143,12 @@ export default function App() {
           setClipboardItems(items => [value, ...items.filter(item => item !== value)].slice(0, 30));
         }
       } catch { /* Clipboard may be temporarily unavailable while Windows owns it. */ }
+      finally { reading = false; }
     };
     void pollClipboard();
     const id = window.setInterval(() => void pollClipboard(), 1400);
     return () => { active = false; window.clearInterval(id); };
-  }, []);
+  }, [clipboardAutoCapture]);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     const refresh = () => { void refreshMedia(); };
@@ -240,7 +247,7 @@ export default function App() {
             <div className="player-foot"><span>{media.available ? "Управление через Windows Media Sessions" : "Ожидание активного проигрывателя"}</span><span>{media.playbackState}</span></div>
             <div className="mini-status"><div><Wifi size={16}/><span>Интернет</span><b>{online ? "Подключён" : "Нет связи"}</b></div><div><Battery size={16}/><span>Питание</span><b>{battery}</b></div></div>
           </section>}
-          {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать буфер</button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void navigator.clipboard.writeText(item).then(() => setToast("Скопировано")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
+          {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void navigator.clipboard.writeText(item).then(() => setToast("Скопировано")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
           {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Локальный интерфейс диалога</p></div><span className="status-pill">Нужен API</span></div><div className="chat-messages">{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" /><button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button></form><p className="muted">Для реальных ответов потребуется выбрать ИИ-сервис и добавить API-подключение.</p></section>}
           {tab === "notes" && <section className="tool-page"><div className="section-title"><div><h2>Заметки</h2><p>Сохраняются автоматически на этом компьютере</p></div><span className="status-pill"><Check size={13}/> Автосохранение</span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></section>}
           {tab === "timer" && <section className="tool-page timer-page"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} onClick={() => { setSeconds(v); setRemaining(v); setTimerRunning(false); }}>{v === 60 ? "1 мин" : v === 300 ? "5 мин" : v === 600 ? "10 мин" : "25 мин"}</button>)}</div><div className="timer-actions"><button className="primary-button" onClick={() => { if (remaining === 0) setRemaining(seconds); setTimerRunning(v => !v); }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повторить" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setRemaining(seconds); }}>Сброс</button></div></section>}
