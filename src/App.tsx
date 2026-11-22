@@ -42,6 +42,15 @@ function readPrefs(): Preferences {
     return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "" };
   } catch { return DEFAULT_PREFS; }
 }
+function readTimerSeconds(): number {
+  const stored = Number(readStored("winisland.timerSeconds"));
+  return Number.isInteger(stored) && stored >= 60 && stored <= 10_800 ? stored : 300;
+}
+function readTimerCustomMinutes(): string {
+  const stored = readStored("winisland.timerCustomMinutes");
+  const minutes = Number(stored);
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? String(minutes) : "15";
+}
 function hexToRgb(hex: string) { const value = Number.parseInt(hex.slice(1), 16); return [(value >> 16) & 255, (value >> 8) & 255, value & 255].join(","); }
 function formatTime(seconds: number) {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -80,11 +89,11 @@ export default function App() {
   const [clipboardStatus, setClipboardStatus] = useState("Нажми «Считать буфер», чтобы добавить текущий текст");
   const [clipboardAutoCapture, setClipboardAutoCapture] = useState(() => readStored("winisland.clipboardAutoCapture") === "true");
   const [note, setNote] = useState(() => readStored("winisland.note") || "");
-  const [seconds, setSeconds] = useState(300);
-  const [remaining, setRemaining] = useState(300);
+  const [seconds, setSeconds] = useState(readTimerSeconds);
+  const [remaining, setRemaining] = useState(readTimerSeconds);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDeadline, setTimerDeadline] = useState<number | null>(null);
-  const [customMinutes, setCustomMinutes] = useState("15");
+  const [customMinutes, setCustomMinutes] = useState(readTimerCustomMinutes);
   const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").slice(0, 12) : []; } catch { return []; } });
   const [shortcutTitle, setShortcutTitle] = useState("");
   const [shortcutUrl, setShortcutUrl] = useState("");
@@ -192,6 +201,8 @@ export default function App() {
   useEffect(() => { writeStored("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { writeStored("winisland.shortcuts", JSON.stringify(shortcuts)); }, [shortcuts]);
   useEffect(() => { writeStored("winisland.note", note); }, [note]);
+  useEffect(() => { writeStored("winisland.timerSeconds", String(seconds)); }, [seconds]);
+  useEffect(() => { writeStored("winisland.timerCustomMinutes", customMinutes); }, [customMinutes]);
   useEffect(() => { writeStored("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
   useEffect(() => { writeStored("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))) }, [clipboardItems]);
   useEffect(() => { writeStored("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
