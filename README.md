@@ -23,7 +23,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Compact draggable island with an expandable panel, glass blur and smooth transitions
 - [x] Eight tabs: media, quick launch, clipboard, local AI chat shell, combined notes and timer, weather, system, and appearance
 - [x] Live clock and date
-- [x] Windows media metadata, cached artwork, play/pause/next/previous controls and smoothed timeline display
+- [x] Windows media metadata, cached artwork, play/pause/next/previous controls, smoothed timeline display, and last-known track fallback on transient timeouts
 - [x] Spotify, browser, VLC, and generic media activity labels
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
