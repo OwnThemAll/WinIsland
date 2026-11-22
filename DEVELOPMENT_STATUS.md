@@ -7,7 +7,7 @@ Last reviewed: 2026-11-23
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- Latest redesign validation attempt: GitHub Actions run #88 for PR #4. The matching EXE/MSI packaging result and uploaded artifact are not yet confirmed.
+- The latest branch updates triggered the push-based Windows build workflow. The run result and matching EXE/MSI artifact are not yet confirmed by the available status data.
 - An earlier revision passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload. Those results do not validate the latest redesign commit.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
