@@ -90,6 +90,7 @@ export default function App() {
   const [weather, setWeather] = useState("");
   const [weatherPlace, setWeatherPlace] = useState(() => readStored("winisland.weatherPlace") || "");
   const [weatherBusy, setWeatherBusy] = useState(false);
+  const weatherRequest = useRef<AbortController | null>(null);
   const [bluetooth, setBluetooth] = useState("Проверка…");
   const [startup, setStartup] = useState(false);
   const [toast, setToast] = useState("");
@@ -176,15 +177,20 @@ export default function App() {
     return () => { active = false; window.clearInterval(id); };
   }, [clipboardAutoCapture]);
   useEffect(() => {
+    let active = true;
+    let batteryReading = false;
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     const refresh = () => { void refreshMedia(); };
     refresh(); const mediaTimer = window.setInterval(refresh, 4000);
     const onlineOn = () => setOnline(true), onlineOff = () => setOnline(false);
     window.addEventListener("online", onlineOn); window.addEventListener("offline", onlineOff);
     const refreshBattery = () => {
+      if (batteryReading) return;
+      batteryReading = true;
       void invoke<{ percentage: number | null; state: string }>("get_battery_status")
-        .then(v => setBattery(v.percentage === null ? "Нет данных" : v.percentage + "% · " + v.state))
-        .catch(() => setBattery("Недоступно"));
+        .then(v => { if (active) setBattery(v.percentage === null ? "Нет данных" : v.percentage + "% · " + v.state); })
+        .catch(() => { if (active) setBattery("Недоступно"); })
+        .finally(() => { batteryReading = false; });
     };
     refreshBattery();
     const batteryTimer = window.setInterval(refreshBattery, 30000);
@@ -196,11 +202,11 @@ export default function App() {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    void isAutostartEnabled().then(setStartup).catch(() => setStartup(false));
+    void isAutostartEnabled().then(value => { if (active) setStartup(value); }).catch(() => { if (active) setStartup(false); });
     const api = (navigator as Navigator & { bluetooth?: { getAvailability: () => Promise<boolean> } }).bluetooth;
-    if (api) void api.getAvailability().then(v => setBluetooth(v ? "Адаптер доступен" : "Адаптер недоступен")).catch(() => setBluetooth("Нет доступа"));
+    if (api) void api.getAvailability().then(value => { if (active) setBluetooth(value ? "Адаптер доступен" : "Адаптер недоступен"); }).catch(() => { if (active) setBluetooth("Нет доступа"); });
     else setBluetooth("Нет данных Web Bluetooth");
-    return () => { clearInterval(timer); clearInterval(mediaTimer); clearInterval(batteryTimer); window.removeEventListener("online", onlineOn); window.removeEventListener("offline", onlineOff); window.removeEventListener("keydown", onKeyDown); };
+    return () => { active = false; clearInterval(timer); clearInterval(mediaTimer); clearInterval(batteryTimer); window.removeEventListener("online", onlineOn); window.removeEventListener("offline", onlineOff); window.removeEventListener("keydown", onKeyDown); };
   }, []);
   useEffect(() => {
     if (!timerRunning || timerDeadline === null) return;
@@ -232,26 +238,55 @@ export default function App() {
     const value = chatInput.trim(); if (!value) return;
     setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено в локальной истории; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
   };
+  useEffect(() => () => { weatherRequest.current?.abort(); }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
     if (!query) { setWeather("Сначала введи город или населённый пункт."); return; }
-    setWeatherBusy(true); setWeather("");
+    weatherRequest.current?.abort();
+    const controller = new AbortController();
+    weatherRequest.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setWeatherBusy(true);
+    setWeather("");
     try {
-      const geoResponse = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(query) + "&count=1&language=ru&format=json");
+      const geoResponse = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(query) + "&count=1&language=ru&format=json", { signal: controller.signal });
       if (!geoResponse.ok) throw new Error("Не удалось найти локацию");
-      const geo = await geoResponse.json();
-      const place = geo.results?.[0];
-      if (!place) { setWeather("Место не найдено. Проверь название и попробуй ещё раз."); return; }
-      const label = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
-      const response = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto");
+      const geo: unknown = await geoResponse.json();
+      const results = geo && typeof geo === "object" && "results" in geo ? (geo as { results?: unknown }).results : null;
+      const place = Array.isArray(results) ? results[0] as { name?: unknown; admin1?: unknown; country?: unknown; latitude?: unknown; longitude?: unknown } | undefined : undefined;
+      if (!place || typeof place.name !== "string" || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+        if (!controller.signal.aborted && weatherRequest.current === controller) setWeather("Место не найдено. Проверь название и попробуй ещё раз.");
+        return;
+      }
+      const label = [place.name, place.admin1, place.country].filter((part): part is string => typeof part === "string" && part.length > 0).join(", ");
+      const response = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto", { signal: controller.signal });
       if (!response.ok) throw new Error("Не удалось получить прогноз");
-      const data = await response.json();
-      setWeather(JSON.stringify({ place: label, code: data.current.weather_code, temperature: data.current.temperature_2m, feels: data.current.apparent_temperature, humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m, high: data.daily.temperature_2m_max?.[0], low: data.daily.temperature_2m_min?.[0] }));
+      const data: unknown = await response.json();
+      const current = data && typeof data === "object" && "current" in data ? (data as { current?: Record<string, unknown> }).current : null;
+      const daily = data && typeof data === "object" && "daily" in data ? (data as { daily?: Record<string, unknown> }).daily : null;
+      const high = daily && Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null;
+      const low = daily && Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null;
+      const fields = current ? [current.temperature_2m, current.apparent_temperature, current.relative_humidity_2m, current.weather_code, current.wind_speed_10m] : [];
+      if (!current || fields.some(value => typeof value !== "number" || !Number.isFinite(value)) ||
+          typeof high !== "number" || !Number.isFinite(high) || typeof low !== "number" || !Number.isFinite(low)) {
+        throw new Error("Сервис погоды вернул неполные данные");
+      }
+      if (controller.signal.aborted || weatherRequest.current !== controller) return;
+      setWeather(JSON.stringify({ place: label, code: current.weather_code, temperature: current.temperature_2m, feels: current.apparent_temperature, humidity: current.relative_humidity_2m, wind: current.wind_speed_10m, high, low }));
       setWeatherPlace(label);
       writeStored("winisland.weatherPlace", label);
     } catch (error) {
-      setWeather(error instanceof Error ? error.message + ". Проверь интернет и повтори запрос." : "Не удалось загрузить прогноз.");
-    } finally { setWeatherBusy(false); }
+      if (weatherRequest.current !== controller) return;
+      setWeather(controller.signal.aborted
+        ? "Запрос погоды превысил лимит времени. Проверь интернет и повтори попытку."
+        : error instanceof Error ? error.message + ". Проверь интернет и повтори запрос." : "Не удалось загрузить прогноз.");
+    } finally {
+      window.clearTimeout(timeout);
+      if (weatherRequest.current === controller) {
+        weatherRequest.current = null;
+        setWeatherBusy(false);
+      }
+    }
   };
   const setWallpaper = (file?: File) => {
     if (!file) return;
