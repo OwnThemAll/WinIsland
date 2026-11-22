@@ -61,6 +61,10 @@ mod platform {
             .lock().map(|session| session.clone()).unwrap_or_else(|_| MediaSession::unavailable())
     }
 
+    pub fn get_cached() -> MediaSession {
+        last_snapshot()
+    }
+
     fn store_snapshot(session: &MediaSession) {
         if let Ok(mut cached) = LAST_SESSION.get_or_init(|| Mutex::new(MediaSession::unavailable())).lock() {
             *cached = session.clone();
@@ -228,10 +232,15 @@ mod platform {
 }
 
 #[cfg(target_os = "windows")]
-pub use platform::{control, get_current};
+pub use platform::{control, get_cached, get_current};
 
 #[cfg(not(target_os = "windows"))]
 pub fn get_current() -> MediaSession {
+    MediaSession::unavailable()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn get_cached() -> MediaSession {
     MediaSession::unavailable()
 }
 
