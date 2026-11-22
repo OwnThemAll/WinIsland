@@ -18,6 +18,14 @@ type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: 
 type ChatMessage = { role: "user" | "assistant"; text: string };
 const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0 };
 const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false };
+function readStored(key: string): string | null {
+  try { return localStorage.getItem(key); }
+  catch { return null; }
+}
+function writeStored(key: string, value: string): boolean {
+  try { localStorage.setItem(key, value); return true; }
+  catch { return false; }
+}
 const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
   { id: "home", label: "Главная", icon: Music2 }, { id: "clipboard", label: "Буфер", icon: Clipboard },
   { id: "chat", label: "ИИ-чат", icon: MessageCircle }, { id: "notes", label: "Заметки", icon: StickyNote },
@@ -25,7 +33,7 @@ const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
   { id: "system", label: "Система", icon: Wifi }, { id: "appearance", label: "Оформление", icon: ImageIcon }
 ];
 function readPrefs(): Preferences {
-  try { const v = JSON.parse(localStorage.getItem("winisland.preferences") || "{}") as Partial<Preferences>;
+  try { const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "" };
   } catch { return DEFAULT_PREFS; }
@@ -62,10 +70,10 @@ export default function App() {
   const mediaRefreshQueued = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [battery, setBattery] = useState("Проверка…");
-  const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { const saved: unknown = JSON.parse(localStorage.getItem("winisland.clipboard") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 30) : []; } catch { return []; } });
+  const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { const saved: unknown = JSON.parse(readStored("winisland.clipboard") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 30) : []; } catch { return []; } });
   const [clipboardStatus, setClipboardStatus] = useState("Нажми «Считать буфер», чтобы добавить текущий текст");
-  const [clipboardAutoCapture, setClipboardAutoCapture] = useState(() => localStorage.getItem("winisland.clipboardAutoCapture") === "true");
-  const [note, setNote] = useState(() => localStorage.getItem("winisland.note") || "");
+  const [clipboardAutoCapture, setClipboardAutoCapture] = useState(() => readStored("winisland.clipboardAutoCapture") === "true");
+  const [note, setNote] = useState(() => readStored("winisland.note") || "");
   const [seconds, setSeconds] = useState(300);
   const [remaining, setRemaining] = useState(300);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -74,13 +82,13 @@ export default function App() {
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem("winisland.chat") || "[]");
+      const saved = JSON.parse(readStored("winisland.chat") || "[]");
       if (Array.isArray(saved) && saved.every(item => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")) return saved.slice(-100);
     } catch { /* Start with an empty chat if saved history is invalid. */ }
     return [{ role: "assistant", text: "Привет! Интерфейс ИИ-чата готов. Для реальных ответов нужно подключить выбранного ИИ-провайдера и его API-ключ." }];
   });
   const [weather, setWeather] = useState("");
-  const [weatherPlace, setWeatherPlace] = useState(() => localStorage.getItem("winisland.weatherPlace") || "");
+  const [weatherPlace, setWeatherPlace] = useState(() => readStored("winisland.weatherPlace") || "");
   const [weatherBusy, setWeatherBusy] = useState(false);
   const [bluetooth, setBluetooth] = useState("Проверка…");
   const [startup, setStartup] = useState(false);
@@ -117,7 +125,7 @@ export default function App() {
     const windowHandle = getCurrentWindow();
     const restorePosition = async () => {
       try {
-        const saved = JSON.parse(localStorage.getItem("winisland.windowPosition") || "null") as { x?: unknown; y?: unknown } | null;
+        const saved = JSON.parse(readStored("winisland.windowPosition") || "null") as { x?: unknown; y?: unknown } | null;
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
           await windowHandle.setPosition(new PhysicalPosition(Number(saved.x), Number(saved.y)));
         }
@@ -127,7 +135,7 @@ export default function App() {
     void windowHandle.onMoved(event => {
       if (!active) return;
       try {
-        localStorage.setItem("winisland.windowPosition", JSON.stringify({
+        writeStored("winisland.windowPosition", JSON.stringify({
           x: event.payload.x,
           y: event.payload.y
         }));
@@ -141,11 +149,11 @@ export default function App() {
       unlisten?.();
     };
   }, []);
-  useEffect(() => { localStorage.setItem("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
-  useEffect(() => { localStorage.setItem("winisland.note", note); }, [note]);
-  useEffect(() => { localStorage.setItem("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
-  useEffect(() => { try { localStorage.setItem("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))); } catch { /* Keep the app usable if local storage is full or unavailable. */ } }, [clipboardItems]);
-  useEffect(() => { localStorage.setItem("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
+  useEffect(() => { writeStored("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
+  useEffect(() => { writeStored("winisland.note", note); }, [note]);
+  useEffect(() => { writeStored("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
+  useEffect(() => { writeStored("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))) }, [clipboardItems]);
+  useEffect(() => { writeStored("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
   useEffect(() => {
     if (!clipboardAutoCapture) return;
     let lastSeen = "";
@@ -240,7 +248,7 @@ export default function App() {
       const data = await response.json();
       setWeather(JSON.stringify({ place: label, code: data.current.weather_code, temperature: data.current.temperature_2m, feels: data.current.apparent_temperature, humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m, high: data.daily.temperature_2m_max?.[0], low: data.daily.temperature_2m_min?.[0] }));
       setWeatherPlace(label);
-      localStorage.setItem("winisland.weatherPlace", label);
+      writeStored("winisland.weatherPlace", label);
     } catch (error) {
       setWeather(error instanceof Error ? error.message + ". Проверь интернет и повтори запрос." : "Не удалось загрузить прогноз.");
     } finally { setWeatherBusy(false); }
