@@ -7,14 +7,14 @@ Last reviewed: 2026-11-23
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- Latest Windows x64 validation: GitHub Actions run #65 on commit c3043b285d6272b80bd16ba7b4340aa5a1492692.
-- Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload all completed successfully.
-- Uploaded artifact: WinIsland-Windows-x64 (contains both NSIS EXE and WiX MSI installers; artifact ID 14775060154).
+- Latest redesign validation attempt: GitHub Actions run #88 for PR #4. The matching EXE/MSI packaging result and uploaded artifact are not yet confirmed.
+- An earlier revision passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload. Those results do not validate the latest redesign commit.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed in this development pass
 
 - Added the eight-tab desktop panel: media home, clipboard, AI chat shell, notes, timer, weather, system, and appearance.
+- Kept Notes and Timer as separate tabs, matching the eight-section product layout.
 - Replaced the compact header logo with current track artwork when available.
 - Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs, with a 15-second request deadline, cancellation of superseded searches, safe unmount cleanup, and validation of geocoding/forecast response fields.
@@ -45,12 +45,10 @@ Last reviewed: 2026-11-23
 
 ## Validation status
 
-- [x] Latest Windows x64 Rust unit tests passed.
-- [x] Frontend dependencies installed successfully.
-- [x] Latest source produced an NSIS EXE installer.
-- [x] Latest source produced a WiX MSI installer.
-- [x] Both installer outputs were verified as present and non-empty.
-- [x] Windows installers uploaded as GitHub Actions artifact.
+- [ ] Latest redesign Rust tests confirmed.
+- [ ] Latest redesign frontend build confirmed.
+- [ ] Latest redesign NSIS EXE and WiX MSI packaging confirmed.
+- [ ] Latest redesign installer outputs uploaded as a GitHub Actions artifact.
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
 - [ ] Verify media metadata and transport controls against supported media apps.
