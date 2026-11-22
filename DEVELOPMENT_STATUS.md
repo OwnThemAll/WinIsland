@@ -21,6 +21,7 @@ Last reviewed: 2026-11-23
 - Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates.
 - Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
 - Added Escape and Ctrl+Down panel shortcuts.
+- Reworked the timer to count against an absolute deadline, so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes.
 - Added periodic battery status refresh.
 - Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
 - Fixed track time formatting for durations longer than one hour.
