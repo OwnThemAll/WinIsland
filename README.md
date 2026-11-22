@@ -28,7 +28,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
-- [x] Notes and timer share one split-screen tab; notes, timer settings, and quick-launch shortcuts are locally stored
+- [x] Notes and timer share one split-screen tab; notes, selected timer duration, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
 - [x] Dark, light, winter, autumn, Christmas and custom themes; winter snowfall can be disabled
 - [x] Custom accent, panel, background and text colors, plus a custom image/GIF background
@@ -43,12 +43,12 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Data and limitations
 
-- Notes, clipboard history, preferences, shortcuts, selected weather location and island position are stored locally in the app's WebView storage.
+- Notes, clipboard history, preferences, shortcuts, selected timer duration, weather location and island position are stored locally in the app's WebView storage. The countdown itself stops when WinIsland exits; the last selected duration is restored on the next launch.
 - Clipboard history stores text only. Background capture is opt-in and disabled by default; the history can be cleared at any time from the clipboard tab.
 - The app does not currently manage file downloads or file copies. Its toast messages are limited to actions that already exist inside WinIsland.
 - Weather uses the city or settlement entered by the user; Windows location services are not accessed.
 - The Windows volume slider changes the master output volume, not an individual application's volume.
-- Browser media sessions do not expose a reliable active-tab URL through the Windows media-session API. The current browser label is therefore a fixed YouTube mapping rather than verified tab/domain detection.
+- Browser media sessions do not expose a reliable active-tab URL through the Windows media-session API, so the source label is shown as Browser rather than guessing a website or domain.
 - AI chat does not send messages to an AI service until a provider integration is configured.
 - Media controls depend on Windows and the active media application's support for System Media Transport Controls.
 
