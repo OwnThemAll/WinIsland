@@ -9,7 +9,7 @@ import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
-  Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink
+  Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2
 } from "lucide-react";
 
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number };
@@ -101,6 +101,7 @@ export default function App() {
   const [bluetooth, setBluetooth] = useState("Проверка…");
   const [startup, setStartup] = useState(false);
   const [toast, setToast] = useState("");
+  const [volume, setVolume] = useState(50);
 
   const refreshMedia = async () => {
     if (mediaRefreshInFlight.current) {
@@ -207,6 +208,7 @@ export default function App() {
         .finally(() => { batteryReading = false; });
     };
     refreshBattery();
+    void invoke<number>("get_system_volume").then(value => { if (active && Number.isFinite(value)) setVolume(Math.round(value * 100)); }).catch(() => {});
     const batteryTimer = window.setInterval(refreshBattery, 30000);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setExpanded(false);
