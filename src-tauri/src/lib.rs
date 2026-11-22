@@ -52,6 +52,46 @@ fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+
+#[cfg(target_os = "windows")]
+fn audio_endpoint() -> Result<windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume, String> {
+    use windows::Win32::Media::Audio::{
+        eMultimedia, eRender, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+    let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
+    let enumerator: IMMDeviceEnumerator = unsafe {
+        CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+    }.map_err(|error| error.to_string())?;
+    let device = unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) }
+        .map_err(|error| error.to_string())?;
+    let endpoint: IAudioEndpointVolume = unsafe { device.Activate(CLSCTX_ALL, None) }
+        .map_err(|error| error.to_string())?;
+    Ok(endpoint)
+}
+
+#[tauri::command]
+fn get_system_volume() -> Result<f32, String> {
+    #[cfg(target_os = "windows")]
+    { return unsafe { audio_endpoint()?.GetMasterVolumeLevelScalar() }.map_err(|error| error.to_string()); }
+    #[cfg(not(target_os = "windows"))]
+    { Err("System volume is available on Windows only".to_string()) }
+}
+
+#[tauri::command]
+fn set_system_volume(level: f32) -> Result<f32, String> {
+    if !level.is_finite() { return Err("Volume must be a finite number".to_string()); }
+    let level = level.clamp(0.0, 1.0);
+    #[cfg(target_os = "windows")]
+    {
+        unsafe { audio_endpoint()?.SetMasterVolumeLevelScalar(level, std::ptr::null()) }
+            .map_err(|error| error.to_string())?;
+        Ok(level)
+    }
+    #[cfg(not(target_os = "windows"))]
+    { let _ = level; Err("System volume is available on Windows only".to_string()) }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -81,7 +121,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, get_system_volume, set_system_volume, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
