@@ -42,6 +42,16 @@ async fn control_media(action: String) -> Result<bool, String> {
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) { app.exit(0); }
 
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    std::process::Command::new(executable)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
