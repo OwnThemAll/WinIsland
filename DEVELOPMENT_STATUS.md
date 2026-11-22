@@ -7,15 +7,20 @@ Last reviewed: 2026-11-23
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. The earlier PR run #128 was cancelled because push and PR events shared one concurrency group; the push trigger has now been removed and concurrency is scoped per PR. A successful replacement run and matching EXE/MSI artifact are still pending.
-- An earlier revision passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, installer-output verification, and artifact upload. Those results do not validate the latest redesign commit.
+- The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. Concurrency is scoped per PR, and the optional Rust cache action was removed after it stalled a validation run.
+- Baseline run #136 passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, output verification, and artifact upload. That artifact predates the current UI redesign and must not be treated as its installer.
+- The current UI revision is awaiting a fresh Windows CI result for Rust tests, frontend build, EXE/MSI packaging, output checks, and artifact upload.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed in this development pass
 
-- Restored the eight-tab desktop panel: media, quick launch, clipboard, AI chat shell, combined notes/timer, weather, system, and appearance.
-- Notes and Timer share one tab in a side-by-side layout; Quick Launch is a separate tab so the overall navigation remains eight tabs.
-- Replaced the compact header logo with current track artwork when available.
+- Main navigation now has seven tabs: Media, Clipboard, AI Chat, Notebook, Weather, System, and Appearance. Quick Launch is integrated directly below the volume slider in Media.
+- Notes and Timer remain together in one side-by-side Notebook tab.
+- Replaced the compact header logo with current track artwork when available; compact mode now shows track title, artist/source, a larger clock, and a pixel-cat companion whose animation responds to playback, notebook, and timer activity.
+- Increased typography and spacing for the compact and expanded island, and added a user-adjustable island scale saved in local preferences.
+- Added a pin control for the expanded island; its always-on-top state is persisted, with the required Tauri window ACL permission.
+- Added an optional liquid-glass visual treatment with animated highlights and a gently changing contour. It preserves user wallpapers, adapts to light/winter/custom themes, and respects reduced-motion preferences.
+- Added a dedicated Weather Phenomena sub-tab under Appearance with rain, orange autumn leaves, snow, and sakura petals. The overlay is click-through and can expand to a full-screen native window, with the required fullscreen ACL permission.
 - Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs, with a 15-second request deadline, cancellation of superseded searches, safe unmount cleanup, and validation of geocoding/forecast response fields.
 - Added weather condition labels and matching icons based on the WMO weather code.
@@ -41,7 +46,7 @@ Last reviewed: 2026-11-23
 - Fixed track time formatting for durations longer than one hour.
 - Normalized Windows media timelines against their actual StartTime, and added Rust unit tests for non-zero starts, out-of-range positions, and reversed ranges.
 - Added a `pull_request` trigger to the Windows build workflow so every update to PR #4 targeting `main` is tested automatically.
-- Removed the duplicate push trigger and scoped workflow concurrency per pull request after run #128 was cancelled by competing push/PR runs.
+- Removed the duplicate push trigger, scoped workflow concurrency per pull request, and removed the optional cache action after it stalled a validation run.
 - Updated the PR description to reflect current behavior and limitations.
 
 ## Known limitations
@@ -67,9 +72,10 @@ Last reviewed: 2026-11-23
 
 ## Next tasks
 
-1. Run a real-device smoke test with the generated EXE or MSI.
-2. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
-3. Verify the eight tabs, weather lookup, clipboard controls, timer, tray menu, autostart, and persistence.
+1. Complete CI for the current UI revision and distribute its newly generated EXE/MSI artifact.
+2. Run a real-device smoke test with the generated EXE or MSI.
+3. Verify compact media metadata, the seven navigation tabs, Quick Launch placement, liquid mode, weather overlays/fullscreen, pinning, scale control, companion animation, timer, tray menu, autostart, and persistence.
+4. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
 4. Complete the AI provider integration only after choosing a provider and a safe way to store credentials.
 
 ## Release gate
