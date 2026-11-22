@@ -339,7 +339,7 @@ export default function App() {
     ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
         media.positionSeconds + Math.max(0, (clock.getTime() - mediaUpdatedAt) / 1000))
     : media.positionSeconds;
-  const activityName = (() => { const id = media.appId.toLowerCase(); if (id.includes("spotify")) return "Spotify"; if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "YouTube"; if (id.includes("vlc")) return "VLC"; if (id.includes("music")) return "Музыка"; return media.available ? "Медиаплеер" : "Нет активности"; })();
+  const activityName = (() => { const id = media.appId.toLowerCase(); if (id.includes("spotify")) return "Spotify"; if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер"; if (id.includes("vlc")) return "VLC"; if (id.includes("music")) return "Музыка"; return media.available ? "Медиаплеер" : "Нет активности"; })();
   const addShortcut = () => { const title = shortcutTitle.trim(); let url = shortcutUrl.trim(); if (!title || !url || shortcuts.length >= 12) return; if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url; if (!/^(https?:|mailto:|spotify:)/i.test(url)) { setToast("Поддерживаются сайты и ссылки приложений"); return; } setShortcuts(items => [...items, { id: String(Date.now()), title, url }]); setShortcutTitle(""); setShortcutUrl(""); setToast("Ярлык добавлен"); };
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
