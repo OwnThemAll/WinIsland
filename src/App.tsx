@@ -11,12 +11,12 @@ import {
   Wifi, X, StickyNote, Grip
 } from "lucide-react";
 
-type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null };
+type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number };
 type AccentColor = "violet" | "blue" | "teal" | "rose";
 type TabId = "home" | "clipboard" | "chat" | "notes" | "timer" | "weather" | "system" | "appearance";
 type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
-const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null };
+const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0 };
 const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false };
 const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
   { id: "home", label: "Главная", icon: Music2 }, { id: "clipboard", label: "Буфер", icon: Clipboard },
@@ -151,7 +151,7 @@ export default function App() {
               <div className="hero-art">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка альбома"/> : <Music2 size={42}/>}</div>
               <div className="hero-info"><span className="eyebrow">{media.available ? media.playbackState === "Playing" ? "СЕЙЧАС ИГРАЕТ" : "МЕДИА-СЕССИЯ" : "МЕДИАПЛЕЕР"}</span><h2>{media.available ? media.title || "Без названия" : "Ничего не воспроизводится"}</h2><p>{media.available ? [media.artist, media.album].filter(Boolean).join(" · ") : "Запусти музыку в поддерживаемом приложении"}</p><small>{media.available ? media.appId : "Windows Media Sessions"}</small></div>
             </div>
-            <div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
+            <div className="progress-wrap"><div className="progress-bar"><i style={{ width: (media.durationSeconds > 0 ? Math.min(100, media.positionSeconds / media.durationSeconds * 100) : 0) + "%" }}/></div><div className="progress-times"><span>{formatTime(media.positionSeconds)}</span><span>{formatTime(media.durationSeconds)}</span></div></div><div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
             <div className="player-foot"><span>{media.available ? "Управление через Windows Media Sessions" : "Ожидание активного проигрывателя"}</span><span>{media.playbackState}</span></div>
             <div className="mini-status"><div><Wifi size={16}/><span>Интернет</span><b>{online ? "Подключён" : "Нет связи"}</b></div><div><Battery size={16}/><span>Питание</span><b>{battery}</b></div></div>
           </section>}
