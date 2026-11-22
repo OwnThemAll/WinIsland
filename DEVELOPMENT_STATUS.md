@@ -20,7 +20,7 @@ Last reviewed: 2026-11-23
 - Added manually selected weather locations using Open-Meteo geocoding and forecast APIs, with a 15-second request deadline, cancellation of superseded searches, safe unmount cleanup, and validation of geocoding/forecast response fields.
 - Added weather condition labels and matching icons based on the WMO weather code.
 - Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates; storage reads and writes now fail safely when WebView storage is unavailable or full.
-- Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, and added a one-click history clear control.
+- Made clipboard background capture opt-in (off by default), prevented overlapping clipboard reads, added one-click history clearing, and routed saved-item copy actions through Tauri's native clipboard plugin.
 - Added Escape and Ctrl+Down panel shortcuts.
 - Kept the timer deadline-based so background-window throttling does not accumulate countdown drift; added custom durations from 1 to 180 minutes. Notes and timer are presented together in one split-screen tab.
 - Added periodic battery status refresh with a guard against overlapping native reads and state updates after unmount.
@@ -29,6 +29,7 @@ Last reviewed: 2026-11-23
 - Cached the last valid media snapshot so a temporarily busy Windows media provider does not blank the player UI.
 - Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
 - Added a native guard against overlapping playback-control commands.
+- Moved Windows Core Audio volume reads and writes to bounded `spawn_blocking` workers so COM initialization and endpoint calls do not block Tauri's UI thread.
 - Made the playback progress display advance smoothly between Windows metadata refreshes using the local clock.
 - Queued refresh requests that arrive during an active poll, so a refresh requested immediately after a playback command is not silently dropped.
 - Fixed track time formatting for durations longer than one hour.
