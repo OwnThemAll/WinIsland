@@ -119,6 +119,10 @@ mod platform {
     }
 
     pub fn control(action: &str) -> Result<bool, String> {
+        if !matches!(action, "toggle" | "next" | "previous" | "play" | "pause") {
+            return Err("Unsupported media action".to_string());
+        }
+
         // The apartment must outlive the session and the async transport call.
         let _com = windows_core::init_mta().map_err(|error| error.to_string())?;
         let session = current_session()?;
@@ -147,4 +151,28 @@ pub fn get_current() -> MediaSession {
 #[cfg(not(target_os = "windows"))]
 pub fn control(_action: &str) -> Result<bool, String> {
     Err("Media controls are available on Windows only".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MediaSession;
+
+    #[test]
+    fn unavailable_session_has_safe_empty_defaults() {
+        let session = MediaSession::unavailable();
+        assert!(!session.available);
+        assert_eq!(session.title, "");
+        assert_eq!(session.artist, "");
+        assert_eq!(session.album, "");
+        assert_eq!(session.app_id, "");
+        assert_eq!(session.playback_state, "Unavailable");
+        assert!(session.thumbnail.is_none());
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn unsupported_media_action_is_rejected_before_session_lookup() {
+        let error = super::platform::control("not-a-command").unwrap_err();
+        assert_eq!(error, "Unsupported media action");
+    }
 }
