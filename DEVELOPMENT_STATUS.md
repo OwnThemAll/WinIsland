@@ -35,6 +35,7 @@ Last reviewed: 2026-11-23
 - Cached album artwork by media-session metadata so the same image is not repeatedly opened, read, and base64-encoded on every poll.
 - Added a native guard against overlapping playback-control commands.
 - Moved Windows Core Audio volume reads and writes to bounded `spawn_blocking` workers so COM initialization and endpoint calls do not block Tauri's UI thread.
+- Committed the exact range-input value on pointer/keyboard release instead of relying on a potentially stale React state closure; a failed volume write refreshes the slider from Windows.
 - Made the playback progress display advance smoothly between Windows metadata refreshes using the local clock.
 - Queued refresh requests that arrive during an active poll, so a refresh requested immediately after a playback command is not silently dropped.
 - Fixed track time formatting for durations longer than one hour.
