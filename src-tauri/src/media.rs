@@ -141,7 +141,7 @@ mod platform {
         // operation used by this call has been dropped/completed.
         let _com = match windows_core::init_mta() {
             Ok(apartment) => apartment,
-            Err(_) => return MediaSession::unavailable(),
+            Err(_) => return last_snapshot(),
         };
 
         let session = match current_session() {
@@ -153,7 +153,9 @@ mod platform {
             operation.join()
         }) {
             Ok(properties) => properties,
-            Err(_) => return MediaSession::unavailable(),
+            // Keep the previous track metadata if a current session is found
+            // but Windows temporarily cannot read its properties.
+            Err(_) => return last_snapshot(),
         };
 
         let playback_state = session
