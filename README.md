@@ -27,7 +27,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Network connectivity and battery indicators
 - [x] Manual text clipboard capture and optional background history (off by default)
 - [x] Local notes and preferences
-- [x] Manually selected weather location and current forecast through Open-Meteo
+- [x] Manually selected weather location and current forecast through Open-Meteo, with request timeout, cancellation and response validation
 - [x] Appearance accents, custom image/GIF background and 24-hour clock option
 - [x] Optional launch at Windows startup
 - [x] Windows notification-area icon with Show/Hide and Quit actions
