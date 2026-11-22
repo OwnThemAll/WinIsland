@@ -102,7 +102,7 @@ export default function App() {
 
   const clockText = useMemo(() => clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !prefs.clock24Hour }), [clock, prefs.clock24Hour]);
   const addClipboard = async () => {
-    try { const value = await navigator.clipboard.readText(); if (!value.trim()) { setClipboardStatus("В буфере нет текста"); return; } setClipboardItems(items => [value, ...items.filter(x => x !== value)].slice(0, 30)); setClipboardStatus("Текст добавлен в историю"); }
+    try { const value = await readText(); if (!value.trim()) { setClipboardStatus("В буфере нет текста"); return; } setClipboardItems(items => [value, ...items.filter(x => x !== value)].slice(0, 30)); setClipboardStatus("Текст добавлен в историю"); }
     catch { setClipboardStatus("Windows не разрешил чтение буфера. Скопируй текст и попробуй снова."); }
   };
   const sendChat = () => {
