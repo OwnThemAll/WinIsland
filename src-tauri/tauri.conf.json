@@ -10,32 +10,43 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{
-      "label": "main",
-      "title": "WinIsland",
-      "width": 660,
-      "height": 92,
-      "minWidth": 340,
-      "minHeight": 80,
-      "center": true,
-      "decorations": false,
-      "transparent": true,
-      "shadow": false,
-      "resizable": false,
-      "alwaysOnTop": true,
-      "skipTaskbar": true
-    }],
+    "windows": [
+      {
+        "label": "main",
+        "title": "WinIsland",
+        "width": 330,
+        "height": 46,
+        "minWidth": 320,
+        "minHeight": 44,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost data:; connect-src ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com"
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
-    "icon": ["icons/icon.ico"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "displayLanguageSelector": false }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "displayLanguageSelector": false
+      }
     }
   }
 }
