@@ -32,6 +32,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Optional launch at Windows startup
 - [x] Windows notification-area icon with Show/Hide and Quit actions
 - [x] Escape and Ctrl+Down shortcuts
+- [x] Timer with custom 1–180 minute durations and deadline-based countdown
 - [ ] AI provider connection (the current chat is a local UI shell)
 - [ ] Bluetooth connected-device enumeration
 - [ ] Latest-commit Windows installer validation and real-device smoke tests
