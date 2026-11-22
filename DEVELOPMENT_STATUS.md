@@ -1,53 +1,58 @@
 # WinIsland development status
 
-Last reviewed: 2026-11-22
+Last reviewed: 2026-11-23
 
 ## Current baseline
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
-- The Windows x64 GitHub Actions build for PR #1 completed successfully.
-- The build uploaded both installer formats: EXE and MSI.
-- A successful CI build confirms compilation and packaging, not successful installation or runtime behavior on a user's PC.
+- Existing Windows CI history includes successful installer builds for earlier commits.
+- The latest validation run observed during this pass was cancelled before Rust tests, frontend dependency installation, or installer packaging completed. The newest source commits therefore still require a fresh successful CI run.
+- A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
-## Work completed during this development pass
+## Work completed in this development pass
 
-- Audited the repository structure, Tauri configuration, frontend entry points, Rust commands, and Windows CI workflows.
-- Fixed the PR's Windows compile failure by updating `windows-core` from `0.62` to `0.100`, which provides the `init_mta` API used by the integration.
-- Fixed COM apartment lifetime: media reads and transport commands keep the MTA initialization guard alive until WinRT objects and async operations have completed.
-- Implemented Windows System Media Transport Controls session reading and play/pause/previous/next commands.
-- Added current track, artist, source app, optional artwork, and transport controls to the frontend.
-- Preserved and merged the existing preferences/settings UI.
-- Disabled unfinished Command bar and Focus mode tiles so preview controls no longer appear operational when they are placeholders.
-- Removed the duplicate Windows workflow and retained the canonical `windows-build.yml`.
-- Synced the feature branch with the latest `main`.
-- Verified successful Windows x64 CI run #44966557009 (commit `2090ff7b2e85cdd300484dcd7cdc3c3a8e08fcaf`).
-- Confirmed the uploaded artifact contains:
-  - `nsis/WinIsland_0.1.0_x64-setup.exe`
-  - `msi/WinIsland_0.1.0_x64_en-US.msi`
+- Added the eight-tab desktop panel: media home, clipboard, AI chat shell, notes, timer, weather, system, and appearance.
+- Replaced the compact header logo with current track artwork when available.
+- Added the draggable island handle and smooth panel/page transitions with reduced-motion support.
+- Added manually selected weather locations using Open-Meteo geocoding and forecast APIs.
+- Added weather condition labels and matching icons based on the WMO weather code.
+- Added local persistence for notes, clipboard history, appearance preferences, weather location, and moved window coordinates.
+- Added Escape and Ctrl+Down panel shortcuts.
+- Added periodic battery status refresh.
+- Improved media polling to avoid overlapping frontend requests; the Rust media reader also guards against overlapping Windows media-session work.
+- Fixed track time formatting for durations longer than one hour.
+- Updated the PR description to reflect current behavior and limitations.
 
-## Current validation status
+## Known limitations
 
-- [x] Windows x64 compile and bundle completed in GitHub Actions.
-- [x] NSIS EXE installer artifact uploaded.
-- [x] MSI installer artifact uploaded.
-- [x] Unfinished quick-tool placeholders are visibly disabled.
+- AI chat is a local interface only. A real provider and secure API-key configuration are not connected.
+- Clipboard history captures text only while WinIsland is running.
+- Bluetooth reports adapter availability where Web Bluetooth is exposed; connected-device enumeration is not implemented.
+- Weather location is selected manually by entering a city or settlement. Windows geolocation is not used.
+- Media-session behavior depends on Windows and the active media application's support for System Media Transport Controls.
+- Saved physical window coordinates may need to be reset if the display arrangement changes substantially.
+
+## Validation status
+
+- [x] Earlier Windows x64 installer builds succeeded.
+- [ ] Latest source commit passes Windows x64 Rust tests and frontend build.
+- [ ] Latest source commit produces fresh EXE and MSI artifacts.
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
-- [ ] Verify media metadata and playback controls against supported media apps.
-- [ ] Verify battery reporting, window placement, hover behavior, and persisted preferences.
+- [ ] Verify media metadata and transport controls against supported media apps.
+- [ ] Verify drag position persistence, battery reporting, weather lookup, and saved preferences.
 - [ ] Verify uninstall and clean reinstall behavior.
 
 ## Next tasks
 
-1. Run a real-device smoke test using the generated EXE or MSI.
-2. Fix any runtime or installation issues found during that test.
-3. Audit startup behavior, notification permission handling, and decide which quick tools should be implemented next.
-4. Add automated frontend/Rust checks where practical.
-5. Merge PR #1 only after the build remains green and the implementation has been reviewed.
-6. Publish the first test release only after installation and runtime validation on Windows 10/11.
+1. Obtain a green Windows x64 CI run for the latest source commit.
+2. Inspect any CI failure before sharing a new installer.
+3. Run a real-device smoke test with the generated EXE or MSI.
+4. Fix runtime issues discovered during testing.
+5. Complete the AI provider integration only after choosing a provider and a safe way to store credentials.
 
 ## Release gate
 
-The project has a successful Windows installer build and is ready for an initial installation test. It is **not yet declared release-ready**: real Windows 10/11 installation and runtime checks are still outstanding.
+WinIsland is still a development preview. Do not treat the current branch as release-ready until the latest Windows build passes and installation/runtime checks have been completed on Windows 10/11.
