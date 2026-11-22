@@ -2,6 +2,10 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
+## Branding
+
+- The application mark, browser icon and Windows executable icon use the supplied four-point WinIsland logo.
+
 ## Requirements
 
 ### For developers

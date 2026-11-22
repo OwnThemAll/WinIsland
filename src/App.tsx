@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
+import winislandLogo from "/winisland-logo.png";
 import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause, Play, Settings2, SkipBack, SkipForward, Wifi, X } from "lucide-react";
 
 type ClockParts = { time: string; date: string };
@@ -162,7 +163,7 @@ export default function App() {
         aria-label="WinIsland"
       >
         <button className="island-compact" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
-          <span className="brand-mark"><span /></span>
+          <span className="brand-mark"><img src={winislandLogo} alt="" /></span>
           <span className="compact-center">
             <span className="compact-title">WinIsland</span>
             <span className="compact-subtitle">Your desktop, in focus</span>
