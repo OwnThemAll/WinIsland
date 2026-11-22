@@ -11,7 +11,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ### For users
 - Windows 10 or Windows 11 (64-bit)
-- WebView2 Runtime. 
+- WebView2 Runtime. The Windows installer is configured to download the WebView2 bootstrapper when needed; an internet connection may be required during installation.
 
 ## Current feature status
 
