@@ -5,8 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import {
-  Battery, Bluetooth, Check, ChevronDown, Clipboard, CloudSun, Copy, ExternalLink,
-  Image as ImageIcon, MessageCircle, Minus, Moon, Music2, Pause, Play, Plus,
+  Battery, Bluetooth, Check, ChevronDown, Clipboard, CloudSun, Copy,
+  Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun, Timer as TimerIcon,
   Wifi, X, StickyNote, Grip
 } from "lucide-react";
