@@ -39,7 +39,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Data and limitations
 
-- Notes, clipboard history, preferences, selected weather location and island position are stored locally in the app's WebView storage.
+- Notes, clipboard history, preferences, selected weather location and island position are stored locally in the app's WebView storage. Storage access failures are handled without crashing the interface; writes may not persist if the WebView storage quota is exhausted.
 - Clipboard history stores text only. Background capture is opt-in and disabled by default; the history can be cleared at any time from the clipboard tab.
 - Weather uses the city or settlement entered by the user; Windows location services are not accessed.
 - AI chat does not send messages to an AI service until a provider integration is configured.
