@@ -56,6 +56,7 @@ export default function App() {
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
   const [clock, setClock] = useState(() => new Date());
   const [media, setMedia] = useState<MediaSession>(EMPTY_MEDIA);
+  const [mediaUpdatedAt, setMediaUpdatedAt] = useState(0);
   const [mediaBusy, setMediaBusy] = useState(false);
   const mediaRefreshInFlight = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -87,8 +88,14 @@ export default function App() {
   const refreshMedia = async () => {
     if (mediaRefreshInFlight.current) return;
     mediaRefreshInFlight.current = true;
-    try { setMedia(await invoke<MediaSession>("get_media_session")); }
-    catch { setMedia(EMPTY_MEDIA); }
+    try {
+      const next = await invoke<MediaSession>("get_media_session");
+      setMedia(next);
+      setMediaUpdatedAt(Date.now());
+    } catch {
+      setMedia(EMPTY_MEDIA);
+      setMediaUpdatedAt(Date.now());
+    }
     finally { mediaRefreshInFlight.current = false; }
   };
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
@@ -236,6 +243,10 @@ export default function App() {
     const reader = new FileReader(); reader.onload = () => setPrefs(p => ({ ...p, wallpaper: String(reader.result), wallpaperName: file.name })); reader.readAsDataURL(file);
   };
   const toggleStartup = async () => { try { if (startup) await disableAutostart(); else await enableAutostart(); setStartup(await isAutostartEnabled()); } catch { setToast("Не удалось изменить автозапуск"); } };
+  const displayedPosition = media.playbackState === "Playing"
+    ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
+        media.positionSeconds + Math.max(0, (clock.getTime() - mediaUpdatedAt) / 1000))
+    : media.positionSeconds;
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main className={"desktop-shell accent-" + prefs.accentColor + (expanded ? " is-expanded" : "")} style={prefs.wallpaper ? ({ "--island-wallpaper": "url(" + prefs.wallpaper + ")" } as CSSProperties) : undefined}>
@@ -259,7 +270,7 @@ export default function App() {
               <div className="hero-art">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка альбома"/> : <Music2 size={42}/>}</div>
               <div className="hero-info"><span className="eyebrow">{media.available ? media.playbackState === "Playing" ? "СЕЙЧАС ИГРАЕТ" : "МЕДИА-СЕССИЯ" : "МЕДИАПЛЕЕР"}</span><h2>{media.available ? media.title || "Без названия" : "Ничего не воспроизводится"}</h2><p>{media.available ? [media.artist, media.album].filter(Boolean).join(" · ") : "Запусти музыку в поддерживаемом приложении"}</p><small>{media.available ? media.appId : "Windows Media Sessions"}</small></div>
             </div>
-            <div className="progress-wrap"><div className="progress-bar"><i style={{ width: (media.durationSeconds > 0 ? Math.min(100, media.positionSeconds / media.durationSeconds * 100) : 0) + "%" }}/></div><div className="progress-times"><span>{formatTime(media.positionSeconds)}</span><span>{formatTime(media.durationSeconds)}</span></div></div><div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
+            <div className="progress-wrap"><div className="progress-bar"><i style={{ width: (media.durationSeconds > 0 ? Math.min(100, displayedPosition / media.durationSeconds * 100) : 0) + "%" }}/></div><div className="progress-times"><span>{formatTime(displayedPosition)}</span><span>{formatTime(media.durationSeconds)}</span></div></div><div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
             <div className="player-foot"><span>{media.available ? "Управление через Windows Media Sessions" : "Ожидание активного проигрывателя"}</span><span>{media.playbackState}</span></div>
             <div className="mini-status"><div><Wifi size={16}/><span>Интернет</span><b>{online ? "Подключён" : "Нет связи"}</b></div><div><Battery size={16}/><span>Питание</span><b>{battery}</b></div></div>
           </section>}
