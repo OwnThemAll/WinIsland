@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { Battery, Bell, CalendarDays, ChevronDown, Command, Moon, Music2, Pause, Play, Settings2, SkipBack, SkipForward, Wifi, X } from "lucide-react";
 
@@ -34,6 +35,8 @@ export default function App() {
   const [battery, setBattery] = useState<BatteryStatus>({ percentage: null, state: "Unavailable" });
   const [online, setOnline] = useState(navigator.onLine);
   const [notificationStatus, setNotificationStatus] = useState("Enable Windows notifications");
+  const [launchAtStartup, setLaunchAtStartup] = useState(false);
+  const [startupStatus, setStartupStatus] = useState("Checking startup setting");
   const [media, setMedia] = useState<MediaSession>(emptyMedia);
   const [mediaBusy, setMediaBusy] = useState(false);
 
@@ -49,6 +52,12 @@ export default function App() {
     catch { /* The active media app may not support every transport command. */ }
     finally { setMediaBusy(false); }
   };
+
+  useEffect(() => {
+    void isAutostartEnabled()
+      .then(enabled => { setLaunchAtStartup(enabled); setStartupStatus(enabled ? "Enabled" : "Disabled"); })
+      .catch(() => setStartupStatus("Unavailable"));
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(getClock(preferences.clock24Hour)), 1000);
@@ -102,6 +111,20 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const toggleStartup = async () => {
+    const next = !launchAtStartup;
+    setStartupStatus("Saving setting…");
+    try {
+      if (next) await enableAutostart();
+      else await disableAutostart();
+      const enabled = await isAutostartEnabled();
+      setLaunchAtStartup(enabled);
+      setStartupStatus(enabled ? "Enabled" : "Disabled");
+    } catch {
+      setStartupStatus("Could not update startup setting");
+    }
+  };
 
   const enableNotifications = async () => {
     if (!("Notification" in window)) {
@@ -214,6 +237,7 @@ export default function App() {
               <div className="settings-row"><div className="settings-copy"><strong>24-hour clock</strong><span>Use 14:30 instead of 2:30 PM</span></div><button className={`setting-switch ${preferences.clock24Hour ? "on" : ""}`} role="switch" aria-label="24-hour clock" aria-checked={preferences.clock24Hour} onClick={() => setPreferences(value => ({ ...value, clock24Hour: !value.clock24Hour }))}><span /></button></div>
               <div className="settings-row"><div className="settings-copy"><strong>Expand on hover</strong><span>Open the island when the pointer enters it</span></div><button className={`setting-switch ${preferences.expandOnHover ? "on" : ""}`} role="switch" aria-label="Expand on hover" aria-checked={preferences.expandOnHover} onClick={() => setPreferences(value => ({ ...value, expandOnHover: !value.expandOnHover }))}><span /></button></div>
               <div className="settings-row"><div className="settings-copy"><strong>Keyboard hint</strong><span>Show the Ctrl + ↓ shortcut hint</span></div><button className={`setting-switch ${preferences.showShortcutHint ? "on" : ""}`} role="switch" aria-label="Keyboard shortcut hint" aria-checked={preferences.showShortcutHint} onClick={() => setPreferences(value => ({ ...value, showShortcutHint: !value.showShortcutHint }))}><span /></button></div>
+              <div className="settings-row"><div className="settings-copy"><strong>Launch at Windows startup</strong><span>{startupStatus === "Enabled" ? "WinIsland starts when you sign in" : startupStatus === "Disabled" ? "Start WinIsland manually" : startupStatus}</span></div><button className={`setting-switch ${launchAtStartup ? "on" : ""}`} role="switch" aria-label="Launch at Windows startup" aria-checked={launchAtStartup} aria-busy={startupStatus === "Saving setting…"} disabled={startupStatus === "Checking startup setting" || startupStatus === "Saving setting…" || startupStatus === "Unavailable"} onClick={() => void toggleStartup()}><span /></button></div>
               <div className="settings-note">Preferences are saved automatically on this device.</div>
             </div>
           )}
