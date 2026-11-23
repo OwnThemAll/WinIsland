@@ -2,7 +2,7 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-**Version:** 0.2.2 (Windows preview)
+**Version:** 0.2.3 (Windows preview)
 
 ## Branding
 
