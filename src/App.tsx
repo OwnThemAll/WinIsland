@@ -404,8 +404,14 @@ export default function App() {
     setQwenError("");
     const loading = (async () => {
       const { pipeline } = await import("@huggingface/transformers");
-      const gpuApi = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+      type GpuAdapterLike = { features?: { has: (feature: string) => boolean } };
+      const gpuApi = (navigator as Navigator & {
+        gpu?: { requestAdapter: () => Promise<GpuAdapterLike | null> };
+      }).gpu;
       const gpuAdapter = gpuApi ? await gpuApi.requestAdapter().catch(() => null) : null;
+      // q4f16 relies on WebGPU's shader-f16 feature. Avoid downloading a GPU
+      // model that this adapter cannot execute before falling back to CPU.
+      const gpuSupportsFloat16 = Boolean(gpuAdapter?.features?.has("shader-f16"));
       const progressCallback = (info: { status: string; progress?: number }) => {
         if (typeof info.progress === "number" && Number.isFinite(info.progress)) {
           setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
@@ -415,7 +421,7 @@ export default function App() {
 
       let generator: any;
       let backend: "GPU" | "CPU" = "CPU";
-      if (gpuAdapter) {
+      if (gpuSupportsFloat16) {
         try {
           generator = await pipeline("text-generation", modelId, {
             device: "webgpu",
