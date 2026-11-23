@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Default capabilities for the WinIsland desktop window",
   "windows": [
-    "main"
+    "main",
+    "effects-overlay"
   ],
   "permissions": [
     "core:default",

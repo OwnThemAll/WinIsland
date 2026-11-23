@@ -4,7 +4,8 @@ use serde_json::Value;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager,
+    Emitter, Manager, WebviewUrl,
+    webview::WebviewWindowBuilder,
 };
 
 mod media;
@@ -147,6 +148,83 @@ async fn control_media(action: String) -> Result<bool, String> {
     }
 }
 
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EffectsOverlayConfig {
+    effect: String,
+    density: u16,
+    speed: f64,
+    wind: f64,
+}
+
+#[tauri::command]
+async fn set_effects_overlay(
+    app: tauri::AppHandle,
+    enabled: bool,
+    effect: String,
+    density: u16,
+    speed: f64,
+    wind: f64,
+) -> Result<(), String> {
+    if !enabled {
+        if let Some(window) = app.get_webview_window("effects-overlay") {
+            window.close().map_err(|error| format!("Не удалось закрыть слой эффектов: {error}"))?;
+        }
+        return Ok(());
+    }
+
+    let effect = match effect.as_str() {
+        "rain" | "autumn" | "snow" | "sakura" => effect,
+        _ => return Err("Неизвестный тип природного эффекта".to_string()),
+    };
+    let config = EffectsOverlayConfig {
+        effect: effect.clone(),
+        density: density.clamp(12, 240),
+        speed: if speed.is_finite() { speed.clamp(0.4, 2.5) } else { 1.0 },
+        wind: if wind.is_finite() { wind.clamp(0.0, 100.0) } else { 35.0 },
+    };
+
+    if let Some(window) = app.get_webview_window("effects-overlay") {
+        window.emit("winisland-effects-update", &config)
+            .map_err(|error| format!("Не удалось обновить эффект: {error}"))?;
+        window.show().map_err(|error| format!("Не удалось показать эффект: {error}"))?;
+        window.set_ignore_cursor_events(true)
+            .map_err(|error| format!("Не удалось включить сквозные клики: {error}"))?;
+    } else {
+        let url = format!(
+            "index.html?overlay=1&effect={}&density={}&speed={}&wind={}",
+            config.effect, config.density, config.speed, config.wind
+        );
+        let window = WebviewWindowBuilder::new(
+            &app,
+            "effects-overlay",
+            WebviewUrl::App(url.into()),
+        )
+        .title("WinIsland screen effects")
+        .decorations(false)
+        .transparent(true)
+        .fullscreen(true)
+        .always_on_top(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(true)
+        .build()
+        .map_err(|error| format!("Не удалось создать полноэкранный слой: {error}"))?;
+
+        window.set_ignore_cursor_events(true)
+            .map_err(|error| format!("Не удалось включить сквозные клики: {error}"))?;
+
+        // Keep the control island above the transparent particle window.
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.set_always_on_top(true);
+        }
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) { app.exit(0); }
 
@@ -255,7 +333,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
