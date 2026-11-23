@@ -9,7 +9,7 @@ Last reviewed: 2026-11-23
 - Installer targets: NSIS (EXE) and WiX (MSI).
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. Concurrency is scoped per PR, and the optional Rust cache action was removed after it stalled a validation run.
 - Baseline run #136 passed Rust unit tests, frontend dependency installation, EXE/MSI packaging, output verification, and artifact upload. That artifact predates the current UI redesign and must not be treated as its installer.
-- The current UI revision is awaiting a fresh Windows CI result for Rust tests, frontend build, EXE/MSI packaging, output checks, and artifact upload.
+- Final UI revision commit `e221df2df1e5f5dee158096f31d3326849397a98` passed Windows CI run #143: Rust tests, frontend dependency installation, NSIS EXE/WiX MSI packaging, installer-output checks, and artifact upload.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed in this development pass
@@ -60,10 +60,10 @@ Last reviewed: 2026-11-23
 
 ## Validation status
 
-- [ ] Latest redesign Rust tests confirmed.
-- [ ] Latest redesign frontend build confirmed.
-- [ ] Latest redesign NSIS EXE and WiX MSI packaging confirmed.
-- [ ] Latest redesign installer outputs uploaded as a GitHub Actions artifact.
+- [x] Latest redesign Rust tests confirmed (run #143).
+- [x] Latest redesign frontend dependencies installed and Tauri frontend build completed (run #143).
+- [x] Latest redesign NSIS EXE and WiX MSI packaging confirmed (run #143).
+- [x] Latest redesign installer outputs uploaded as artifact `WinIsland-Windows-x64` (run #143, artifact ID `14779600835`).
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
 - [ ] Verify media metadata and transport controls against supported media apps.
@@ -72,11 +72,10 @@ Last reviewed: 2026-11-23
 
 ## Next tasks
 
-1. Complete CI for the current UI revision and distribute its newly generated EXE/MSI artifact.
-2. Run a real-device smoke test with the generated EXE or MSI.
-3. Verify compact media metadata, the seven navigation tabs, Quick Launch placement, liquid mode, weather overlays/fullscreen, pinning, scale control, companion animation, timer, tray menu, autostart, and persistence.
-4. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
-4. Complete the AI provider integration only after choosing a provider and a safe way to store credentials.
+1. Install the run #143 EXE or MSI and perform a real-device smoke test on Windows 10/11.
+2. Verify compact media metadata, the seven navigation tabs, Quick Launch placement, liquid mode, weather overlays/fullscreen, pinning, scale control, companion animation, timer, tray menu, autostart, and persistence.
+3. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
+4. Complete AI provider integration only after choosing a provider and a safe way to store credentials.
 
 ## Release gate
 
