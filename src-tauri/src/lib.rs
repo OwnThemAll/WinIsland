@@ -38,6 +38,30 @@ struct SongRecognitionResult {
     apple_music_url: Option<String>,
 }
 
+const MAX_RECOGNITION_AUDIO_BYTES: usize = 2 * 1024 * 1024;
+const MAX_RECOGNITION_AUDIO_BASE64_LEN: usize = ((MAX_RECOGNITION_AUDIO_BYTES + 2) / 3) * 4;
+
+fn decode_wav_audio(audio_base64: &str) -> Result<Vec<u8>, String> {
+    let trimmed_audio = audio_base64.trim();
+    let encoded = trimmed_audio.strip_prefix("data:audio/wav;base64,").unwrap_or(trimmed_audio);
+
+    // Check the encoded size before decoding so a malformed or oversized invoke
+    // argument cannot force a large temporary allocation.
+    if encoded.len() > MAX_RECOGNITION_AUDIO_BASE64_LEN {
+        return Err("Размер аудиофрагмента вне допустимых пределов.".to_string());
+    }
+
+    let audio = BASE64.decode(encoded)
+        .map_err(|_| "Не удалось прочитать аудиофрагмент.".to_string())?;
+    if audio.len() < 44 || audio.len() > MAX_RECOGNITION_AUDIO_BYTES {
+        return Err("Размер аудиофрагмента вне допустимых пределов.".to_string());
+    }
+    if &audio[0..4] != b"RIFF" || &audio[8..12] != b"WAVE" {
+        return Err("Ожидался WAV-аудиофрагмент.".to_string());
+    }
+    Ok(audio)
+}
+
 #[tauri::command]
 async fn recognize_song(api_token: String, audio_base64: String) -> Result<SongRecognitionResult, String> {
     let token = api_token.trim();
@@ -45,16 +69,7 @@ async fn recognize_song(api_token: String, audio_base64: String) -> Result<SongR
         return Err("Введи действительный токен AudD.".to_string());
     }
 
-    let trimmed_audio = audio_base64.trim();
-    let encoded = trimmed_audio.strip_prefix("data:audio/wav;base64,").unwrap_or(trimmed_audio);
-    let audio = BASE64.decode(encoded).map_err(|_| "Не удалось прочитать аудиофрагмент.".to_string())?;
-    if audio.len() < 44 || audio.len() > 2 * 1024 * 1024 {
-        return Err("Размер аудиофрагмента вне допустимых пределов.".to_string());
-    }
-    if &audio[0..4] != b"RIFF" || &audio[8..12] != b"WAVE" {
-        return Err("Ожидался WAV-аудиофрагмент.".to_string());
-    }
-
+    let audio = decode_wav_audio(&audio_base64)?;
     let part = reqwest::multipart::Part::bytes(audio)
         .file_name("winisland-capture.wav")
         .mime_str("audio/wav")
@@ -243,4 +258,36 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
+}
+
+#[cfg(test)]
+mod recognition_tests {
+    use super::{decode_wav_audio, BASE64, MAX_RECOGNITION_AUDIO_BASE64_LEN};
+
+    #[test]
+    fn rejects_oversized_audio_before_base64_decode() {
+        let encoded = "A".repeat(MAX_RECOGNITION_AUDIO_BASE64_LEN + 1);
+        assert_eq!(
+            decode_wav_audio(&encoded).unwrap_err(),
+            "Размер аудиофрагмента вне допустимых пределов."
+        );
+    }
+
+    #[test]
+    fn rejects_audio_without_wav_signature() {
+        let encoded = BASE64.encode(vec![0_u8; 44]);
+        assert_eq!(
+            decode_wav_audio(&encoded).unwrap_err(),
+            "Ожидался WAV-аудиофрагмент."
+        );
+    }
+
+    #[test]
+    fn accepts_bounded_wav_payload() {
+        let mut audio = vec![0_u8; 44];
+        audio[0..4].copy_from_slice(b"RIFF");
+        audio[8..12].copy_from_slice(b"WAVE");
+        let encoded = BASE64.encode(&audio);
+        assert_eq!(decode_wav_audio(&encoded).unwrap(), audio);
+    }
 }
