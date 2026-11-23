@@ -12,7 +12,7 @@ import {
   Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2, Pin
 } from "lucide-react";
 
-type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number };
+type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number; positionUpdatedAtUnixMs: number };
 type AccentColor = "violet" | "blue" | "teal" | "rose";
 type ThemeId = "dark" | "light" | "winter" | "autumn" | "christmas" | "custom";
 type TabId = "home" | "clipboard" | "chat" | "notes" | "weather" | "system" | "appearance";
@@ -20,7 +20,7 @@ type Shortcut = { id: string; title: string; url: string };
 type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
 type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; showCompanion: boolean; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
-const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0 };
+const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0, positionUpdatedAtUnixMs: 0 };
 const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", showCompanion: true, liquid: false };
 function readStored(key: string): string | null {
   try { return localStorage.getItem(key); }
@@ -98,7 +98,7 @@ export default function App() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const mediaRefreshInFlight = useRef(false);
   const mediaRefreshQueued = useRef(false);
-  const pendingPlayback = useRef<{ state: string; positionSeconds: number; expiresAt: number } | null>(null);
+  const pendingPlayback = useRef<{ state: string; positionSeconds: number; positionUpdatedAtUnixMs: number; expiresAt: number } | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [battery, setBattery] = useState("Проверка…");
   const [clipboardItems, setClipboardItems] = useState<string[]>(() => { try { const saved: unknown = JSON.parse(readStored("winisland.clipboard") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 30) : []; } catch { return []; } });
@@ -114,12 +114,18 @@ export default function App() {
   const [shortcutTitle, setShortcutTitle] = useState("");
   const [shortcutUrl, setShortcutUrl] = useState("");
   const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [qwenStatus, setQwenStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [qwenProgress, setQwenProgress] = useState(0);
+  const qwenPipelineRef = useRef<any>(null);
+  const qwenLoadPromiseRef = useRef<Promise<any> | null>(null);
+  const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     try {
       const saved = JSON.parse(readStored("winisland.chat") || "[]");
       if (Array.isArray(saved) && saved.every(item => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")) return saved.slice(-100);
     } catch { /* Start with an empty chat if saved history is invalid. */ }
-    return [{ role: "assistant", text: "Привет! Интерфейс ИИ-чата готов. Для реальных ответов нужно подключить выбранного ИИ-провайдера и его API-ключ." }];
+    return [{ role: "assistant", text: "Привет! Это Qwen — локальный ИИ WinIsland. Нажми «Загрузить Qwen», чтобы начать. API-ключ и аккаунт не нужны; первая загрузка модели выполняется один раз." }];
   });
   const [weather, setWeather] = useState("");
   const [weatherPlace, setWeatherPlace] = useState(() => readStored("winisland.weatherPlace") || "");
@@ -145,6 +151,7 @@ export default function App() {
         if (Date.now() < pending.expiresAt && next.playbackState !== pending.state) {
           next.playbackState = pending.state;
           next.positionSeconds = pending.positionSeconds;
+          next.positionUpdatedAtUnixMs = pending.positionUpdatedAtUnixMs;
         } else {
           pendingPlayback.current = null;
         }
@@ -166,13 +173,15 @@ export default function App() {
   const controlMedia = async (action: "toggle" | "next" | "previous") => {
     if (mediaBusy || !media.available) return;
     const previousState = media.playbackState;
+    const positionBaseTimestamp = media.positionUpdatedAtUnixMs > 0 ? media.positionUpdatedAtUnixMs : mediaUpdatedAt;
     const positionAtCommand = previousState === "Playing"
-      ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY, media.positionSeconds + Math.max(0, (Date.now() - mediaUpdatedAt) / 1000))
+      ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY, media.positionSeconds + Math.max(0, (Date.now() - positionBaseTimestamp) / 1000))
       : media.positionSeconds;
     const desired = action === "toggle" ? (previousState === "Playing" ? "Paused" : "Playing") : previousState;
     if (action === "toggle") {
-      pendingPlayback.current = { state: desired, positionSeconds: positionAtCommand, expiresAt: Date.now() + 2600 };
-      setMedia(current => ({ ...current, playbackState: desired, positionSeconds: positionAtCommand }));
+      const commandTimestamp = Date.now();
+      pendingPlayback.current = { state: desired, positionSeconds: positionAtCommand, positionUpdatedAtUnixMs: commandTimestamp, expiresAt: commandTimestamp + 2600 };
+      setMedia(current => ({ ...current, playbackState: desired, positionSeconds: positionAtCommand, positionUpdatedAtUnixMs: commandTimestamp }));
     }
     setMediaBusy(true);
     try {
@@ -182,7 +191,7 @@ export default function App() {
       window.setTimeout(() => void refreshMedia(), action === "toggle" ? 800 : 350);
     } catch {
       pendingPlayback.current = null;
-      if (action === "toggle") setMedia(current => ({ ...current, playbackState: previousState, positionSeconds: media.positionSeconds }));
+      if (action === "toggle") setMedia(current => ({ ...current, playbackState: previousState, positionSeconds: media.positionSeconds, positionUpdatedAtUnixMs: media.positionUpdatedAtUnixMs }));
       setToast("Эта команда не поддерживается проигрывателем");
     } finally { setMediaBusy(false); }
   };
@@ -314,10 +323,121 @@ export default function App() {
     try { const value = await readText(); if (!value.trim()) { setClipboardStatus("В буфере нет текста"); return; } setClipboardItems(items => [value, ...items.filter(x => x !== value)].slice(0, 30)); setClipboardStatus("Текст добавлен в историю"); }
     catch { setClipboardStatus("Windows не разрешил чтение буфера. Скопируй текст и попробуй снова."); }
   };
-  const sendChat = () => {
-    const value = chatInput.trim(); if (!value) return;
-    setChatMessages(m => [...m, { role: "user", text: value }, { role: "assistant", text: "ИИ-провайдер пока не подключён. Сообщение сохранено в локальной истории; для настоящих ответов потребуется настроить API-подключение." }]); setChatInput("");
+  const loadQwen = async () => {
+    if (qwenPipelineRef.current) return qwenPipelineRef.current;
+    if (qwenLoadPromiseRef.current) return qwenLoadPromiseRef.current;
+
+    setQwenStatus("loading");
+    setQwenProgress(0);
+    const loading = (async () => {
+      const { pipeline } = await import("@huggingface/transformers");
+      const gpuApi = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+      const gpuAdapter = gpuApi ? await gpuApi.requestAdapter().catch(() => null) : null;
+      const generator = await pipeline("text-generation", "onnx-community/Qwen3-0.6B-ONNX", {
+        ...(gpuAdapter ? { device: "webgpu" as const, dtype: "q4f16" as const } : { dtype: "q4" as const }),
+        progress_callback: (info: { status: string; progress?: number }) => {
+          if (info.status === "progress_total" && typeof info.progress === "number") {
+            setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
+          }
+        }
+      }) as any;
+      qwenPipelineRef.current = generator;
+      setQwenProgress(100);
+      setQwenStatus("ready");
+      return generator;
+    })();
+
+    qwenLoadPromiseRef.current = loading;
+    try {
+      return await loading;
+    } catch (error) {
+      qwenLoadPromiseRef.current = null;
+      setQwenStatus("error");
+      throw error;
+    }
   };
+
+  const sendChat = async () => {
+    const value = chatInput.trim();
+    if (!value || chatBusy) return;
+    const history = chatMessages
+      .filter(message => message.text.trim() && !message.text.startsWith("Привет! Это Qwen — локальный ИИ"))
+      .slice(-8)
+      .map(message => ({ role: message.role, content: message.text }));
+    setChatInput("");
+    setChatBusy(true);
+    setChatMessages(current => [...current, { role: "user", text: value }, { role: "assistant", text: "" }].slice(-100));
+
+    try {
+      const generator = await loadQwen();
+      const { TextStreamer } = await import("@huggingface/transformers");
+      let streamedText = "";
+      const streamer = new TextStreamer(generator.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function: (piece: string) => {
+          streamedText += piece;
+          const visibleText = streamedText
+            .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
+            .replace(/<\/?think>/g, "")
+            .trimStart();
+          setChatMessages(current => {
+            const next = [...current];
+            const last = next[next.length - 1];
+            if (last?.role === "assistant") next[next.length - 1] = { ...last, text: visibleText };
+            return next;
+          });
+        }
+      });
+      const messages = [
+        { role: "system", content: "Ты — помощник WinIsland. Отвечай на языке пользователя, ясно и по делу. Не показывай внутренние рассуждения; сразу давай полезный ответ." },
+        ...history,
+        { role: "user", content: value }
+      ];
+      const result = await generator(messages, {
+        max_new_tokens: 256,
+        do_sample: true,
+        temperature: 0.65,
+        top_p: 0.85,
+        repetition_penalty: 1.05,
+        streamer
+      });
+      const generated = result?.[0]?.generated_text;
+      const finalText = (Array.isArray(generated) ? generated[generated.length - 1]?.content : generated)
+        ?.toString()
+        .replace(/<think>[\s\S]*?<\/think>/g, "")
+        .replace(/<\/?think>/g, "")
+        .trim();
+      const answer = finalText || streamedText.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").replace(/<\/?think>/g, "").trim();
+      setChatMessages(current => {
+        const next = [...current];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant") next[next.length - 1] = { ...last, text: answer || "Не удалось получить ответ. Попробуй сформулировать запрос иначе." };
+        return next;
+      });
+    } catch {
+      setChatMessages(current => {
+        const next = [...current];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant") {
+          next[next.length - 1] = {
+            ...last,
+            text: !qwenPipelineRef.current
+              ? "Не удалось загрузить Qwen. Проверь подключение к интернету и попробуй ещё раз."
+              : "Не удалось сгенерировать ответ. Попробуй задать вопрос короче."
+          };
+        }
+        return next;
+      });
+    } finally {
+      setChatBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const element = chatMessagesRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [chatMessages, chatBusy]);
   useEffect(() => () => { weatherRequest.current?.abort(); weatherRequest.current = null; }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
@@ -408,7 +528,7 @@ export default function App() {
   };
   const displayedPosition = media.playbackState === "Playing"
     ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
-        media.positionSeconds + Math.max(0, (clock.getTime() - mediaUpdatedAt) / 1000))
+        media.positionSeconds + Math.max(0, (Date.now() - (media.positionUpdatedAtUnixMs > 0 ? media.positionUpdatedAtUnixMs : mediaUpdatedAt)) / 1000))
     : media.positionSeconds;
   const activityName = (() => { const id = media.appId.toLowerCase(); if (id.includes("spotify")) return "Spotify"; if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер"; if (id.includes("vlc")) return "VLC"; if (id.includes("music")) return "Музыка"; return media.available ? "Медиаплеер" : "Нет активности"; })();
   const addShortcut = () => { const title = shortcutTitle.trim(); let url = shortcutUrl.trim(); if (!title || !url || shortcuts.length >= 12) return; if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url; if (!/^(https?:|mailto:|spotify:)/i.test(url)) { setToast("Поддерживаются сайты и ссылки приложений"); return; } setShortcuts(items => [...items, { id: String(Date.now()), title, url }]); setShortcutTitle(""); setShortcutUrl(""); setToast("Ярлык добавлен"); };
@@ -417,6 +537,16 @@ export default function App() {
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ ...(prefs.wallpaper ? { "--island-wallpaper": "url(" + prefs.wallpaper + ")" } : {}), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
+    <svg className="liquid-filter-defs" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="liquid-wave-edge" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.035" numOctaves="2" seed="8" result="liquid-noise">
+            <animate attributeName="baseFrequency" values="0.012 0.035;0.018 0.026;0.012 0.035" dur="9s" repeatCount="indefinite"/>
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" in2="liquid-noise" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs>
+    </svg>
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
@@ -442,7 +572,7 @@ export default function App() {
             <div className="launcher-home"><div className="launcher-heading"><strong>Быстрый запуск</strong><span>{shortcuts.length}/12</span></div><form className="shortcut-form" onSubmit={e => { e.preventDefault(); addShortcut(); }}><input value={shortcutTitle} onChange={e => setShortcutTitle(e.target.value)} placeholder="Название"/><input value={shortcutUrl} onChange={e => setShortcutUrl(e.target.value)} placeholder="Сайт или ссылка приложения"/><button className="primary-button" type="submit" disabled={!shortcutTitle.trim() || !shortcutUrl.trim() || shortcuts.length >= 12}><Plus size={14}/></button></form><div className="shortcut-grid">{shortcuts.map(item => <div className="shortcut-tile" key={item.id}><button onClick={() => void openUrl(item.url).catch(() => setToast("Не удалось открыть ссылку"))}><ExternalLink size={16}/><span>{item.title}</span></button><button className="shortcut-remove" onClick={() => { setShortcuts(list => list.filter(x => x.id !== item.id)); setToast("Ярлык удалён"); }} aria-label="Удалить ярлык"><X size={12}/></button></div>)}{!shortcuts.length && <div className="shortcut-empty">Добавь YouTube, Spotify, Discord или любой нужный сайт</div>}</div></div><div className="player-foot"><span>{activityName}</span><span>{media.playbackState}</span></div>
           </section>}
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
-          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Локальный интерфейс диалога</p></div><span className="status-pill">Нужен API</span></div><div className="chat-messages">{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" /><button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button></form><p className="muted">Для реальных ответов потребуется выбрать ИИ-сервис и добавить API-подключение.</p></section>}
+          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · ответы создаются на этом ПК" : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (~600–900 МБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div><div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>}
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { const value = remaining === 0 ? seconds : remaining; setRemaining(value); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
