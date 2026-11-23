@@ -82,3 +82,11 @@ Last reviewed: 2026-11-23
 ## Release gate
 
 WinIsland is still a development preview. Do not treat the current branch as release-ready until installation and runtime checks have been completed on Windows 10/11.
+
+
+## Follow-up fixes (2026-11-23)
+
+- Disabled Qwen3 thinking mode in the Transformers.js text-generation chat template using `tokenizer_encode_kwargs.enable_thinking = false`, supported by the pinned Transformers.js 3.8.1 API.
+- Require WebGPU `shader-f16` support before selecting the Q4F16 GPU model path; otherwise use the Q4 CPU path. If WebGPU initialization fails, retry on CPU.
+- Respect the operating system's reduced-motion preference in the liquid-glass SVG filter animation.
+- These changes require the next Windows CI run and a real Windows smoke test before their runtime behavior is considered verified.
