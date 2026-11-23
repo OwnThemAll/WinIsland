@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
@@ -318,6 +319,23 @@ export default function App() {
     return () => { active = false; window.clearInterval(id); };
   }, [clipboardAutoCapture]);
   useEffect(() => {
+    let mounted = true;
+    let unlisten: (() => void) | undefined;
+    void listen("winisland-recognize-shortcut", () => {
+      setExpanded(true);
+      setTab("identify");
+      void identifyTrackRef.current?.();
+    }).then(dispose => {
+      if (mounted) unlisten = dispose;
+      else dispose();
+    }).catch(() => {});
+    return () => {
+      mounted = false;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     let batteryReading = false;
     const timer = window.setInterval(() => setClock(new Date()), 250);
@@ -340,11 +358,6 @@ export default function App() {
       if (event.key === "Escape") {
         if (effectsFullscreenRef.current) setEffectsFullscreen(false);
         setExpanded(false);
-      }
-      if (event.code === "F8" && !event.repeat) {
-        event.preventDefault();
-        setTab("identify");
-        void identifyTrackRef.current?.();
       }
       if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") {
         event.preventDefault();
