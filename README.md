@@ -31,6 +31,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
 - [x] Built-in Qwen 3 0.6B ONNX chat; the model is downloaded on first use and inference runs locally after its files are cached
 - [x] Microphone-based music identification through AudD, with a user-supplied API token and explicit nine-second recording
+- [x] F8 music-recognition shortcut: registered globally so it can open WinIsland and start microphone capture while another app is focused; the in-window key handler remains as a fallback
 - [x] Notebook and timer share one split-screen tab; notes, selected timer duration, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
 - [x] Dark, light, winter, autumn, Christmas and custom themes; selectable rain, orange autumn leaves, snow, and sakura-petal overlays with full-screen mode
