@@ -429,7 +429,19 @@ export default function App() {
     setQwenBackend(null);
     setQwenError("");
     const loading = (async () => {
-      const { pipeline } = await import("@huggingface/transformers");
+      const { pipeline, env } = await import("@huggingface/transformers");
+      // Keep the ONNX Runtime assets local to the Tauri bundle. A remote CDN
+      // may be blocked by the desktop app's CSP or by the user's network.
+      const wasmRuntime = env.backends.onnx.wasm as unknown as {
+        wasmPaths?: string;
+        numThreads?: number;
+        proxy?: boolean;
+      };
+      wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
+      wasmRuntime.numThreads = 1;
+      // The proxy worker is not compatible with restrictive desktop CSP policies.
+      wasmRuntime.proxy = false;
+
       type GpuAdapterLike = { features?: { has: (feature: string) => boolean } };
       const gpuApi = (navigator as Navigator & {
         gpu?: { requestAdapter: () => Promise<GpuAdapterLike | null> };
@@ -581,7 +593,12 @@ export default function App() {
 
   const identifyTrack = async () => {
     const token = auddToken.trim();
-    if (!token || recognitionBusy) return;
+    if (!token) {
+      setRecognitionStatus("Сначала вставь токен AudD в поле выше. После этого F8 запустит запись с микрофона.");
+      setToast("Для распознавания через F8 сначала нужен токен AudD");
+      return;
+    }
+    if (recognitionBusy) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setRecognitionStatus("Запись с микрофона недоступна в этой среде Windows.");
       return;
