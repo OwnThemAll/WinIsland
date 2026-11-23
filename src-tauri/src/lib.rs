@@ -308,24 +308,31 @@ async fn set_system_volume(level: f32) -> Result<f32, String> {
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            app.handle().plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
-            use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+            use tauri_plugin_global_shortcut::ShortcutState;
 
-            // F8 is a system-wide hotkey so music recognition can start even
-            // while another application is focused. A registration conflict
-            // must not prevent WinIsland from launching.
-            if let Err(error) = app.global_shortcut().on_shortcut("F8", |handle, _shortcut, event| {
-                if event.state != ShortcutState::Pressed {
-                    return;
+            // Register F8 in the plugin builder so the system-wide shortcut
+            // is installed as part of plugin setup, before the UI is shown.
+            let shortcut_plugin = match tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["F8"])
+            {
+                Ok(builder) => builder
+                    .with_handler(|handle, _shortcut, event| {
+                        if event.state != ShortcutState::Pressed {
+                            return;
+                        }
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            let _ = window.emit("winisland-recognize-shortcut", ());
+                        }
+                    })
+                    .build(),
+                Err(error) => {
+                    eprintln!("WinIsland: unable to configure global F8 shortcut: {error}");
+                    tauri_plugin_global_shortcut::Builder::new().build()
                 }
-                if let Some(window) = handle.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                    let _ = window.emit("winisland-recognize-shortcut", ());
-                }
-            }) {
-                eprintln!("WinIsland: unable to register global F8 shortcut: {error}");
-            }
+            };
+            app.handle().plugin(shortcut_plugin)?;
 
             let show = MenuItem::with_id(app, "show", "Show WinIsland", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit WinIsland", true, None::<&str>)?;
