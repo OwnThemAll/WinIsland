@@ -200,6 +200,17 @@ export default function App() {
   const effectsFullscreenRef = useRef(false);
   effectsFullscreenRef.current = effectsFullscreen;
   const identifyTrackRef = useRef<(() => Promise<void>) | null>(null);
+  const recognitionShortcutAt = useRef(0);
+  const triggerRecognitionShortcut = () => {
+    const now = Date.now();
+    // The global native hotkey and the focused WebView keydown can both fire
+    // for the same press. Debounce them and keep the local handler as fallback.
+    if (now - recognitionShortcutAt.current < 800) return;
+    recognitionShortcutAt.current = now;
+    setExpanded(true);
+    setTab("identify");
+    void identifyTrackRef.current?.();
+  };
   const activeWeatherEffect: WeatherEffect = prefs.weatherEffect !== "none" ? prefs.weatherEffect : prefs.theme === "winter" && prefs.snowEnabled ? "snow" : "none";
 
   const refreshMedia = async () => {
@@ -322,9 +333,7 @@ export default function App() {
     let mounted = true;
     let unlisten: (() => void) | undefined;
     void listen("winisland-recognize-shortcut", () => {
-      setExpanded(true);
-      setTab("identify");
-      void identifyTrackRef.current?.();
+      triggerRecognitionShortcut();
     }).then(dispose => {
       if (mounted) unlisten = dispose;
       else dispose();
@@ -358,6 +367,10 @@ export default function App() {
       if (event.key === "Escape") {
         if (effectsFullscreenRef.current) setEffectsFullscreen(false);
         setExpanded(false);
+      }
+      if (event.code === "F8" && !event.repeat) {
+        event.preventDefault();
+        triggerRecognitionShortcut();
       }
       if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") {
         event.preventDefault();
