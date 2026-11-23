@@ -7,7 +7,7 @@ import { disable as disableAutostart, enable as enableAutostart, isEnabled as is
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
-  Image as ImageIcon, MessageCircle, Moon, Music2, Pause, Play,
+  Image as ImageIcon, MessageCircle, Mic, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun,
   Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2, Pin
 } from "lucide-react";
@@ -15,13 +15,64 @@ import {
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number; positionUpdatedAtUnixMs: number };
 type AccentColor = "violet" | "blue" | "teal" | "rose";
 type ThemeId = "dark" | "light" | "winter" | "autumn" | "christmas" | "custom";
-type TabId = "home" | "clipboard" | "chat" | "notes" | "weather" | "system" | "appearance";
+type TabId = "home" | "clipboard" | "chat" | "identify" | "notes" | "weather" | "system" | "appearance";
 type Shortcut = { id: string; title: string; url: string };
 type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
-type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; showCompanion: boolean; liquid: boolean };
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; showCompanion: boolean; companionColor: string; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
+type RecognizedTrack = { found: boolean; title: string | null; artist: string | null; album: string | null; songLink: string | null; spotifyUrl: string | null; appleMusicUrl: string | null };
+
+function audioBufferToWav16k(audio: AudioBuffer): Uint8Array {
+  const targetRate = 16000;
+  const sampleCount = Math.floor(audio.duration * targetRate);
+  const left = audio.getChannelData(0);
+  const right = audio.numberOfChannels > 1 ? audio.getChannelData(1) : left;
+  const samples = new Int16Array(sampleCount);
+  const ratio = audio.sampleRate / targetRate;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const source = i * ratio;
+    const index = Math.min(Math.floor(source), left.length - 1);
+    const nextIndex = Math.min(index + 1, left.length - 1);
+    const fraction = source - index;
+    const l = left[index] + (left[nextIndex] - left[index]) * fraction;
+    const r = right[index] + (right[nextIndex] - right[index]) * fraction;
+    const mono = Math.max(-1, Math.min(1, (l + r) / 2));
+    samples[i] = mono < 0 ? mono * 0x8000 : mono * 0x7fff;
+  }
+
+  const buffer = new ArrayBuffer(44 + samples.byteLength);
+  const view = new DataView(buffer);
+  const writeAscii = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+  };
+  writeAscii(0, "RIFF");
+  view.setUint32(4, 36 + samples.byteLength, true);
+  writeAscii(8, "WAVE");
+  writeAscii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, "data");
+  view.setUint32(40, samples.byteLength, true);
+  new Int16Array(buffer, 44).set(samples);
+  return new Uint8Array(buffer);
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
 const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0, positionUpdatedAtUnixMs: 0 };
-const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", showCompanion: true, liquid: false };
+const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", showCompanion: true, companionColor: "#d88b4f", liquid: false };
 function readStored(key: string): string | null {
   try { return localStorage.getItem(key); }
   catch { return null; }
@@ -32,7 +83,7 @@ function writeStored(key: string, value: string): boolean {
 }
 const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
   { id: "home", label: "Медиа", icon: Music2 }, { id: "clipboard", label: "Буфер", icon: Clipboard },
-  { id: "chat", label: "ИИ-чат", icon: MessageCircle }, { id: "notes", label: "Блокнот", icon: StickyNote },
+  { id: "chat", label: "ИИ-чат", icon: MessageCircle }, { id: "identify", label: "Shazam", icon: Mic }, { id: "notes", label: "Блокнот", icon: StickyNote },
   { id: "weather", label: "Погода", icon: CloudSun },
   { id: "system", label: "Система", icon: Wifi }, { id: "appearance", label: "Оформление", icon: ImageIcon }
 ];
@@ -40,7 +91,7 @@ function readPrefs(): Preferences {
   try { const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
-    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, liquid: typeof v.liquid === "boolean" ? v.liquid : false };
+    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false };
   } catch { return DEFAULT_PREFS; }
 }
 function readTimerSeconds(): number {
@@ -73,17 +124,17 @@ function weatherPresentation(code: number) {
   return { label: "Погодные условия", icon: CloudSun };
 }
 
-function PixelCat({ mood }: { mood: string }) {
-  return <svg className={"pixel-cat mood-" + mood} viewBox="0 0 32 32" role="img" aria-label="Пиксельный кот-компаньон" shapeRendering="crispEdges">
-    <rect x="4" y="8" width="24" height="19" fill="#d88b4f"/>
-    <rect x="5" y="5" width="7" height="8" fill="#d88b4f"/><rect x="20" y="5" width="7" height="8" fill="#d88b4f"/>
+function PixelCat({ mood, color }: { mood: string; color: string }) {
+  return <svg className={"pixel-cat mood-" + mood} style={{ "--cat-color": color } as CSSProperties} viewBox="0 0 32 32" role="img" aria-label="Пиксельный кот-компаньон" shapeRendering="crispEdges">
+    <rect x="4" y="8" width="24" height="19" fill="var(--cat-color)"/>
+    <rect x="5" y="5" width="7" height="8" fill="var(--cat-color)"/><rect x="20" y="5" width="7" height="8" fill="var(--cat-color)"/>
     <rect x="7" y="7" width="3" height="4" fill="#f4b5b0"/><rect x="22" y="7" width="3" height="4" fill="#f4b5b0"/>
-    <rect x="7" y="12" width="18" height="12" fill="#f1b66d"/>
+    <rect x="7" y="12" width="18" height="12" fill="color-mix(in srgb, var(--cat-color) 72%, white)"/>
     <rect x="10" y="15" width="3" height="3" fill="#302331"/><rect x="20" y="15" width="3" height="3" fill="#302331"/>
     <rect x="15" y="19" width="3" height="2" fill="#a95369"/>
     <rect x="11" y="21" width="4" height="2" fill="#fff0d8"/><rect x="17" y="21" width="4" height="2" fill="#fff0d8"/>
-    <rect x="7" y="25" width="6" height="4" fill="#f1b66d"/><rect x="19" y="25" width="6" height="4" fill="#f1b66d"/>
-    <rect x="2" y="22" width="4" height="3" fill="#d88b4f"/><rect x="0" y="19" width="3" height="4" fill="#d88b4f"/>
+    <rect x="7" y="25" width="6" height="4" fill="color-mix(in srgb, var(--cat-color) 72%, white)"/><rect x="19" y="25" width="6" height="4" fill="color-mix(in srgb, var(--cat-color) 72%, white)"/>
+    <rect x="2" y="22" width="4" height="3" fill="var(--cat-color)"/><rect x="0" y="19" width="3" height="4" fill="var(--cat-color)"/>
     <rect x="8" y="13" width="2" height="2" fill="#fff4dc"/><rect x="21" y="13" width="2" height="2" fill="#fff4dc"/>
   </svg>;
 }
@@ -120,6 +171,11 @@ export default function App() {
   const qwenPipelineRef = useRef<any>(null);
   const qwenLoadPromiseRef = useRef<Promise<any> | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
+  const [auddToken, setAuddToken] = useState("");
+  const [recognitionBusy, setRecognitionBusy] = useState(false);
+  const [recognitionCountdown, setRecognitionCountdown] = useState(0);
+  const [recognitionStatus, setRecognitionStatus] = useState("Вставь токен AudD, затем нажми кнопку распознавания.");
+  const [recognizedTrack, setRecognizedTrack] = useState<RecognizedTrack | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     try {
       const saved = JSON.parse(readStored("winisland.chat") || "[]");
@@ -366,7 +422,8 @@ export default function App() {
       .map(message => ({ role: message.role, content: message.text }));
     setChatInput("");
     setChatBusy(true);
-    setChatMessages(current => [...current, { role: "user", text: value }, { role: "assistant", text: "" }].slice(-100));
+    const newMessages: ChatMessage[] = [{ role: "user", text: value }, { role: "assistant", text: "" }];
+    setChatMessages(current => [...current, ...newMessages].slice(-100));
 
     try {
       const generator = await loadQwen();
@@ -438,6 +495,78 @@ export default function App() {
     const element = chatMessagesRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatMessages, chatBusy]);
+
+  const identifyTrack = async () => {
+    const token = auddToken.trim();
+    if (!token || recognitionBusy) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecognitionStatus("Запись с микрофона недоступна в этой среде Windows.");
+      return;
+    }
+
+    let stream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+    let audioContext: AudioContext | null = null;
+    setRecognitionBusy(true);
+    setRecognizedTrack(null);
+    setRecognitionStatus("Запрашиваю доступ к микрофону…");
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "";
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const parts: BlobPart[] = [];
+      const recording = new Promise<Blob>((resolve, reject) => {
+        if (!recorder) { reject(new Error("Не удалось запустить запись")); return; }
+        recorder.ondataavailable = event => { if (event.data.size > 0) parts.push(event.data); };
+        recorder.onerror = () => reject(new Error("Ошибка записи с микрофона"));
+        recorder.onstop = () => resolve(new Blob(parts, { type: recorder?.mimeType || "audio/webm" }));
+      });
+
+      recorder.start();
+      setRecognitionStatus("Слушаю музыку рядом с компьютером. Не говори прямо в микрофон.");
+      for (let left = 9; left > 0; left--) {
+        setRecognitionCountdown(left);
+        await new Promise(resolve => window.setTimeout(resolve, 1000));
+      }
+      if (recorder.state === "recording") recorder.stop();
+      const recordedAudio = await recording;
+      if (recordedAudio.size === 0) throw new Error("Микрофон не записал звук");
+
+      setRecognitionCountdown(0);
+      setRecognitionStatus("Подготавливаю аудиофрагмент…");
+      audioContext = new AudioContext();
+      const decoded = await audioContext.decodeAudioData(await recordedAudio.arrayBuffer());
+      const wav = audioBufferToWav16k(decoded);
+      await audioContext.close();
+      audioContext = null;
+
+      setRecognitionStatus("Ищу совпадение в музыкальной базе AudD…");
+      const result = await invoke<RecognizedTrack>("recognize_song", {
+        apiToken: token,
+        audioBase64: bytesToBase64(wav)
+      });
+      setRecognizedTrack(result);
+      setRecognitionStatus(result.found ? "Трек найден" : "Совпадение не найдено. Попробуй записать фрагмент ближе к колонке.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message.toLowerCase().includes("permission") || message.toLowerCase().includes("denied")) {
+        setRecognitionStatus("Нет доступа к микрофону. Разреши его для WinIsland в Windows и попробуй ещё раз.");
+      } else {
+        setRecognitionStatus(message || "Не удалось распознать музыку. Проверь токен и подключение к интернету.");
+      }
+    } finally {
+      if (recorder?.state === "recording") recorder.stop();
+      stream?.getTracks().forEach(track => track.stop());
+      if (audioContext && audioContext.state !== "closed") await audioContext.close().catch(() => {});
+      setRecognitionCountdown(0);
+      setRecognitionBusy(false);
+    }
+  };
   useEffect(() => () => { weatherRequest.current?.abort(); weatherRequest.current = null; }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
@@ -555,7 +684,7 @@ export default function App() {
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
         </button>
-        <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood}/>}<span className="compact-clock">{clockText}</span></span>
+        <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood} color={prefs.companionColor}/>}<span className="compact-clock">{clockText}</span></span>
         <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
       <div className="panel">
@@ -572,7 +701,8 @@ export default function App() {
             <div className="launcher-home"><div className="launcher-heading"><strong>Быстрый запуск</strong><span>{shortcuts.length}/12</span></div><form className="shortcut-form" onSubmit={e => { e.preventDefault(); addShortcut(); }}><input value={shortcutTitle} onChange={e => setShortcutTitle(e.target.value)} placeholder="Название"/><input value={shortcutUrl} onChange={e => setShortcutUrl(e.target.value)} placeholder="Сайт или ссылка приложения"/><button className="primary-button" type="submit" disabled={!shortcutTitle.trim() || !shortcutUrl.trim() || shortcuts.length >= 12}><Plus size={14}/></button></form><div className="shortcut-grid">{shortcuts.map(item => <div className="shortcut-tile" key={item.id}><button onClick={() => void openUrl(item.url).catch(() => setToast("Не удалось открыть ссылку"))}><ExternalLink size={16}/><span>{item.title}</span></button><button className="shortcut-remove" onClick={() => { setShortcuts(list => list.filter(x => x.id !== item.id)); setToast("Ярлык удалён"); }} aria-label="Удалить ярлык"><X size={12}/></button></div>)}{!shortcuts.length && <div className="shortcut-empty">Добавь YouTube, Spotify, Discord или любой нужный сайт</div>}</div></div><div className="player-foot"><span>{activityName}</span><span>{media.playbackState}</span></div>
           </section>}
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
-          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · ответы создаются на этом ПК" : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (~600–900 МБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div><div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>}
+          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · ответы создаются на этом ПК" : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (~600–900 МБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div><div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>
+          {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionBusy ? "Слушаю фрагмент…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionBusy && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? "Запись…" : "Распознать песню"}</button></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается только по нажатию кнопки. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}}
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { const value = remaining === 0 ? seconds : remaining; setRemaining(value); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
@@ -585,6 +715,7 @@ export default function App() {
               {prefs.theme === "custom" && <div className="appearance-block"><strong>Своя палитра</strong><div className="custom-color-grid"><label>Акцент<input type="color" value={prefs.customAccent} onChange={e => setPrefs(p=>({...p,customAccent:e.target.value}))}/></label><label>Панели<input type="color" value={prefs.customSurface} onChange={e => setPrefs(p=>({...p,customSurface:e.target.value}))}/></label><label>Фон<input type="color" value={prefs.customBackground} onChange={e => setPrefs(p=>({...p,customBackground:e.target.value}))}/></label><label>Текст<input type="color" value={prefs.customText} onChange={e => setPrefs(p=>({...p,customText:e.target.value}))}/></label></div></div>}
               <div className="appearance-block"><strong>Размер острова: {Math.round(prefs.islandScale * 100)}%</strong><input className="range-control" type="range" min="0.5" max="0.72" step="0.02" value={prefs.islandScale} onChange={e => setPrefs(p => ({...p,islandScale:Number(e.target.value)}))}/><p className="muted">Меняет размер острова и открытой панели целиком</p></div>
               <div className="appearance-block setting-line"><div><strong>Пиксельный компаньон</strong><small>Кот меняет поведение во время музыки, работы и таймера</small></div><button className={"setting-switch "+(prefs.showCompanion?"on":"")} onClick={() => setPrefs(p=>({...p,showCompanion:!p.showCompanion}))}><i/></button></div>
+              {prefs.showCompanion && <div className="appearance-block cat-colour-block"><strong>Цвет котика</strong><div className="cat-colour-row"><PixelCat mood="idle" color={prefs.companionColor}/><label>Свой цвет<input aria-label="Свой цвет котика" type="color" value={prefs.companionColor} onChange={event => setPrefs(p=>({...p,companionColor:event.target.value}))}/></label></div><div className="cat-colour-swatches">{(["#d88b4f","#8b7cff","#65c3a5","#f08aa8","#79aaff","#d6d9e2","#33333d"] as string[]).map(color => <button type="button" key={color} className={"cat-colour-swatch"+(prefs.companionColor.toLowerCase()===color?" selected":"")} style={{background:color}} onClick={()=>setPrefs(p=>({...p,companionColor:color}))} aria-label={"Цвет котика "+color} aria-pressed={prefs.companionColor.toLowerCase()===color}/>)}</div></div>}
               <div className="appearance-block setting-line"><div><strong>Эффект стекла</strong><small>Размытие фона острова</small></div><button className={"setting-switch "+(prefs.glass?"on":"")} onClick={() => setPrefs(p=>({...p,glass:!p.glass}))}><i/></button></div>
               <div className="appearance-block setting-line"><div><strong>Жидкий остров</strong><small>Переливы света, глубокое стекло и мягкая текучая анимация</small></div><button className={"setting-switch "+(prefs.liquid?"on":"")} onClick={() => setPrefs(p=>({...p,liquid:!p.liquid}))}><i/></button></div>
               {prefs.glass && <div className="appearance-block"><strong>Сила размытия: {prefs.blur}px</strong><input className="range-control" type="range" min="0" max="40" value={prefs.blur} onChange={e=>setPrefs(p=>({...p,blur:Number(e.target.value)}))}/></div>}
