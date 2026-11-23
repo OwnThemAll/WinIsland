@@ -89,4 +89,5 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Disabled Qwen3 thinking mode in the Transformers.js text-generation chat template using `tokenizer_encode_kwargs.enable_thinking = false`, supported by the pinned Transformers.js 3.8.1 API.
 - Require WebGPU `shader-f16` support before selecting the Q4F16 GPU model path; otherwise use the Q4 CPU path. If WebGPU initialization fails, retry on CPU.
 - Respect the operating system's reduced-motion preference in the liquid-glass SVG filter animation.
+- Added a native system-wide F8 hotkey for microphone music recognition; it brings the island forward and opens the Shazam tab, while a debounced local-key fallback remains available if global registration conflicts.
 - These changes require the next Windows CI run and a real Windows smoke test before their runtime behavior is considered verified.
