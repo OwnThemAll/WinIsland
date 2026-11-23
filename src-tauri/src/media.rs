@@ -104,16 +104,42 @@ mod platform {
             .join()
             .map_err(|error| error.to_string())?;
 
-        // GetSessions distinguishes a confirmed empty session list from a
-        // transient failure to resolve the OS-selected current session.
+        // Enumerate every SMTC session instead of blindly trusting the OS
+        // "current" pointer. A player can publish a valid session while another
+        // application still owns the OS-selected current session.
         let sessions = manager.GetSessions().map_err(|error| error.to_string())?;
-        if sessions.Size().map_err(|error| error.to_string())? == 0 {
+        let size = sessions.Size().map_err(|error| error.to_string())?;
+        if size == 0 {
             return Ok(None);
         }
 
-        manager.GetCurrentSession()
-            .map(Some)
-            .map_err(|error| error.to_string())
+        let current = manager.GetCurrentSession().ok();
+        if let Some(session) = current.as_ref() {
+            let playing = session.GetPlaybackInfo()
+                .and_then(|info| info.PlaybackStatus())
+                .map(|status| status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                .unwrap_or(false);
+            if playing {
+                return Ok(Some(session.clone()));
+            }
+        }
+
+        let mut fallback = current;
+        for index in 0..size {
+            let Ok(session) = sessions.GetAt(index) else { continue };
+            let playing = session.GetPlaybackInfo()
+                .and_then(|info| info.PlaybackStatus())
+                .map(|status| status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                .unwrap_or(false);
+            if playing {
+                return Ok(Some(session));
+            }
+            if fallback.is_none() {
+                fallback = Some(session);
+            }
+        }
+
+        Ok(fallback)
     }
 
     fn thumbnail_data_uri(
