@@ -11,3 +11,14 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     {isWeatherOverlay ? <WeatherEffectsOverlay /> : <App />}
   </React.StrictMode>
 );
+
+if (!isWeatherOverlay) {
+  requestAnimationFrame(() => {
+    const bootScreen = document.getElementById("boot-screen");
+    if (!bootScreen) return;
+    window.setTimeout(() => {
+      bootScreen.classList.add("boot-screen-hidden");
+      window.setTimeout(() => bootScreen.remove(), 260);
+    }, 120);
+  });
+}
