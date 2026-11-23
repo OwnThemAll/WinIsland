@@ -16,9 +16,9 @@ type MediaSession = { available: boolean; title: string; artist: string; album: 
 type AccentColor = "violet" | "blue" | "teal" | "rose";
 type ThemeId = "dark" | "light" | "winter" | "autumn" | "christmas" | "custom";
 type TabId = "home" | "clipboard" | "chat" | "identify" | "notes" | "weather" | "system" | "appearance";
-type Shortcut = { id: string; title: string; url: string };
+type Shortcut = { id: string; title: string; url: string; avatar?: string };
 type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
-type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; showCompanion: boolean; companionColor: string; liquid: boolean };
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; weatherDensity: number; weatherSpeed: number; weatherWind: number; trackCoverBackground: boolean; showCompanion: boolean; companionColor: string; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
 type RecognizedTrack = { found: boolean; title: string | null; artist: string | null; album: string | null; songLink: string | null; spotifyUrl: string | null; appleMusicUrl: string | null };
 
@@ -72,7 +72,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0, positionUpdatedAtUnixMs: 0 };
-const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", showCompanion: true, companionColor: "#d88b4f", liquid: false };
+const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", weatherDensity: 48, weatherSpeed: 1, weatherWind: 35, trackCoverBackground: false, showCompanion: true, companionColor: "#d88b4f", liquid: false };
 function readStored(key: string): string | null {
   try { return localStorage.getItem(key); }
   catch { return null; }
@@ -91,7 +91,7 @@ function readPrefs(): Preferences {
   try { const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
-    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false };
+    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false, weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48, weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1, weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35, trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false };
   } catch { return DEFAULT_PREFS; }
 }
 function readTimerSeconds(): number {
@@ -161,14 +161,16 @@ export default function App() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDeadline, setTimerDeadline] = useState<number | null>(null);
   const [customMinutes, setCustomMinutes] = useState(readTimerCustomMinutes);
-  const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").slice(0, 12) : []; } catch { return []; } });
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").map((x: any) => ({ ...x, avatar: typeof x.avatar === "string" && x.avatar.startsWith("data:image/") && x.avatar.length <= 90_000 ? x.avatar : undefined })).slice(0, 12) : []; } catch { return []; } });
   const [shortcutTitle, setShortcutTitle] = useState("");
   const [shortcutUrl, setShortcutUrl] = useState("");
+  const [shortcutAvatar, setShortcutAvatar] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [qwenStatus, setQwenStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [qwenBackend, setQwenBackend] = useState<"GPU" | "CPU" | null>(null);
   const [qwenProgress, setQwenProgress] = useState(0);
+  const [qwenError, setQwenError] = useState("");
   const qwenPipelineRef = useRef<any>(null);
   const qwenLoadPromiseRef = useRef<Promise<any> | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
@@ -194,6 +196,9 @@ export default function App() {
   const [volume, setVolume] = useState(50);
   const [appearanceTab, setAppearanceTab] = useState<"visual" | "effects">("visual");
   const [effectsFullscreen, setEffectsFullscreen] = useState(false);
+  const effectsFullscreenRef = useRef(false);
+  effectsFullscreenRef.current = effectsFullscreen;
+  const identifyTrackRef = useRef<(() => Promise<void>) | null>(null);
 
   const refreshMedia = async () => {
     if (mediaRefreshInFlight.current) {
@@ -331,7 +336,15 @@ export default function App() {
     void invoke<number>("get_system_volume").then(value => { if (active && Number.isFinite(value)) setVolume(Math.round(value * 100)); }).catch(() => {});
     const batteryTimer = window.setInterval(refreshBattery, 30000);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setExpanded(false);
+      if (event.key === "Escape") {
+        if (effectsFullscreenRef.current) setEffectsFullscreen(false);
+        setExpanded(false);
+      }
+      if (event.code === "F8" && !event.repeat) {
+        event.preventDefault();
+        setTab("identify");
+        void identifyTrackRef.current?.();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key === "ArrowDown") {
         event.preventDefault();
         setExpanded(value => !value);
@@ -371,8 +384,8 @@ export default function App() {
     void resize();
   }, [expanded, prefs.islandScale]);
   useEffect(() => {
-    void getCurrentWindow().setAlwaysOnTop(!expanded || prefs.pinned).catch(() => {});
-  }, [expanded, prefs.pinned]);
+    void getCurrentWindow().setAlwaysOnTop(effectsFullscreen || !expanded || prefs.pinned).catch(() => {});
+  }, [expanded, prefs.pinned, effectsFullscreen]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
 
   const clockText = useMemo(() => clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !prefs.clock24Hour }), [clock, prefs.clock24Hour]);
@@ -387,21 +400,23 @@ export default function App() {
     setQwenStatus("loading");
     setQwenProgress(0);
     setQwenBackend(null);
+    setQwenError("");
     const loading = (async () => {
       const { pipeline } = await import("@huggingface/transformers");
       const gpuApi = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
       const gpuAdapter = gpuApi ? await gpuApi.requestAdapter().catch(() => null) : null;
       const progressCallback = (info: { status: string; progress?: number }) => {
-        if (info.status === "progress_total" && typeof info.progress === "number") {
+        if (typeof info.progress === "number" && Number.isFinite(info.progress)) {
           setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
         }
       };
+      const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
 
       let generator: any;
       let backend: "GPU" | "CPU" = "CPU";
       if (gpuAdapter) {
         try {
-          generator = await pipeline("text-generation", "onnx-community/Qwen3-0.6B-ONNX", {
+          generator = await pipeline("text-generation", modelId, {
             device: "webgpu",
             dtype: "q4f16",
             progress_callback: progressCallback
@@ -410,13 +425,13 @@ export default function App() {
         } catch {
           // WebGPU can be present but still fail during shader or device initialization.
           // Retry with the same quantized model on CPU instead of making chat unusable.
-          generator = await pipeline("text-generation", "onnx-community/Qwen3-0.6B-ONNX", {
+          generator = await pipeline("text-generation", modelId, {
             dtype: "q4",
             progress_callback: progressCallback
           }) as any;
         }
       } else {
-        generator = await pipeline("text-generation", "onnx-community/Qwen3-0.6B-ONNX", {
+        generator = await pipeline("text-generation", modelId, {
           dtype: "q4",
           progress_callback: progressCallback
         }) as any;
@@ -434,6 +449,8 @@ export default function App() {
       return await loading;
     } catch (error) {
       qwenLoadPromiseRef.current = null;
+      const message = error instanceof Error ? error.message : String(error);
+      setQwenError(message.slice(0, 260));
       setQwenStatus("error");
       throw error;
     }
@@ -498,16 +515,16 @@ export default function App() {
         if (last?.role === "assistant") next[next.length - 1] = { ...last, text: answer || "Не удалось получить ответ. Попробуй сформулировать запрос иначе." };
         return next;
       });
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setQwenError(message.slice(0, 260));
       setChatMessages(current => {
         const next = [...current];
         const last = next[next.length - 1];
         if (last?.role === "assistant") {
           next[next.length - 1] = {
             ...last,
-            text: !qwenPipelineRef.current
-              ? "Не удалось загрузить Qwen. Проверь подключение к интернету и попробуй ещё раз."
-              : "Не удалось сгенерировать ответ. Попробуй задать вопрос короче."
+            text: (!qwenPipelineRef.current ? "Не удалось загрузить Qwen: " : "Не удалось сгенерировать ответ: ") + message.slice(0, 180)
           };
         }
         return next;
@@ -593,6 +610,7 @@ export default function App() {
       setRecognitionBusy(false);
     }
   };
+  identifyTrackRef.current = identifyTrack;
   useEffect(() => () => { weatherRequest.current?.abort(); weatherRequest.current = null; }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
@@ -674,24 +692,70 @@ export default function App() {
       } catch { /* Keep the current slider value if the device is unavailable. */ }
     }
   };
-  const toggleEffectsFullscreen = async () => {
-    const next = !effectsFullscreen;
-    try {
-      await getCurrentWindow().setFullscreen(next);
-      setEffectsFullscreen(next);
-    } catch { setToast("Не удалось изменить полноэкранный режим"); }
+  const toggleEffectsFullscreen = () => {
+    if (!effectsFullscreen && activeWeatherEffect === "none") {
+      setToast("Сначала выбери природное явление");
+      return;
+    }
+    setEffectsFullscreen(value => !value);
   };
+  useEffect(() => {
+    void invoke("set_effects_overlay", {
+      enabled: effectsFullscreen && activeWeatherEffect !== "none",
+      effect: activeWeatherEffect,
+      density: prefs.weatherDensity,
+      speed: prefs.weatherSpeed,
+      wind: prefs.weatherWind
+    }).catch(error => {
+      if (effectsFullscreen) {
+        setEffectsFullscreen(false);
+        setToast("Не удалось открыть полноэкранный эффект: " + (error instanceof Error ? error.message : String(error)).slice(0, 110));
+      }
+    });
+  }, [effectsFullscreen, activeWeatherEffect, prefs.weatherDensity, prefs.weatherSpeed, prefs.weatherWind]);
   const displayedPosition = media.playbackState === "Playing"
     ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
         media.positionSeconds + Math.max(0, (Date.now() - (media.positionUpdatedAtUnixMs > 0 ? media.positionUpdatedAtUnixMs : mediaUpdatedAt)) / 1000))
     : media.positionSeconds;
   const activityName = (() => { const id = media.appId.toLowerCase(); if (id.includes("spotify")) return "Spotify"; if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер"; if (id.includes("vlc")) return "VLC"; if (id.includes("music")) return "Музыка"; return media.available ? "Медиаплеер" : "Нет активности"; })();
-  const addShortcut = () => { const title = shortcutTitle.trim(); let url = shortcutUrl.trim(); if (!title || !url || shortcuts.length >= 12) return; if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url; if (!/^(https?:|mailto:|spotify:)/i.test(url)) { setToast("Поддерживаются сайты и ссылки приложений"); return; } setShortcuts(items => [...items, { id: String(Date.now()), title, url }]); setShortcutTitle(""); setShortcutUrl(""); setToast("Ярлык добавлен"); };
+  const readShortcutAvatar = (file: File | undefined, onReady: (avatar: string) => void) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+      setToast("Для аватарки выбери PNG, JPG, WEBP или GIF");
+      return;
+    }
+    if (file.size > 48 * 1024) {
+      setToast("Аватарка должна быть меньше 48 КБ");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setToast("Не удалось прочитать аватарку");
+    reader.onload = () => {
+      if (typeof reader.result === "string" && reader.result.startsWith("data:image/")) onReady(reader.result);
+      else setToast("Файл не распознан как изображение");
+    };
+    reader.readAsDataURL(file);
+  };
+  const updateShortcutAvatar = (id: string, file?: File) => {
+    readShortcutAvatar(file, avatar => setShortcuts(items => items.map(item => item.id === id ? { ...item, avatar } : item)));
+  };
+  const addShortcut = () => {
+    const title = shortcutTitle.trim();
+    let url = shortcutUrl.trim();
+    if (!title || !url || shortcuts.length >= 12) return;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+    if (!/^(https?:|mailto:|spotify:)/i.test(url)) { setToast("Поддерживаются сайты и ссылки приложений"); return; }
+    setShortcuts(items => [...items, { id: String(Date.now()), title, url, avatar: shortcutAvatar || undefined }]);
+    setShortcutTitle("");
+    setShortcutUrl("");
+    setShortcutAvatar("");
+    setToast("Ярлык добавлен");
+  };
   const companionMood = timerRunning ? "focus" : tab === "notes" ? "writing" : media.playbackState === "Playing" ? "dance" : media.playbackState === "Paused" ? "sleep" : "idle";
   const activeWeatherEffect: WeatherEffect = prefs.weatherEffect !== "none" ? prefs.weatherEffect : prefs.theme === "winter" && prefs.snowEnabled ? "snow" : "none";
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
-  return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ ...(prefs.wallpaper ? { "--island-wallpaper": "url(" + prefs.wallpaper + ")" } : {}), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
+  return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ ...((prefs.trackCoverBackground && media.thumbnail) || prefs.wallpaper ? { "--island-wallpaper": "url(" + (prefs.trackCoverBackground && media.thumbnail ? media.thumbnail : prefs.wallpaper) + ")" } : {}), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
     <svg className="liquid-filter-defs" aria-hidden="true" focusable="false">
       <defs>
         <filter id="liquid-wave-edge" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
@@ -705,16 +769,17 @@ export default function App() {
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
-        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <Music2 size={19}/>}</button>
+        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-logo.png" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
         </button>
         <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood} color={prefs.companionColor}/>}<span className="compact-clock">{clockText}</span></span>
+        {effectsFullscreen && <button className="effects-compact-exit" onClick={() => setEffectsFullscreen(false)} aria-label="Выключить полноэкранный эффект" title="Выключить полноэкранный эффект"><X size={13}/></button>}
         <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
       <div className="panel">
-        <div className="panel-heading"><div><span className="eyebrow">WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div></div>
+        <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-logo.png" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div></div>
         <nav className="tab-row" aria-label="Разделы">{TABS.map(({ id, label, icon: Icon }) => <button key={id} className={"tab " + (tab === id ? "active" : "")} onClick={() => setTab(id)}><Icon size={15}/><span>{label}</span></button>)}</nav>
         <div className="page-content" key={tab}>
           {tab === "home" && <section className="home-page">
@@ -724,11 +789,11 @@ export default function App() {
             </div>
             <div className="progress-wrap"><div className="progress-bar"><i style={{ width: (media.durationSeconds > 0 ? Math.min(100, displayedPosition / media.durationSeconds * 100) : 0) + "%" }}/></div><div className="progress-times"><span>{formatTime(displayedPosition)}</span><span>{formatTime(media.durationSeconds)}</span></div></div><div className="player-controls"><button onClick={() => void controlMedia("previous")} disabled={!media.available || mediaBusy} aria-label="Предыдущий"><SkipBack/></button><button className="play-button" onClick={() => void controlMedia("toggle")} disabled={!media.available || mediaBusy} aria-label="Пауза или воспроизведение">{media.playbackState === "Playing" ? <Pause/> : <Play/>}</button><button onClick={() => void controlMedia("next")} disabled={!media.available || mediaBusy} aria-label="Следующий"><SkipForward/></button></div>
             <div className="volume-control"><Volume2 size={16}/><input aria-label="Громкость Windows" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))} onPointerUp={e=>void commitVolume(Number(e.currentTarget.value))} onKeyUp={e=>void commitVolume(Number(e.currentTarget.value))}/><span>{volume}%</span></div>
-            <div className="launcher-home"><div className="launcher-heading"><strong>Быстрый запуск</strong><span>{shortcuts.length}/12</span></div><form className="shortcut-form" onSubmit={e => { e.preventDefault(); addShortcut(); }}><input value={shortcutTitle} onChange={e => setShortcutTitle(e.target.value)} placeholder="Название"/><input value={shortcutUrl} onChange={e => setShortcutUrl(e.target.value)} placeholder="Сайт или ссылка приложения"/><button className="primary-button" type="submit" disabled={!shortcutTitle.trim() || !shortcutUrl.trim() || shortcuts.length >= 12}><Plus size={14}/></button></form><div className="shortcut-grid">{shortcuts.map(item => <div className="shortcut-tile" key={item.id}><button onClick={() => void openUrl(item.url).catch(() => setToast("Не удалось открыть ссылку"))}><ExternalLink size={16}/><span>{item.title}</span></button><button className="shortcut-remove" onClick={() => { setShortcuts(list => list.filter(x => x.id !== item.id)); setToast("Ярлык удалён"); }} aria-label="Удалить ярлык"><X size={12}/></button></div>)}{!shortcuts.length && <div className="shortcut-empty">Добавь YouTube, Spotify, Discord или любой нужный сайт</div>}</div></div><div className="player-foot"><span>{activityName}</span><span>{media.playbackState}</span></div>
+            <div className="launcher-home"><div className="launcher-heading"><strong>Быстрый запуск</strong><span>{shortcuts.length}/12</span></div><form className="shortcut-form" onSubmit={e => { e.preventDefault(); addShortcut(); }}><input value={shortcutTitle} onChange={e => setShortcutTitle(e.target.value)} placeholder="Название"/><input value={shortcutUrl} onChange={e => setShortcutUrl(e.target.value)} placeholder="Сайт или ссылка приложения"/><button className="primary-button" type="submit" disabled={!shortcutTitle.trim() || !shortcutUrl.trim() || shortcuts.length >= 12}><Plus size={14}/></button><label className="shortcut-avatar-pick" title="Аватарка ярлыка">{shortcutAvatar ? <img src={shortcutAvatar} alt=""/> : <ImageIcon size={15}/>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { readShortcutAvatar(event.currentTarget.files?.[0], setShortcutAvatar); event.currentTarget.value = ""; }}/></label></form><div className="shortcut-grid">{shortcuts.map(item => <div className="shortcut-tile" key={item.id}><button onClick={() => void openUrl(item.url).catch(() => setToast("Не удалось открыть ссылку"))}>{item.avatar ? <img className="shortcut-avatar" src={item.avatar} alt=""/> : <ExternalLink size={16}/>}<span>{item.title}</span></button><label className="shortcut-avatar-edit" title="Изменить аватарку"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { updateShortcutAvatar(item.id, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/><ImageIcon size={11}/></label><button className="shortcut-remove" onClick={() => { setShortcuts(list => list.filter(x => x.id !== item.id)); setToast("Ярлык удалён"); }} aria-label="Удалить ярлык"><X size={12}/></button></div>)}{!shortcuts.length && <div className="shortcut-empty">Добавь YouTube, Spotify, Discord или любой нужный сайт</div>}</div></div><div className="player-foot"><span>{activityName}</span><span>{media.playbackState}</span></div>
           </section>}
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
-          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · локально, " + (qwenBackend || "CPU") : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (~600–900 МБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div><div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>}
-          {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionBusy ? "Слушаю фрагмент…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionBusy && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? "Запись…" : "Распознать песню"}</button></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается только по нажатию кнопки. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
+          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · локально, " + (qwenBackend || "CPU") : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (~600–900 МБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div>{qwenError && <p className="qwen-error">{qwenError}</p>}<div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>}
+          {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionBusy ? "Слушаю фрагмент…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionBusy && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? "Запись…" : "Распознать песню · F8"}</button></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается только по нажатию кнопки. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { const value = remaining === 0 ? seconds : remaining; setRemaining(value); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
@@ -746,23 +811,26 @@ export default function App() {
               <div className="appearance-block setting-line"><div><strong>Жидкий остров</strong><small>Переливы света, глубокое стекло и мягкая текучая анимация</small></div><button className={"setting-switch "+(prefs.liquid?"on":"")} onClick={() => setPrefs(p=>({...p,liquid:!p.liquid}))}><i/></button></div>
               {prefs.glass && <div className="appearance-block"><strong>Сила размытия: {prefs.blur}px</strong><input className="range-control" type="range" min="0" max="40" value={prefs.blur} onChange={e=>setPrefs(p=>({...p,blur:Number(e.target.value)}))}/></div>}
               <div className="appearance-block"><strong>Акцентный цвет</strong><div className="accent-options">{(["violet","blue","teal","rose"] as AccentColor[]).map(c => <button key={c} className={"accent-swatch " + c + (prefs.accentColor === c ? " selected" : "")} onClick={() => setPrefs(p => ({ ...p, accentColor: c }))} aria-label={c}/>)}</div></div>
+              <div className="appearance-block setting-line"><div><strong>Обложка текущего трека как фон</strong><small>Использовать обложку альбома, когда она доступна</small></div><button className={"setting-switch "+(prefs.trackCoverBackground?"on":"")} onClick={() => setPrefs(p=>({...p,trackCoverBackground:!p.trackCoverBackground}))}><i/></button></div>
               <div className="appearance-block"><strong>Фото или GIF для фона</strong><label className="upload-button"><ImageIcon size={16}/> Выбрать изображение<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { setWallpaper(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>{prefs.wallpaperName && <div className="wallpaper-current"><span>{prefs.wallpaperName}</span><button className="icon-button" onClick={() => { setPrefs(p => ({ ...p, wallpaper: "", wallpaperName: "" })); setToast("Файл фона удалён"); }}><X size={14}/></button></div>}<p className="muted">Поддерживаются PNG, JPG, WEBP и GIF до 3 МБ. Фон хранится локально.</p></div>
               <div className="appearance-block setting-line"><div><strong>Раскрывать при наведении</strong><small>Автоматически открывать панель</small></div><button className={"setting-switch " + (prefs.expandOnHover ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, expandOnHover: !p.expandOnHover }))}><i/></button></div>
               <div className="appearance-block setting-line"><div><strong>24-часовой формат</strong><small>Например, 18:45</small></div><button className={"setting-switch " + (prefs.clock24Hour ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, clock24Hour: !p.clock24Hour }))}><i/></button></div>
             </> : <>
-              <div className="appearance-block"><strong>Выбери атмосферу</strong><p className="muted">Эффекты накладываются поверх экрана и не блокируют клики.</p><div className="weather-effect-grid">
+              <div className="appearance-block"><strong>Выбери атмосферу</strong><p className="muted">В обычном режиме частицы видны в окне острова. В полноэкранном режиме используется отдельный прозрачный слой на мониторе.</p><div className="weather-effect-grid">
                 {([{id:"none",label:"Выключено",symbol:"○"},{id:"rain",label:"Дождь",symbol:"🌧️"},{id:"autumn",label:"Листопад",symbol:"🍂"},{id:"snow",label:"Снег",symbol:"❄️"},{id:"sakura",label:"Сакура",symbol:"🌸"}] as {id:WeatherEffect;label:string;symbol:string}[]).map(effect => <button key={effect.id} className={"weather-effect-choice effect-"+effect.id+(prefs.weatherEffect===effect.id?" selected":"")} onClick={() => setPrefs(p=>({...p,weatherEffect:effect.id,snowEnabled:effect.id === "none" ? false : p.snowEnabled}))}><span>{effect.symbol}</span><strong>{effect.label}</strong></button>)}
               </div></div>
-              <div className="appearance-block setting-line"><div><strong>Показать явление на весь экран</strong><small>Остров останется поверх погодной анимации</small></div><button className={"setting-switch "+(effectsFullscreen?"on":"")} onClick={() => void toggleEffectsFullscreen()}><i/></button></div>
-              <button className="secondary-button effects-fullscreen-button" onClick={() => void toggleEffectsFullscreen()}>{effectsFullscreen ? "Выйти из полного экрана" : "Открыть на весь экран"}</button>
+              <div className="appearance-block"><strong>Количество частиц: {prefs.weatherDensity}</strong><input className="range-control" type="range" min="12" max="240" step="4" value={prefs.weatherDensity} onChange={event => setPrefs(p => ({...p, weatherDensity: Number(event.target.value)}))}/><p className="muted">Больше частиц — более плотный эффект</p></div>
+              <div className="appearance-block"><strong>Скорость: {prefs.weatherSpeed.toFixed(1)}×</strong><input className="range-control" type="range" min="0.4" max="2.5" step="0.1" value={prefs.weatherSpeed} onChange={event => setPrefs(p => ({...p, weatherSpeed: Number(event.target.value)}))}/></div>
+              <div className="appearance-block"><strong>Ветер: {Math.round(prefs.weatherWind)}%</strong><input className="range-control" type="range" min="0" max="100" step="1" value={prefs.weatherWind} onChange={event => setPrefs(p => ({...p, weatherWind: Number(event.target.value)}))}/></div>
+              <div className="appearance-block setting-line"><div><strong>Показать явление на весь монитор</strong><small>Прозрачный слой, остров остаётся доступным</small></div><button className={"setting-switch "+(effectsFullscreen?"on":"")} disabled={activeWeatherEffect === "none"} onClick={toggleEffectsFullscreen}><i/></button></div>
+              <button className="secondary-button effects-fullscreen-button" disabled={activeWeatherEffect === "none"} onClick={toggleEffectsFullscreen}>{effectsFullscreen ? "Выключить полноэкранный эффект" : "Показать на весь монитор"}</button>
             </>}
           </section>}
         </div>
-        <footer className="panel-footer"><span><i/> WINISLAND DESKTOP</span><span>0.2 PREVIEW</span></footer>
+        <footer className="panel-footer"><span className="brand-lockup"><img src="/winisland-logo.png" alt=""/> WINISLAND DESKTOP</span><span>0.2 PREVIEW</span></footer>
       </div>
     </section>
-    {activeWeatherEffect !== "none" && <div className={"weather-overlay weather-" + activeWeatherEffect} aria-hidden="true">{Array.from({length: 34}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: (activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) + "s" }}/>)}</div>}
-    {effectsFullscreen && <button className="effects-exit-button" onClick={() => void toggleEffectsFullscreen()}>Выйти из полного экрана</button>}
+    {activeWeatherEffect !== "none" && !effectsFullscreen && <div className={"weather-overlay weather-" + activeWeatherEffect} style={{"--weather-wind": ((prefs.weatherWind - 50) * 0.3) + "vw"} as CSSProperties} aria-hidden="true">{Array.from({length: prefs.weatherDensity}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: ((activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) / prefs.weatherSpeed) + "s" }}/>)}</div>}
      {toast && <div className="toast">{toast}</div>}
   </main>;
 }
