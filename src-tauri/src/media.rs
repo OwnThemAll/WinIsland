@@ -12,6 +12,7 @@ pub struct MediaSession {
     pub thumbnail: Option<String>,
     pub position_seconds: f64,
     pub duration_seconds: f64,
+    pub position_updated_at_unix_ms: f64,
 }
 
 impl MediaSession {
@@ -26,6 +27,7 @@ impl MediaSession {
             thumbnail: None,
             position_seconds: 0.0,
             duration_seconds: 0.0,
+            position_updated_at_unix_ms: 0.0,
         }
     }
 }
@@ -193,12 +195,19 @@ mod platform {
             .unwrap_or("Unknown")
             .to_string();
 
-        let (position_seconds, duration_seconds) = session.GetTimelineProperties().ok().map(|timeline| {
+        let (position_seconds, duration_seconds, position_updated_at_unix_ms) = session.GetTimelineProperties().ok().map(|timeline| {
             let start = timeline.StartTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
             let end = timeline.EndTime().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(0.0);
             let position = timeline.Position().map(|value| value.Duration as f64 / 10_000_000.0).unwrap_or(start);
-            super::normalize_timeline_seconds(start, end, position)
-        }).unwrap_or((0.0, 0.0));
+            // Windows supplies the timestamp that the Position value belongs to.
+            // Anchor the client-side progress interpolation to that point.
+            let updated_at_unix_ms = timeline.LastUpdatedTime().ok().map(|value| {
+                let unix_ticks = value.UniversalTime - 116_444_736_000_000_000i64;
+                (unix_ticks.max(0) as f64) / 10_000.0
+            }).unwrap_or(0.0);
+            let (elapsed, duration) = super::normalize_timeline_seconds(start, end, position);
+            (elapsed, duration, updated_at_unix_ms)
+        }).unwrap_or((0.0, 0.0, 0.0));
 
         let title = properties.Title().map(|value| value.to_string_lossy()).unwrap_or_default();
         let artist = properties.Artist().map(|value| value.to_string_lossy()).unwrap_or_default();
@@ -215,6 +224,7 @@ mod platform {
             thumbnail: cached_thumbnail(&properties, &thumbnail_key),
             position_seconds,
             duration_seconds,
+            position_updated_at_unix_ms,
         };
         store_snapshot(&result);
         result
@@ -302,6 +312,7 @@ mod tests {
         assert!(session.thumbnail.is_none());
         assert_eq!(session.position_seconds, 0.0);
         assert_eq!(session.duration_seconds, 0.0);
+        assert_eq!(session.position_updated_at_unix_ms, 0.0);
     }
 
     #[cfg(target_os = "windows")]
