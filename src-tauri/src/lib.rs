@@ -308,6 +308,24 @@ async fn set_system_volume(level: f32) -> Result<f32, String> {
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+            // F8 is a system-wide hotkey so music recognition can start even
+            // while another application is focused. A registration conflict
+            // must not prevent WinIsland from launching.
+            if let Err(error) = app.global_shortcut().on_shortcut("F8", |handle, _shortcut, event| {
+                if event.state != ShortcutState::Pressed {
+                    return;
+                }
+                if let Some(window) = handle.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                    let _ = window.emit("winisland-recognize-shortcut", ());
+                }
+            }) {
+                eprintln!("WinIsland: unable to register global F8 shortcut: {error}");
+            }
+
             let show = MenuItem::with_id(app, "show", "Show WinIsland", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit WinIsland", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -333,6 +351,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
