@@ -456,6 +456,11 @@ export default function App() {
       throw error;
     }
   };
+  useEffect(() => {
+    if (tab === "chat" && qwenStatus === "idle") {
+      void loadQwen().catch(() => {});
+    }
+  }, [tab, qwenStatus]);
 
   const sendChat = async () => {
     const value = chatInput.trim();
@@ -718,7 +723,16 @@ export default function App() {
     ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
         media.positionSeconds + Math.max(0, (Date.now() - (media.positionUpdatedAtUnixMs > 0 ? media.positionUpdatedAtUnixMs : mediaUpdatedAt)) / 1000))
     : media.positionSeconds;
-  const activityName = (() => { const id = media.appId.toLowerCase(); if (id.includes("spotify")) return "Spotify"; if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер"; if (id.includes("vlc")) return "VLC"; if (id.includes("music")) return "Музыка"; return media.available ? "Медиаплеер" : "Нет активности"; })();
+  const activityName = (() => {
+    const id = media.appId.toLowerCase();
+    if (id.includes("sonora")) return "SONORA";
+    if (id.includes("spotify")) return "Spotify";
+    if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер";
+    if (id.includes("vlc")) return "VLC";
+    if (id.includes("music")) return "Музыка";
+    const sourceName = media.appId.split(/[\\/!]/).pop()?.replace(/\.exe$/i, "").trim();
+    return media.available ? (sourceName && sourceName.length <= 28 ? sourceName : "Медиаплеер") : "Нет активности";
+  })();
   const readShortcutAvatar = (file: File | undefined, onReady: (avatar: string) => void) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
