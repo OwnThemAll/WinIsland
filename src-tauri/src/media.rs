@@ -104,42 +104,46 @@ mod platform {
             .join()
             .map_err(|error| error.to_string())?;
 
-        // Enumerate every SMTC session instead of blindly trusting the OS
-        // "current" pointer. A player can publish a valid session while another
-        // application still owns the OS-selected current session.
+        // Enumerate every SMTC session. The OS-selected session can be
+        // stale while another desktop player is actively publishing metadata.
         let sessions = manager.GetSessions().map_err(|error| error.to_string())?;
         let size = sessions.Size().map_err(|error| error.to_string())?;
         if size == 0 {
             return Ok(None);
         }
 
-        let current = manager.GetCurrentSession().ok();
-        if let Some(session) = current.as_ref() {
-            let playing = session.GetPlaybackInfo()
+        let session_score = |session: &GlobalSystemMediaTransportControlsSession| {
+            let is_playing = session.GetPlaybackInfo()
                 .and_then(|info| info.PlaybackStatus())
                 .map(|status| status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
                 .unwrap_or(false);
-            if playing {
-                return Ok(Some(session.clone()));
-            }
-        }
+            let updated_at = session.GetTimelineProperties().ok()
+                .and_then(|timeline| timeline.LastUpdatedTime().ok())
+                .map(|timestamp| timestamp.UniversalTime)
+                .unwrap_or(0);
+            (is_playing, updated_at)
+        };
 
-        let mut fallback = current;
+        // Preserve the OS-selected player on equal scores, but let the most
+        // recently updated playing session win when multiple providers exist.
+        let mut selected = manager.GetCurrentSession().ok()
+            .map(|session| {
+                let score = session_score(&session);
+                (session, score)
+            });
+
         for index in 0..size {
             let Ok(session) = sessions.GetAt(index) else { continue };
-            let playing = session.GetPlaybackInfo()
-                .and_then(|info| info.PlaybackStatus())
-                .map(|status| status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
-                .unwrap_or(false);
-            if playing {
-                return Ok(Some(session));
-            }
-            if fallback.is_none() {
-                fallback = Some(session);
+            let score = session_score(&session);
+            let replace = selected.as_ref()
+                .map(|(_, current_score)| score > *current_score)
+                .unwrap_or(true);
+            if replace {
+                selected = Some((session, score));
             }
         }
 
-        Ok(fallback)
+        Ok(selected.map(|(session, _)| session))
     }
 
     fn thumbnail_data_uri(

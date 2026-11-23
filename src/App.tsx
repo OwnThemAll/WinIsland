@@ -725,7 +725,6 @@ export default function App() {
     : media.positionSeconds;
   const activityName = (() => {
     const id = media.appId.toLowerCase();
-    if (id.includes("sonora")) return "SONORA";
     if (id.includes("spotify")) return "Spotify";
     if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер";
     if (id.includes("vlc")) return "VLC";
