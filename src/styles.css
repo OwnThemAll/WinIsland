@@ -318,4 +318,4 @@
 .desktop-shell .island{position:relative;z-index:1}
 
 /* In-window effect preview stays behind island content. */
-.desktop-shell>.weather-overlay{z-index:0}
+.desktop-shell>.weather-overlay{z-index:2}
