@@ -43,7 +43,8 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [ ] AI provider connection (the current chat is a local UI shell)
 - [ ] Bluetooth connected-device enumeration
 - [ ] File download manager and file-operation tracking
-- [ ] Latest UI revision Windows installer validation and real-device smoke tests
+- [x] Latest UI revision Windows build and installer packaging verified by GitHub Actions run #143
+- [ ] Install and launch the run #143 installers on Windows 10/11 (real-device smoke test)
 
 ## Data and limitations
 
