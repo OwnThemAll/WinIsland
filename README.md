@@ -2,6 +2,8 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
+**Version:** 0.2.1 (Windows preview)
+
 ## Branding
 
 - The application, notification-area (tray), NSIS installer and uninstaller icons use the supplied silver four-point star.
