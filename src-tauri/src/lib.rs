@@ -1,4 +1,6 @@
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::Serialize;
+use serde_json::Value;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -22,6 +24,81 @@ fn read_battery_status() -> BatteryStatus {
         },
         _ => unavailable(),
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SongRecognitionResult {
+    found: bool,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    song_link: Option<String>,
+    spotify_url: Option<String>,
+    apple_music_url: Option<String>,
+}
+
+#[tauri::command]
+async fn recognize_song(api_token: String, audio_base64: String) -> Result<SongRecognitionResult, String> {
+    let token = api_token.trim();
+    if token.is_empty() || token.len() > 512 {
+        return Err("Введи действительный токен AudD.".to_string());
+    }
+
+    let trimmed_audio = audio_base64.trim();
+    let encoded = trimmed_audio.strip_prefix("data:audio/wav;base64,").unwrap_or(trimmed_audio);
+    let audio = BASE64.decode(encoded).map_err(|_| "Не удалось прочитать аудиофрагмент.".to_string())?;
+    if audio.len() < 44 || audio.len() > 2 * 1024 * 1024 {
+        return Err("Размер аудиофрагмента вне допустимых пределов.".to_string());
+    }
+    if &audio[0..4] != b"RIFF" || &audio[8..12] != b"WAVE" {
+        return Err("Ожидался WAV-аудиофрагмент.".to_string());
+    }
+
+    let part = reqwest::multipart::Part::bytes(audio)
+        .file_name("winisland-capture.wav")
+        .mime_str("audio/wav")
+        .map_err(|error| error.to_string())?;
+    let form = reqwest::multipart::Form::new()
+        .text("api_token", token.to_string())
+        .part("file", part)
+        .text("return", "spotify,apple_music");
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(25))
+        .build()
+        .map_err(|error| format!("Не удалось подготовить запрос AudD: {error}"))?;
+    let response = client.post("https://api.audd.io/").multipart(form).send().await
+        .map_err(|_| "Не удалось связаться с AudD. Проверь подключение к интернету.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "AudD вернул некорректный ответ.".to_string())?;
+    let payload: Value = serde_json::from_str(&body)
+        .map_err(|_| "Не удалось прочитать ответ AudD.".to_string())?;
+
+    if !status.is_success() || payload.get("status").and_then(Value::as_str) != Some("success") {
+        let message = payload.pointer("/error/error_message").and_then(Value::as_str)
+            .or_else(|| payload.get("error").and_then(Value::as_str))
+            .unwrap_or("AudD не принял запрос. Проверь токен и попробуй снова.");
+        return Err(message.to_string());
+    }
+
+    let Some(track) = payload.get("result").filter(|value| !value.is_null()) else {
+        return Ok(SongRecognitionResult {
+            found: false, title: None, artist: None, album: None,
+            song_link: None, spotify_url: None, apple_music_url: None,
+        });
+    };
+
+    Ok(SongRecognitionResult {
+        found: true,
+        title: track.get("title").and_then(Value::as_str).map(str::to_owned),
+        artist: track.get("artist").and_then(Value::as_str).map(str::to_owned),
+        album: track.get("album").and_then(Value::as_str).map(str::to_owned),
+        song_link: track.get("song_link").and_then(Value::as_str).map(str::to_owned),
+        spotify_url: track.pointer("/spotify/external_urls/spotify").and_then(Value::as_str).map(str::to_owned),
+        apple_music_url: track.pointer("/apple_music/url").and_then(Value::as_str).map(str::to_owned),
+    })
 }
 
 #[tauri::command]
@@ -163,7 +240,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, get_system_volume, set_system_volume, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
