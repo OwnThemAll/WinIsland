@@ -308,6 +308,7 @@ async fn set_system_volume(level: f32) -> Result<f32, String> {
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            app.handle().plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
             use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
             // F8 is a system-wide hotkey so music recognition can start even
@@ -351,7 +352,6 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
