@@ -4,7 +4,7 @@ Last reviewed: 2026-11-23
 
 ## Current baseline
 
-- Version candidate: **0.2.2**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
+- Version candidate: **0.2.3**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
@@ -102,3 +102,10 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
 - Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
 - These changes require successful Windows CI packaging and a real Windows smoke test before runtime behavior is considered verified.
+
+
+## Visual follow-up (2026-11-23, 0.2.3)
+
+- Corrected the remaining desktop-shell stacking rule that forced the in-window weather overlay behind the island. The particles now render above the island surface while remaining click-through.
+- Increased the startup logo's size and minimum visible duration so the splash is perceptible during app launch.
+- Windows CI build and runtime smoke tests are required before this version is considered fully verified.
