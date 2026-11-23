@@ -2,7 +2,7 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-**Version:** 0.2.1 (Windows preview)
+**Version:** 0.2.2 (Windows preview)
 
 ## Branding
 
@@ -31,9 +31,9 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
-- [x] Built-in Qwen 3 0.6B ONNX chat; the model is downloaded on first use and inference runs locally after its files are cached
+- [x] Built-in Qwen 3 0.6B ONNX chat; model weights are downloaded from Hugging Face on first use, while matching ONNX Runtime WASM binaries are bundled locally with the app
 - [x] Microphone-based music identification through AudD, with a user-supplied API token and explicit nine-second recording
-- [x] F8 music-recognition shortcut: registered globally so it can open WinIsland and start microphone capture while another app is focused; the in-window key handler remains as a fallback
+- [x] F8 music-recognition shortcut registered during native plugin setup; pressing it opens WinIsland and starts microphone capture when an AudD token is configured
 - [x] Notebook and timer share one split-screen tab; notes, selected timer duration, and quick-launch shortcuts are locally stored
 - [x] Manually selected weather location and current forecast through Open-Meteo
 - [x] Dark, light, winter, autumn, Christmas and custom themes; selectable rain, orange autumn leaves, snow, and sakura-petal overlays with full-screen mode
