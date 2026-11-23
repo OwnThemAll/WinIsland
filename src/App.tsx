@@ -506,6 +506,8 @@ export default function App() {
         temperature: 0.65,
         top_p: 0.85,
         repetition_penalty: 1.05,
+        // Qwen3 enables hidden reasoning by default; keep generation focused on the visible answer.
+        tokenizer_encode_kwargs: { enable_thinking: false },
         streamer
       });
       const generated = result?.[0]?.generated_text;
