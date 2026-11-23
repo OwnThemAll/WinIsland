@@ -316,3 +316,6 @@
 @keyframes weather-leaf-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}50%{transform:translate3d(calc(48px + var(--weather-wind)),52vh,0) rotate(240deg)}100%{transform:translate3d(calc(-30px + var(--weather-wind)),118vh,0) rotate(600deg)}}
 @keyframes weather-petal-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}35%{transform:translate3d(calc(-32px + var(--weather-wind)),38vh,0) rotate(150deg)}70%{transform:translate3d(calc(42px + var(--weather-wind)),78vh,0) rotate(280deg)}100%{transform:translate3d(calc(8px + var(--weather-wind)),118vh,0) rotate(480deg)}}
 .desktop-shell .island{position:relative;z-index:1}
+
+/* In-window effect preview stays behind island content. */
+.desktop-shell>.weather-overlay{z-index:0}
