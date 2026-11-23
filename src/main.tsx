@@ -19,6 +19,6 @@ if (!isWeatherOverlay) {
     window.setTimeout(() => {
       bootScreen.classList.add("boot-screen-hidden");
       window.setTimeout(() => bootScreen.remove(), 260);
-    }, 120);
+    }, 850);
   });
 }
