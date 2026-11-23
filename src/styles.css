@@ -283,3 +283,36 @@
 .identify-privacy{margin-top:0!important;font-size:10px!important;line-height:1.4!important}
 .theme-light .identify-token-block>label,.theme-light .recognized-track>strong,.theme-light .identify-action-card>strong{color:#273044}
 .theme-light .identify-token-row input{background:rgba(255,255,255,.75);color:#252b3c;border-color:rgba(55,65,90,.16)}
+
+
+/* WinIsland app refinements */
+.shortcut-form{grid-template-columns:minmax(90px,1fr) minmax(130px,1.5fr) 38px 38px}
+.shortcut-avatar-pick{width:38px;height:36px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:rgba(255,255,255,.055);color:var(--accent);cursor:pointer}
+.shortcut-avatar-pick input,.shortcut-avatar-edit input{display:none}
+.shortcut-avatar-pick img{width:100%;height:100%;object-fit:cover}
+.shortcut-tile>button:first-child{padding-top:15px}
+.shortcut-avatar{width:25px;height:25px;object-fit:cover;border-radius:7px;box-shadow:0 2px 9px rgba(0,0,0,.2)}
+.shortcut-avatar-edit{position:absolute;top:3px;left:3px;width:19px;height:19px;display:grid;place-items:center;border-radius:6px;background:rgba(0,0,0,.3);color:#ded8ed;cursor:pointer;opacity:.75}
+.shortcut-avatar-edit:hover{opacity:1;background:rgba(var(--accent-rgb),.36)}
+.shortcut-remove{z-index:2}
+.compact-brand-logo{width:25px;height:25px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
+.panel-brand{display:flex;align-items:center;gap:7px}
+.panel-brand img,.brand-lockup img{width:15px;height:15px;object-fit:contain;opacity:.92}
+.brand-lockup{display:flex;align-items:center;gap:7px}
+.effects-compact-exit{width:26px;height:26px;flex:0 0 26px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.1);color:#fff}
+.qwen-error{margin:5px 2px 8px;color:#ffaaa9;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.weather-overlay-page{position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;background:transparent;pointer-events:none;z-index:0}
+.weather-overlay-page span{position:absolute;top:-12%;display:block;will-change:transform;animation-timing-function:linear;animation-iteration-count:infinite}
+.weather-overlay-page.weather-rain span{width:2px;height:21px;border-radius:2px;background:linear-gradient(180deg,transparent,rgba(160,205,255,.95));box-shadow:0 0 5px rgba(120,180,255,.25);animation-name:weather-rain-fall}
+.weather-overlay-page.weather-snow span{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 0 8px rgba(220,240,255,.75);animation-name:weather-snow-fall}
+.weather-overlay-page.weather-snow span:nth-child(3n){width:4px;height:4px;opacity:.7}
+.weather-overlay-page.weather-autumn span{width:13px;height:18px;border-radius:90% 0 90% 0;background:linear-gradient(135deg,#ffd36c 0%,#f08a27 55%,#b7461e 100%);box-shadow:0 2px 7px rgba(122,57,15,.25);animation-name:weather-leaf-fall}
+.weather-overlay-page.weather-autumn span:nth-child(3n){background:linear-gradient(135deg,#f8c45b,#d95d22 65%,#8c321d)}
+.weather-overlay-page.weather-sakura span{width:11px;height:16px;border-radius:85% 15% 75% 25%;background:linear-gradient(145deg,#fff0f5,#ffb7d0 60%,#ea77a4);box-shadow:0 1px 8px rgba(255,155,200,.25);animation-name:weather-petal-fall}
+.weather-overlay-page.weather-sakura span:nth-child(3n){width:9px;height:13px;background:linear-gradient(145deg,#fff5fa,#ffc8dc 65%,#ed94b5)}
+.weather-overlay span{--weather-wind:0vw}
+@keyframes weather-rain-fall{0%{transform:translate3d(0,-8vh,0) rotate(12deg)}100%{transform:translate3d(calc(-7vw + var(--weather-wind)),118vh,0) rotate(12deg)}}
+@keyframes weather-snow-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}50%{transform:translate3d(calc(34px + var(--weather-wind)),52vh,0) rotate(180deg)}100%{transform:translate3d(calc(-18px + var(--weather-wind)),118vh,0) rotate(360deg)}}
+@keyframes weather-leaf-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}50%{transform:translate3d(calc(48px + var(--weather-wind)),52vh,0) rotate(240deg)}100%{transform:translate3d(calc(-30px + var(--weather-wind)),118vh,0) rotate(600deg)}}
+@keyframes weather-petal-fall{0%{transform:translate3d(0,-8vh,0) rotate(0)}35%{transform:translate3d(calc(-32px + var(--weather-wind)),38vh,0) rotate(150deg)}70%{transform:translate3d(calc(42px + var(--weather-wind)),78vh,0) rotate(280deg)}100%{transform:translate3d(calc(8px + var(--weather-wind)),118vh,0) rotate(480deg)}}
+.desktop-shell .island{position:relative;z-index:1}
