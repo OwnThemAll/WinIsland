@@ -4,6 +4,8 @@ Last reviewed: 2026-11-23
 
 ## Current baseline
 
+- Version candidate: **0.2.1**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
+
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
