@@ -199,6 +199,7 @@ export default function App() {
   const effectsFullscreenRef = useRef(false);
   effectsFullscreenRef.current = effectsFullscreen;
   const identifyTrackRef = useRef<(() => Promise<void>) | null>(null);
+  const activeWeatherEffect: WeatherEffect = prefs.weatherEffect !== "none" ? prefs.weatherEffect : prefs.theme === "winter" && prefs.snowEnabled ? "snow" : "none";
 
   const refreshMedia = async () => {
     if (mediaRefreshInFlight.current) {
@@ -752,7 +753,6 @@ export default function App() {
     setToast("Ярлык добавлен");
   };
   const companionMood = timerRunning ? "focus" : tab === "notes" ? "writing" : media.playbackState === "Playing" ? "dance" : media.playbackState === "Paused" ? "sleep" : "idle";
-  const activeWeatherEffect: WeatherEffect = prefs.weatherEffect !== "none" ? prefs.weatherEffect : prefs.theme === "winter" && prefs.snowEnabled ? "snow" : "none";
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ ...((prefs.trackCoverBackground && media.thumbnail) || prefs.wallpaper ? { "--island-wallpaper": "url(" + (prefs.trackCoverBackground && media.thumbnail ? media.thumbnail : prefs.wallpaper) + ")" } : {}), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
