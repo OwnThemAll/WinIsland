@@ -4,7 +4,7 @@ Last reviewed: 2026-11-23
 
 ## Current baseline
 
-- Version candidate: **0.2.1**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
+- Version candidate: **0.2.2**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
@@ -93,3 +93,12 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Respect the operating system's reduced-motion preference in the liquid-glass SVG filter animation.
 - Added a native system-wide F8 hotkey for microphone music recognition; it brings the island forward and opens the Shazam tab, while a debounced local-key fallback remains available if global registration conflicts.
 - These changes require the next Windows CI run and a real Windows smoke test before their runtime behavior is considered verified.
+
+
+## Runtime fixes (2026-11-23, 0.2.2)
+
+- Bundle the ONNX Runtime WebAssembly files matching Transformers.js into `public/onnx` before development and production builds. Qwen now points to the local files, disables the proxy worker for restrictive desktop CSP environments, and uses one WASM thread.
+- Register the system-wide F8 shortcut with the documented global-shortcut plugin builder API. Missing AudD tokens now produce an explicit status and toast instead of silently ignoring the shortcut.
+- Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
+- Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
+- These changes require successful Windows CI packaging and a real Windows smoke test before runtime behavior is considered verified.
