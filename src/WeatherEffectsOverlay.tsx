@@ -23,16 +23,11 @@ export default function WeatherEffectsOverlay() {
   const [config, setConfig] = useState<EffectConfig>(readConfig);
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    let firstFrame = 0;
-    let secondFrame = 0;
     const overlayWindow = getCurrentWindow();
-    // The native window is created hidden to prevent a white flash/title strip.
-    // Reveal it only after this transparent particle view has mounted.
-    firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => {
-        void overlayWindow.show().catch(() => {});
-      });
-    });
+    // The native window is created hidden; show it after React commits the
+    // transparent particle view. Do not wait for requestAnimationFrame here:
+    // hidden WebViews may throttle animation frames before they are shown.
+    void overlayWindow.show().catch(() => {});
     void listen<Partial<EffectConfig>>("winisland-effects-update", event => {
       const detail = event.payload;
       if (!detail || !["rain", "autumn", "snow", "sakura"].includes(String(detail.effect))) return;
@@ -43,11 +38,7 @@ export default function WeatherEffectsOverlay() {
         wind: Number.isFinite(detail.wind) ? Math.max(0, Math.min(100, Number(detail.wind))) : current.wind
       }));
     }).then(fn => { unlisten = fn; }).catch(() => {});
-    return () => {
-      cancelAnimationFrame(firstFrame);
-      cancelAnimationFrame(secondFrame);
-      unlisten?.();
-    };
+    return () => { unlisten?.(); };
   }, []);
   const wind = ((config.wind - 50) * 0.3).toFixed(2) + "vw";
   return (
