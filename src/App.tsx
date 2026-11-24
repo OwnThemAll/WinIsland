@@ -618,49 +618,38 @@ export default function App() {
         tokenizer_encode_kwargs: { enable_thinking: false }
       });
       const generated = result?.[0]?.generated_text;
-      const finalMessage = Array.isArray(generated)
-        ? generated.filter((item: any) => item?.role === "assistant").at(-1)
-        : null;
-      const rawAnswer = finalMessage?.content ?? generated;
-      const answer = (typeof rawAnswer === "string" ? rawAnswer : "")
+      let answer = "";
+      if (Array.isArray(generated)) {
+        for (let index = generated.length - 1; index >= 0; index -= 1) {
+          const message = generated[index] as { role?: string; content?: unknown };
+          if (message?.role !== "assistant") continue;
+          if (typeof message.content === "string") answer = message.content;
+          else if (Array.isArray(message.content)) {
+            answer = message.content.map((part: unknown) => {
+              if (typeof part === "string") return part;
+              if (part && typeof part === "object" && "text" in part) return String((part as { text: unknown }).text ?? "");
+              return "";
+            }).join("");
+          }
+          break;
+        }
+      } else if (typeof generated === "string") {
+        answer = generated;
+      }
+      answer = answer
         .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
         .replace(/<\/?think>/g, "")
         .replace(/<\|im_end\|>/g, "")
         .trim();
       setChatMessages(current => {
-            const next = [...current];
-            const last = next[next.length - 1];
-            if (last?.role === "assistant") next[next.length - 1] = { ...last, text: visibleText };
-            return next;
-          });
-        }
-      });
-      const messages = [
-        { role: "system", content: "Ты — помощник WinIsland. Отвечай на языке пользователя, ясно и по делу. Не показывай внутренние рассуждения; сразу давай полезный ответ." },
-        ...history,
-        { role: "user", content: value }
-      ];
-      const result = await generator(messages, {
-        max_new_tokens: 256,
-        do_sample: true,
-        temperature: 0.65,
-        top_p: 0.85,
-        repetition_penalty: 1.05,
-        // Qwen3 enables hidden reasoning by default; keep generation focused on the visible answer.
-        tokenizer_encode_kwargs: { enable_thinking: false },
-        streamer
-      });
-      const generated = result?.[0]?.generated_text;
-      const finalText = (Array.isArray(generated) ? generated[generated.length - 1]?.content : generated)
-        ?.toString()
-        .replace(/<think>[\s\S]*?<\/think>/g, "")
-        .replace(/<\/?think>/g, "")
-        .trim();
-      const answer = finalText || streamedText.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").replace(/<\/?think>/g, "").trim();
-      setChatMessages(current => {
         const next = [...current];
         const last = next[next.length - 1];
-        if (last?.role === "assistant") next[next.length - 1] = { ...last, text: answer || "Qwen завершил генерацию без текста. Попробуй задать вопрос короче." };
+        if (last?.role === "assistant") {
+          next[next.length - 1] = {
+            ...last,
+            text: answer || "Qwen завершил генерацию без текста. Попробуй задать вопрос короче."
+          };
+        }
         return next;
       });
     } catch (error) {
