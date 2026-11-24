@@ -1,17 +1,17 @@
 # WinIsland development status
 
-Last reviewed: 2026-11-23
+Last reviewed: 2026-11-24
 
 ## Current baseline
 
-- Version candidate: **0.2.3**. This patch release packages the Qwen3 loading/generation fixes, reduced-motion adjustment and global F8 music-recognition shortcut.
+- Version candidate: **0.2.3**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
-- Run #151 passed on the source revision immediately before the latest icon replacement. Run #152 was started to validate the new icon-containing revision; installation and runtime behavior still require real-device testing.
+- Run #186 passed Rust tests, EXE/MSI packaging, output verification and artifact upload on commit `47b8b6b`. It predates the latest Qwen chat-template and F8 microphone-permission changes. Run #189 is the current validation for commit `9dd2cb8`; its Windows packaging stage is still pending completion at the time of this review.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
@@ -21,8 +21,8 @@ Last reviewed: 2026-11-23
 - The compact island uses current track artwork when available; compact mode shows track title, artist/source, a larger clock, and a pixel-cat companion.
 - Added an animated pixel-cat companion with adjustable color; its animation responds to playback, notebook and timer activity.
 - Added eight navigation pages, including local Qwen chat and AudD-based music recognition.
-- Qwen 3 0.6B ONNX text generation runs locally through Transformers.js after first-use model download. No account or cloud inference API is required for chat.
-- Music recognition records a nine-second microphone clip only after the user presses the button, converts it to mono 16 kHz WAV, and sends it to AudD. The user supplies an AudD API token; the token is kept in memory only.
+- Qwen3 0.6B Instruct ONNX text generation runs locally through Transformers.js on the WASM CPU backend. WinIsland supplies the Qwen3 chat template explicitly because the model repository stores it in a separate `chat_template.jinja` file. The first Q4 model download is about 1 GB; no account or cloud inference API is required for chat.
+- Music recognition records a nine-second microphone clip only after the user presses the button or F8, converts it to mono 16 kHz WAV, and sends it to AudD. The user supplies an AudD API token; the token is kept in memory only. The main WebView has a scoped Tauri permission handler for microphone requests; Windows privacy settings still control whether desktop apps may access a microphone.
 - Notes and Timer remain together in one side-by-side Notebook tab.
 - Added Dark, Light, Winter, Autumn, Christmas and Custom Palette themes; configurable rain, autumn leaves, snow and sakura effects; optional full-screen weather effects; liquid-glass mode; adjustable island scale; and an animated pixel-cat companion.
 - Added glass/blur and liquid-glass toggles, adjustable blur strength, pin-to-top control for the expanded panel, and retained custom photo/GIF backgrounds. Liquid mode preserves wallpapers across themes and respects reduced-motion settings.
@@ -85,11 +85,12 @@ Last reviewed: 2026-11-23
 
 - Added native primary-monitor PNG capture and a preview/save flow for full-screen screenshots.
 - Added area selection on the captured frame and PNG export of the selected region.
-- Added local QR decoding for a screenshot of the screen or a user-selected image; decoded contents are displayed as text and are not opened automatically.
+- Added one full-screen drag-to-select workflow shared by area screenshots and QR scanning. QR decoding runs only on the selected region; the file-upload/image-scanning option has been removed. Decoded contents are displayed as text and are not opened automatically.
 - Added a compact pin toggle for the always-on-top preference and a matching control in System settings.
 - Renamed the media-cover preference to “Обложка текущей активности на фон” and explicitly reset the island wallpaper CSS value when the preference is disabled.
 - Removed the startup splash from the transparent fullscreen effects webview.
 - Switched Qwen to the local ONNX Runtime CPU WASM backend to avoid the failing WebGPU JSEP runtime path; build validation now checks for the required local CPU WASM files.
+- The weather overlay is created without a visible title/decorations/shadow and is shown only after its transparent React view mounts. The island's outer shadow is disabled while its glass blur remains available.
 - These changes are pending Windows CI and real-device verification. The CPU path may be slower than a working GPU backend.
 
 ## Release gate
@@ -130,3 +131,13 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Added Windows toast notifications for timer completion, a notification enable/disable switch and a test-notification action. Permission is requested only after the user enables notifications or starts the timer.
 - Added the Tauri notification plugin and the required default capability.
 - Pending Windows CI and runtime verification; native Windows toast notifications require an installed application package.
+
+
+## Qwen, screen selection and microphone follow-up (2026-11-24)
+
+- Selected the instruction-tuned ONNX Qwen3 0.6B model and added an explicit Qwen3 chat template through `tokenizer.apply_chat_template`; this avoids relying on an automatically discovered tokenizer template when the model stores it in a separate Jinja file.
+- For area screenshots and QR scanning, the same full-screen selection UI is used. The selected image region is cropped before saving or passing it to the local QR decoder.
+- Removed the image-file QR scanning option as requested.
+- Added a main-window-only Tauri microphone permission response and delayed the F8 recognition event until after the main window is shown/focused. Windows microphone privacy settings remain authoritative.
+- Improved messages for denied/missing microphone access.
+- These paths still require a real Windows smoke test. CI confirms compilation and packaging only; it cannot verify microphone permission prompts, Qwen model download/inference, or the selection UI on a live desktop.
