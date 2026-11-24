@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import qwenWasmUrl from "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url";
+import qwenWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
