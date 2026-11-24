@@ -18,7 +18,7 @@ Last reviewed: 2026-11-24
 ## Work completed
 
 - Main navigation has **eight tabs**: Media, Clipboard, AI Chat, Shazam, Notebook, Weather, System and Appearance. Quick Launch is placed below the volume slider in Media.
-- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon and all in-app brand marks use `public/winisland-logo.png`.
+- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon and all in-app brand marks use `public/winisland-star.png`.
 - The compact island uses current track artwork when available; compact mode shows track title, artist/source, a larger clock, and a pixel-cat companion.
 - Added an animated pixel-cat companion with adjustable color; its animation responds to playback, notebook and timer activity.
 - Added eight navigation pages, including local Qwen chat and AudD-based music recognition.
