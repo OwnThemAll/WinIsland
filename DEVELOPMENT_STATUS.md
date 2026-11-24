@@ -120,3 +120,13 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Corrected the remaining desktop-shell stacking rule that forced the in-window weather overlay behind the island. The particles now render above the island surface while remaining click-through.
 - Increased the startup logo's size and minimum visible duration so the splash is perceptible during app launch.
 - Windows CI build and runtime smoke tests are required before this version is considered fully verified.
+
+
+## Timer sound and notification settings (2026-11-24)
+
+- Added a dedicated timer settings foldout in the Notebook tab.
+- Added user-selected MP3, WAV, OGG, WEBM, M4A and AAC completion sounds (up to 4 MB), stored locally in IndexedDB rather than embedding audio in localStorage.
+- Added an independent 0–100% timer sound volume control and a preview button; the built-in tone is used when no custom sound is selected.
+- Added Windows toast notifications for timer completion, a notification enable/disable switch and a test-notification action. Permission is requested only after the user enables notifications or starts the timer.
+- Added the Tauri notification plugin and the required default capability.
+- Pending Windows CI and runtime verification; native Windows toast notifications require an installed application package.
