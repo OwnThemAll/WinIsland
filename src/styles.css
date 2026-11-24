@@ -389,8 +389,6 @@
 .liquid-enabled .island {
   box-shadow: none !important;
   filter: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 .liquid-enabled .island::after {
   filter: none !important;

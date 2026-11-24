@@ -204,16 +204,21 @@ async fn set_effects_overlay(
         .title("")
         .decorations(false)
         .transparent(true)
+        .no_redirection_bitmap(true)
         .shadow(false)
         .fullscreen(true)
         .always_on_top(true)
         .resizable(false)
         .skip_taskbar(true)
         .focused(false)
-        .visible(true)
+        .visible(false)
         .build()
         .map_err(|error| format!("Не удалось создать полноэкранный слой: {error}"))?;
 
+        window.set_decorations(false)
+            .map_err(|error| format!("Не удалось скрыть рамку слоя эффектов: {error}"))?;
+        window.set_shadow(false)
+            .map_err(|error| format!("Не удалось отключить тень слоя эффектов: {error}"))?;
         window.set_ignore_cursor_events(true)
             .map_err(|error| format!("Не удалось включить сквозные клики: {error}"))?;
 
@@ -452,6 +457,12 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             use tauri_plugin_global_shortcut::ShortcutState;
+
+            // This window is a transparent, borderless capsule; force native
+            // shadow off as well as disabling CSS shadows around the island.
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.set_shadow(false);
+            }
 
             // Register F8 in the plugin builder so the system-wide shortcut
             // is installed as part of plugin setup, before the UI is shown.
