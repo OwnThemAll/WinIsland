@@ -4,21 +4,21 @@ Last reviewed: 2026-11-24
 
 ## Current baseline
 
-- Version candidate: **0.2.4**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
+- Version candidate: **0.2.5**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
 - Installer targets: NSIS (EXE) and WiX (MSI).
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
-- Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24). Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
-- Artifact `WinIsland-Windows-x64` contains `WinIsland_0.2.4_x64-setup.exe` and `WinIsland_0.2.4_x64_en-US.msi`. The artifact is retained by GitHub Actions until 2026-12-08.
+- Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24) for version 0.2.4. Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
+- A new 0.2.5 follow-up fixes the ONNX WASM asset loading path and replaces the legacy W mark in the interface, browser icon and Windows ICO. Its new Windows build is pending; run #190 does not validate these follow-up changes.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
 
 - Main navigation has **eight tabs**: Media, Clipboard, AI Chat, Shazam, Notebook, Weather, System and Appearance. Quick Launch is placed below the volume slider in Media.
-- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon is maintained in `public/winisland-logo.png`.
+- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon and all in-app brand marks use `public/winisland-logo.svg`.
 - The compact island uses current track artwork when available; compact mode shows track title, artist/source, a larger clock, and a pixel-cat companion.
 - Added an animated pixel-cat companion with adjustable color; its animation responds to playback, notebook and timer activity.
 - Added eight navigation pages, including local Qwen chat and AudD-based music recognition.
@@ -65,7 +65,8 @@ Last reviewed: 2026-11-24
 
 ## Validation status
 
-- [x] Windows CI run #190 passed Rust tests, frontend build, EXE/MSI packaging, output verification and artifact upload on commit `b1c7f08`.
+- [x] Windows CI run #190 passed Rust tests, frontend build, EXE/MSI packaging, output verification and artifact upload for version 0.2.4 (`b1c7f08`).
+- [ ] Validate the 0.2.5 Qwen WASM loading and new application/installer branding in the next Windows CI run.
 - [ ] Install and launch the run #190 EXE or MSI on Windows 10.
 - [ ] Install and launch the run #190 EXE or MSI on Windows 11.
 - [ ] Verify the eight navigation tabs, Qwen model download/inference, AudD recording/recognition and microphone permission behavior.
@@ -75,10 +76,10 @@ Last reviewed: 2026-11-24
 
 ## Next tasks
 
-1. Install and smoke-test the run #190 EXE or MSI on Windows 10/11, including the transparent weather overlay and screen-region selection.
-2. Verify QR decoding from a selected region and confirm the decoded text is copied correctly.
+1. Complete CI validation of version 0.2.5, including TypeScript/Vite bundling of the WASM file and EXE/MSI packaging.
+2. Install and smoke-test the new EXE or MSI on Windows 10/11, including the silver-star application and installer icons.
 3. Verify Qwen model download, memory use, local response generation and recovery from an interrupted download.
-4. Verify microphone permission handling and an actual AudD recognition request with a user-provided token.
+4. Verify screenshots, QR decoding, the transparent weather overlay, F8 microphone permissions and AudD recognition.
 5. Verify media metadata and transport controls in the user's supported media applications; fix any runtime issues discovered.
 
 ## System tools and Qwen runtime follow-up (2026-11-24)
@@ -109,7 +110,7 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 
 ## Runtime fixes (2026-11-23, 0.2.2)
 
-- Bundle the ONNX Runtime WebAssembly files matching Transformers.js into `public/onnx` before development and production builds. Qwen now points to the local files, disables the proxy worker for restrictive desktop CSP environments, and uses one WASM thread.
+- The previous Qwen build copied ONNX WASM files into `public/onnx` but Vite emitted a separately hashed asset while the runtime was forced to use the `/onnx/` prefix. Version 0.2.5 removes that conflicting copy step, imports the exact matching JSEP WASM file through Vite, checks its WebAssembly signature, and injects its bytes via `env.backends.onnx.wasm.wasmBinary`. The runtime keeps one WASM thread and disables the proxy worker.
 - Register the system-wide F8 shortcut with the documented global-shortcut plugin builder API. Missing AudD tokens now produce an explicit status and toast instead of silently ignoring the shortcut.
 - Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
 - Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
@@ -141,3 +142,12 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Added a main-window-only Tauri microphone permission response and delayed the F8 recognition event until after the main window is shown/focused. Windows microphone privacy settings remain authoritative.
 - Improved messages for denied/missing microphone access.
 - These paths still require a real Windows smoke test. CI confirms compilation and packaging only; it cannot verify microphone permission prompts, Qwen model download/inference, or the selection UI on a live desktop.
+
+
+## Qwen WASM and branding correction (2026-11-24, 0.2.5)
+
+- Load the ONNX Runtime WASM binary through a Vite `?url` import so the production build's hashed output URL is used instead of a stale `/onnx/` directory prefix.
+- Fetch and validate the local WebAssembly signature, then pass the binary buffer to ONNX Runtime through `wasmBinary`, which bypasses its secondary WASM fetch.
+- Remove the obsolete manual WASM copy script and predev copy hook; the asset is now part of Vite's dependency graph.
+- Replace all in-app and splash-screen logo references with the supplied silver four-point star SVG. Replace the Windows application/tray/installer ICO with the same mark.
+- A fresh Windows CI run and real Windows smoke test are required before Qwen is considered fixed or the new installer is considered verified.
