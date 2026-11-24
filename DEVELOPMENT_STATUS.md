@@ -12,7 +12,7 @@ Last reviewed: 2026-11-24
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
 - Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24) for version 0.2.4. Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
-- A new 0.2.5 follow-up replaces the legacy W mark in the interface, browser icon and Windows ICO, and removes the old icon generator from `src-tauri/build.rs`. Run #205 failed at the Vite stage because the WASM package subpath was not exported; the next fix restores validated prebuild copying of the two CPU runtime files.
+- A new 0.2.5 follow-up replaces the legacy W mark in the interface, browser icon and Windows ICO, and removes the old icon generator from `src-tauri/build.rs`. Run #205 confirmed Rust tests and npm installation but exposed a Vite resolution failure for an unexported ONNX package subpath. The current correction removes that import and restores validated copying of the two CPU runtime files before dev/build.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
@@ -110,7 +110,7 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 
 ## Runtime fixes (2026-11-23, 0.2.2)
 
-- Run #205 exposed that version 0.2.5 had removed the prebuild copy hook while Qwen still expected the files under `/onnx/`. The correction restores a validated copy step for `ort-wasm-simd-threaded.wasm` and its matching `.mjs` companion, runs it for both dev and production builds, and keeps the CPU runtime pointed at the resulting `/onnx/` directory with one thread and proxy mode disabled.
+- Run #205 exposed a Vite resolution failure because the pinned ONNX package did not export the attempted deep WASM import. The correction removes that import, restores a validated copy step for `ort-wasm-simd-threaded.wasm` and its matching `.mjs` companion, runs it for both dev and production builds, and keeps the CPU runtime pointed at the resulting `/onnx/` directory with one thread and proxy mode disabled.
 - Register the system-wide F8 shortcut with the documented global-shortcut plugin builder API. Missing AudD tokens now produce an explicit status and toast instead of silently ignoring the shortcut.
 - Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
 - Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
