@@ -22,9 +22,16 @@ const wasmFiles = files.filter((name) =>
   name.startsWith("ort-wasm") && (name.endsWith(".wasm") || name.endsWith(".mjs"))
 );
 
-if (!wasmFiles.some((name) => name.endsWith(".wasm")) ||
-    !wasmFiles.some((name) => name.endsWith(".mjs"))) {
-  throw new Error("The ONNX Runtime WebAssembly files were not found in node_modules/onnxruntime-web/dist.");
+const requiredAssets = [
+  "ort-wasm-simd-threaded.wasm",
+  "ort-wasm-simd-threaded.mjs"
+];
+const missingAssets = requiredAssets.filter((name) => !wasmFiles.includes(name));
+if (missingAssets.length) {
+  throw new Error(
+    "Required local ONNX Runtime CPU assets are missing: " + missingAssets.join(", ") +
+    ". Reinstall the dependencies before building WinIsland."
+  );
 }
 
 for (const name of wasmFiles) {

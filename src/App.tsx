@@ -10,7 +10,7 @@ import {
   Battery, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Mic, Moon, Music2, Pause, Play,
   Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun,
-  Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2, Pin
+  Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2, Pin, Crop, Monitor, QrCode
 } from "lucide-react";
 
 type MediaSession = { available: boolean; title: string; artist: string; album: string; appId: string; playbackState: string; thumbnail: string | null; positionSeconds: number; durationSeconds: number; positionUpdatedAtUnixMs: number };
@@ -21,6 +21,9 @@ type Shortcut = { id: string; title: string; url: string; avatar?: string };
 type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
 type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; weatherDensity: number; weatherSpeed: number; weatherWind: number; trackCoverBackground: boolean; showCompanion: boolean; companionColor: string; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
+type ScreenCapture = { dataUrl: string; width: number; height: number };
+type ScreenshotMode = "full" | "region";
+type CaptureSelection = { x: number; y: number; width: number; height: number };
 type RecognizedTrack = { found: boolean; title: string | null; artist: string | null; album: string | null; songLink: string | null; spotifyUrl: string | null; appleMusicUrl: string | null };
 
 function audioBufferToWav16k(audio: AudioBuffer): Uint8Array {
@@ -104,6 +107,7 @@ function readTimerCustomMinutes(): string {
   const minutes = Number(stored);
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? String(minutes) : "15";
 }
+function prefsTrackCoverUrl(value: string) { return value.replace(/"/g, "%22").replace(/\\/g, "%5C"); }
 function hexToRgb(hex: string) { const value = Number.parseInt(hex.slice(1), 16); return [(value >> 16) & 255, (value >> 8) & 255, value & 255].join(","); }
 function formatTime(seconds: number) {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -195,6 +199,15 @@ export default function App() {
   const [startup, setStartup] = useState(false);
   const [toast, setToast] = useState("");
   const [volume, setVolume] = useState(50);
+  const [screenshot, setScreenshot] = useState<ScreenCapture | null>(null);
+  const [screenshotMode, setScreenshotMode] = useState<ScreenshotMode>("full");
+  const [screenshotBusy, setScreenshotBusy] = useState(false);
+  const [captureSelection, setCaptureSelection] = useState<CaptureSelection | null>(null);
+  const screenshotImageRef = useRef<HTMLImageElement | null>(null);
+  const selectionStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [qrBusy, setQrBusy] = useState(false);
+  const [qrStatus, setQrStatus] = useState("");
+  const [qrResults, setQrResults] = useState<string[]>([]);
   const [appearanceTab, setAppearanceTab] = useState<"visual" | "effects">("visual");
   const [effectsFullscreen, setEffectsFullscreen] = useState(false);
   const effectsFullscreenRef = useRef(false);
@@ -366,6 +379,9 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (effectsFullscreenRef.current) setEffectsFullscreen(false);
+        setScreenshot(null);
+        setCaptureSelection(null);
+        selectionStartRef.current = null;
         setExpanded(false);
       }
       if (event.code === "F8" && !event.repeat) {
@@ -430,58 +446,32 @@ export default function App() {
     setQwenError("");
     const loading = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
-      // Keep the ONNX Runtime assets local to the Tauri bundle. A remote CDN
-      // may be blocked by the desktop app's CSP or by the user's network.
+      // Use the locally packaged CPU WASM assets. WebGPU in some WebView2
+      // environments can report an adapter but then fail while fetching its
+      // JSEP runtime; keeping the chat on the WASM backend avoids that failure.
       const wasmRuntime = env.backends.onnx.wasm as unknown as {
         wasmPaths?: string;
         numThreads?: number;
         proxy?: boolean;
       };
+      // ONNX Runtime expects a directory prefix here, not a {wasm, mjs}
+      // object. It appends the matching CPU runtime filenames itself.
       wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
       wasmRuntime.numThreads = 1;
-      // The proxy worker is not compatible with restrictive desktop CSP policies.
       wasmRuntime.proxy = false;
 
-      type GpuAdapterLike = { features?: { has: (feature: string) => boolean } };
-      const gpuApi = (navigator as Navigator & {
-        gpu?: { requestAdapter: () => Promise<GpuAdapterLike | null> };
-      }).gpu;
-      const gpuAdapter = gpuApi ? await gpuApi.requestAdapter().catch(() => null) : null;
-      // q4f16 relies on WebGPU's shader-f16 feature. Avoid downloading a GPU
-      // model that this adapter cannot execute before falling back to CPU.
-      const gpuSupportsFloat16 = Boolean(gpuAdapter?.features?.has("shader-f16"));
       const progressCallback = (info: { status: string; progress?: number }) => {
         if (typeof info.progress === "number" && Number.isFinite(info.progress)) {
           setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
         }
       };
       const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
-
-      let generator: any;
-      let backend: "GPU" | "CPU" = "CPU";
-      if (gpuSupportsFloat16) {
-        try {
-          generator = await pipeline("text-generation", modelId, {
-            device: "webgpu",
-            dtype: "q4f16",
-            progress_callback: progressCallback
-          }) as any;
-          backend = "GPU";
-        } catch {
-          // WebGPU can be present but still fail during shader or device initialization.
-          // Retry with the same quantized model on CPU instead of making chat unusable.
-          generator = await pipeline("text-generation", modelId, {
-            dtype: "q4",
-            progress_callback: progressCallback
-          }) as any;
-        }
-      } else {
-        generator = await pipeline("text-generation", modelId, {
-          dtype: "q4",
-          progress_callback: progressCallback
-        }) as any;
-      }
-
+      const generator = await pipeline("text-generation", modelId, {
+        device: "wasm",
+        dtype: "q4",
+        progress_callback: progressCallback
+      }) as any;
+      const backend: "CPU" = "CPU";
       qwenPipelineRef.current = generator;
       setQwenBackend(backend);
       setQwenProgress(100);
@@ -749,6 +739,100 @@ export default function App() {
       } catch { /* Keep the current slider value if the device is unavailable. */ }
     }
   };
+  const openScreenshot = async (mode: ScreenshotMode) => {
+    setScreenshotMode(mode);
+    setCaptureSelection(null);
+    selectionStartRef.current = null;
+    setScreenshotBusy(true);
+    try {
+      const capture = await invoke<ScreenCapture>("capture_screen");
+      setScreenshot(capture);
+    } catch (error) {
+      setToast("Не удалось сделать скриншот: " + (error instanceof Error ? error.message : String(error)).slice(0, 150));
+    } finally {
+      setScreenshotBusy(false);
+    }
+  };
+  const downloadPng = (dataUrl: string, fileName: string) => {
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = fileName;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+  const saveSelectedRegion = () => {
+    const image = screenshotImageRef.current;
+    if (!screenshot || !captureSelection || !image || image.clientWidth === 0 || image.clientHeight === 0) return;
+    const scaleX = screenshot.width / image.clientWidth;
+    const scaleY = screenshot.height / image.clientHeight;
+    const left = Math.max(0, Math.min(screenshot.width - 1, Math.floor(captureSelection.x * scaleX)));
+    const top = Math.max(0, Math.min(screenshot.height - 1, Math.floor(captureSelection.y * scaleY)));
+    const width = Math.max(1, Math.min(screenshot.width - left, Math.round(captureSelection.width * scaleX)));
+    const height = Math.max(1, Math.min(screenshot.height - top, Math.round(captureSelection.height * scaleY)));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setToast("Не удалось подготовить изображение области");
+      return;
+    }
+    context.drawImage(image, left, top, width, height, 0, 0, width, height);
+    downloadPng(canvas.toDataURL("image/png"), "WinIsland-region.png");
+    setScreenshot(null);
+    setCaptureSelection(null);
+    setToast("Скриншот области сохранён");
+  };
+  const decodeQrImage = async (imageDataUrl: string) => {
+    setQrBusy(true);
+    setQrStatus("Сканирую изображение…");
+    setQrResults([]);
+    try {
+      const results = await invoke<string[]>("scan_qr_codes", { imageDataUrl });
+      setQrResults(results);
+      setQrStatus(results.length ? "Найдено QR-кодов: " + results.length : "QR-коды не найдены");
+    } catch (error) {
+      setQrResults([]);
+      setQrStatus("Не удалось прочитать QR-код: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
+    } finally {
+      setQrBusy(false);
+    }
+  };
+  const scanQrOnScreen = async () => {
+    setQrBusy(true);
+    setQrStatus("Делаю снимок экрана…");
+    setQrResults([]);
+    try {
+      const capture = await invoke<ScreenCapture>("capture_screen");
+      const results = await invoke<string[]>("scan_qr_codes", { imageDataUrl: capture.dataUrl });
+      setQrResults(results);
+      setQrStatus(results.length ? "Найдено QR-кодов: " + results.length : "QR-коды на экране не найдены");
+    } catch (error) {
+      setQrStatus("Не удалось просканировать экран: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
+    } finally {
+      setQrBusy(false);
+    }
+  };
+  const scanQrFile = (file?: File) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/bmp"].includes(file.type)) {
+      setToast("Для QR-сканирования выбери PNG, JPG, WEBP или BMP");
+      return;
+    }
+    if (file.size > 24 * 1024 * 1024) {
+      setToast("Изображение должно быть меньше 24 МБ");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setQrStatus("Не удалось открыть изображение");
+    reader.onload = () => {
+      if (typeof reader.result === "string") void decodeQrImage(reader.result);
+      else setQrStatus("Не удалось прочитать изображение");
+    };
+    reader.readAsDataURL(file);
+  };
   const toggleEffectsFullscreen = () => {
     if (!effectsFullscreen && activeWeatherEffect === "none") {
       setToast("Сначала выбери природное явление");
@@ -819,7 +903,7 @@ export default function App() {
   const companionMood = timerRunning ? "focus" : tab === "notes" ? "writing" : media.playbackState === "Playing" ? "dance" : media.playbackState === "Paused" ? "sleep" : "idle";
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
-  return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ ...((prefs.trackCoverBackground && media.thumbnail) || prefs.wallpaper ? { "--island-wallpaper": "url(" + (prefs.trackCoverBackground && media.thumbnail ? media.thumbnail : prefs.wallpaper) + ")" } : {}), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
+  return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ "--island-wallpaper": (prefs.trackCoverBackground && media.thumbnail) ? "url(" + prefsTrackCoverUrl(media.thumbnail) + ")" : (prefs.wallpaper ? "url(" + prefs.wallpaper + ")" : "none"), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
     <svg className="liquid-filter-defs" aria-hidden="true" focusable="false">
       <defs>
         <filter id="liquid-wave-edge" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
@@ -839,6 +923,7 @@ export default function App() {
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
         </button>
         <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood} color={prefs.companionColor}/>}<span className="compact-clock">{clockText}</span></span>
+        <button className={"always-on-top-toggle " + (prefs.pinned ? "active" : "")} type="button" onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Отключить режим поверх всех окон" : "Включить режим поверх всех окон"} title={prefs.pinned ? "Поверх всех окон: включено" : "Поверх всех окон: выключено"} aria-pressed={prefs.pinned}><Pin size={13}/></button>
         {effectsFullscreen && <button className="effects-compact-exit" onClick={() => setEffectsFullscreen(false)} aria-label="Выключить полноэкранный эффект" title="Выключить полноэкранный эффект"><X size={13}/></button>}
         <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
@@ -861,7 +946,35 @@ export default function App() {
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { const value = remaining === 0 ? seconds : remaining; setRemaining(value); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
-          {tab === "system" && <section className="tool-page"><div className="section-title"><div><h2>Система</h2><p>Состояние устройства и управление островом</p></div></div><div className="system-list"><div><Wifi/><span>Интернет</span><b>{online ? "Подключён" : "Нет подключения"}</b></div><div><Bluetooth/><span>Bluetooth</span><b>{bluetooth}</b></div><div><Battery/><span>Батарея</span><b>{battery}</b></div><div><Moon/><span>Тема Windows</span><b>{window.matchMedia("(prefers-color-scheme: dark)").matches ? "Тёмная" : "Светлая"}</b></div><div><Settings2/><span>Автозапуск</span><button className={"setting-switch " + (startup ? "on" : "")} onClick={() => void toggleStartup()} aria-label="Автозапуск"><i/></button></div></div><div className="system-actions"><button className="secondary-button" onClick={() => void invoke("restart_app").catch(() => setToast("Не удалось перезапустить остров"))}><RotateCcw size={15}/> Перезапустить остров</button><button className="danger-button" onClick={() => void quit()}><Power size={15}/> Выключить остров</button></div><p className="muted">Выключение закрывает WinIsland, не выключая компьютер. Перезагрузка Windows не выполняется.</p></section>}
+          {tab === "system" && <section className="tool-page">
+            <div className="section-title"><div><h2>Система</h2><p>Состояние устройства, снимки экрана и системные инструменты</p></div></div>
+            <div className="system-list">
+              <div><Wifi/><span>Интернет</span><b>{online ? "Подключён" : "Нет подключения"}</b></div>
+              <div><Bluetooth/><span>Bluetooth</span><b>{bluetooth}</b></div>
+              <div><Battery/><span>Батарея</span><b>{battery}</b></div>
+              <div><Moon/><span>Тема Windows</span><b>{window.matchMedia("(prefers-color-scheme: dark)").matches ? "Тёмная" : "Светлая"}</b></div>
+              <div><Settings2/><span>Автозапуск</span><button className={"setting-switch " + (startup ? "on" : "")} onClick={() => void toggleStartup()} aria-label="Автозапуск" aria-pressed={startup}><i/></button></div>
+              <div><Pin/><span>Поверх всех окон</span><button className={"setting-switch " + (prefs.pinned ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label="Поверх всех окон" aria-pressed={prefs.pinned}><i/></button></div>
+            </div>
+            <div className="system-tool-grid">
+              <button className="system-tool-card" type="button" onClick={() => void openScreenshot("full")} disabled={screenshotBusy}>
+                <Monitor size={20}/><strong>Скриншот экрана</strong><small>{screenshotBusy ? "Создаю снимок…" : "Сохранить весь основной монитор"}</small>
+              </button>
+              <button className="system-tool-card" type="button" onClick={() => void openScreenshot("region")} disabled={screenshotBusy}>
+                <Crop size={20}/><strong>Скриншот по области</strong><small>Выделить нужный фрагмент экрана</small>
+              </button>
+              <button className="system-tool-card" type="button" onClick={() => void scanQrOnScreen()} disabled={qrBusy}>
+                <QrCode size={20}/><strong>Сканировать экран</strong><small>{qrBusy ? "Поиск QR-кода…" : "Найти QR-коды на мониторе"}</small>
+              </button>
+              <label className="system-tool-card system-tool-label">
+                <ImageIcon size={20}/><strong>Сканировать изображение</strong><small>Прочитать QR-код из PNG, JPG или WEBP</small>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={event => { scanQrFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/>
+              </label>
+            </div>
+            {qrStatus && <div className="qr-results"><strong>{qrStatus}</strong>{qrResults.map((value, index) => <div className="qr-result-item" key={index}><span>{value}</span><button className="icon-button" type="button" onClick={() => void writeText(value).then(() => setToast("Содержимое QR-кода скопировано")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать результат QR-кода"><Copy size={14}/></button></div>)}</div>}
+            <div className="system-actions"><button className="secondary-button" onClick={() => void invoke("restart_app").catch(() => setToast("Не удалось перезапустить остров"))}><RotateCcw size={15}/> Перезапустить остров</button><button className="danger-button" onClick={() => void quit()}><Power size={15}/> Выключить остров</button></div>
+            <p className="muted">Скриншоты сохраняются как PNG. QR-содержимое показывается как текст и само по себе не открывает ссылки.</p>
+          </section>}
           {tab === "appearance" && <section className="tool-page appearance-page">
             <div className="section-title"><div><h2>Оформление</h2><p>Настрой внешний вид и атмосферу острова</p></div></div>
             <div className="appearance-subtabs"><button className={appearanceTab === "visual" ? "selected" : ""} onClick={() => setAppearanceTab("visual")}>Внешний вид</button><button className={appearanceTab === "effects" ? "selected" : ""} onClick={() => setAppearanceTab("effects")}>Погодные явления</button></div>
@@ -875,7 +988,7 @@ export default function App() {
               <div className="appearance-block setting-line"><div><strong>Жидкий остров</strong><small>Переливы света, глубокое стекло и мягкая текучая анимация</small></div><button className={"setting-switch "+(prefs.liquid?"on":"")} onClick={() => setPrefs(p=>({...p,liquid:!p.liquid}))}><i/></button></div>
               {prefs.glass && <div className="appearance-block"><strong>Сила размытия: {prefs.blur}px</strong><input className="range-control" type="range" min="0" max="40" value={prefs.blur} onChange={e=>setPrefs(p=>({...p,blur:Number(e.target.value)}))}/></div>}
               <div className="appearance-block"><strong>Акцентный цвет</strong><div className="accent-options">{(["violet","blue","teal","rose"] as AccentColor[]).map(c => <button key={c} className={"accent-swatch " + c + (prefs.accentColor === c ? " selected" : "")} onClick={() => setPrefs(p => ({ ...p, accentColor: c }))} aria-label={c}/>)}</div></div>
-              <div className="appearance-block setting-line"><div><strong>Обложка текущего трека как фон</strong><small>Использовать обложку альбома, когда она доступна</small></div><button className={"setting-switch "+(prefs.trackCoverBackground?"on":"")} onClick={() => setPrefs(p=>({...p,trackCoverBackground:!p.trackCoverBackground}))}><i/></button></div>
+              <div className="appearance-block setting-line"><div><strong>Обложка текущей активности на фон</strong><small>Использовать обложку текущего трека или медиаприложения, когда она доступна</small></div><button className={"setting-switch "+(prefs.trackCoverBackground?"on":"")} role="switch" aria-label="Обложка текущей активности на фон" aria-checked={prefs.trackCoverBackground} onClick={() => setPrefs(p=>({...p,trackCoverBackground:!p.trackCoverBackground}))}><i/></button></div>
               <div className="appearance-block"><strong>Фото или GIF для фона</strong><label className="upload-button"><ImageIcon size={16}/> Выбрать изображение<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { setWallpaper(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>{prefs.wallpaperName && <div className="wallpaper-current"><span>{prefs.wallpaperName}</span><button className="icon-button" onClick={() => { setPrefs(p => ({ ...p, wallpaper: "", wallpaperName: "" })); setToast("Файл фона удалён"); }}><X size={14}/></button></div>}<p className="muted">Поддерживаются PNG, JPG, WEBP и GIF до 3 МБ. Фон хранится локально.</p></div>
               <div className="appearance-block setting-line"><div><strong>Раскрывать при наведении</strong><small>Автоматически открывать панель</small></div><button className={"setting-switch " + (prefs.expandOnHover ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, expandOnHover: !p.expandOnHover }))}><i/></button></div>
               <div className="appearance-block setting-line"><div><strong>24-часовой формат</strong><small>Например, 18:45</small></div><button className={"setting-switch " + (prefs.clock24Hour ? "on" : "")} onClick={() => setPrefs(p => ({ ...p, clock24Hour: !p.clock24Hour }))}><i/></button></div>
@@ -895,6 +1008,47 @@ export default function App() {
       </div>
     </section>
     {activeWeatherEffect !== "none" && !effectsFullscreen && <div className={"weather-overlay weather-" + activeWeatherEffect} style={{"--weather-wind": ((prefs.weatherWind - 50) * 0.3) + "vw"} as CSSProperties} aria-hidden="true">{Array.from({length: prefs.weatherDensity}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: ((activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) / prefs.weatherSpeed) + "s" }}/>)}</div>}
+     {screenshot && <div className="screenshot-dialog-backdrop">
+       <section className="screenshot-dialog" role="dialog" aria-modal="true" aria-label={screenshotMode === "region" ? "Скриншот по области" : "Скриншот экрана"}>
+         <div className="screenshot-dialog-heading"><div><strong>{screenshotMode === "region" ? "Выдели область экрана" : "Скриншот экрана"}</strong><small>{screenshot.width} × {screenshot.height} px {screenshotMode === "region" ? "· протяни мышью по нужной области" : "· изображение готово к сохранению"}</small></div><button className="icon-button" type="button" onClick={() => { setScreenshot(null); setCaptureSelection(null); }} aria-label="Закрыть"><X size={16}/></button></div>
+         <div className="screenshot-preview-stage">
+           <div className="screenshot-preview-frame"
+             onPointerDown={event => {
+               if (screenshotMode !== "region") return;
+               const bounds = event.currentTarget.getBoundingClientRect();
+               const point = { x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)), y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)) };
+               selectionStartRef.current = point;
+               setCaptureSelection({ ...point, width: 0, height: 0 });
+               event.currentTarget.setPointerCapture(event.pointerId);
+             }}
+             onPointerMove={event => {
+               const start = selectionStartRef.current;
+               if (!start || screenshotMode !== "region") return;
+               const bounds = event.currentTarget.getBoundingClientRect();
+               const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
+               const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
+               setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
+             }}
+             onPointerUp={event => {
+               if (screenshotMode !== "region") return;
+               const start = selectionStartRef.current;
+               if (!start) return;
+               const bounds = event.currentTarget.getBoundingClientRect();
+               const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
+               const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
+               setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
+               selectionStartRef.current = null;
+             }}
+             onPointerCancel={() => { selectionStartRef.current = null; }}>
+             <img ref={screenshotImageRef} src={screenshot.dataUrl} alt="Предварительный просмотр скриншота" draggable={false}/>
+             {screenshotMode === "region" && captureSelection && <div className="screenshot-region-selection" style={{ left: captureSelection.x, top: captureSelection.y, width: captureSelection.width, height: captureSelection.height }}/>}
+           </div>
+         </div>
+         <div className="screenshot-dialog-actions"><button className="secondary-button" type="button" onClick={() => { setScreenshot(null); setCaptureSelection(null); }}>Закрыть</button>
+           {screenshotMode === "full" ? <button className="primary-button" type="button" onClick={() => { downloadPng(screenshot.dataUrl, "WinIsland-screen.png"); setScreenshot(null); setToast("Скриншот экрана сохранён"); }}>Сохранить PNG</button> : <button className="primary-button" type="button" disabled={!captureSelection || captureSelection.width < 4 || captureSelection.height < 4} onClick={saveSelectedRegion}>Сохранить выделенную область</button>}
+         </div>
+       </section>
+     </div>}
      {toast && <div className="toast">{toast}</div>}
   </main>;
 }
