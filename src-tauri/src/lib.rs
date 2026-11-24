@@ -486,22 +486,22 @@ pub fn run() {
                         if event.state != ShortcutState::Pressed {
                             return;
                         }
-                        let app_handle = handle.clone();
-                        // Activate the island on the UI thread, then dispatch
-                        // the recognition event after WebView2 has had a moment
-                        // to restore the hidden window and its event listener.
-                        let app_for_ui = app_handle.clone();
+                        // Activate the island on the UI thread first. Start
+                        // the short WebView2 wake-up delay only after show/focus
+                        // have actually run, then emit the recognition event.
+                        let app_for_ui = handle.clone();
                         let _ = handle.run_on_main_thread(move || {
                             if let Some(window) = app_for_ui.get_webview_window("main") {
                                 let _ = window.show();
                                 let _ = window.set_focus();
                             }
-                        });
-                        std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_millis(180));
-                            if let Some(window) = app_handle.get_webview_window("main") {
-                                let _ = window.emit("winisland-recognize-shortcut", ());
-                            }
+                            let app_for_event = app_for_ui.clone();
+                            std::thread::spawn(move || {
+                                std::thread::sleep(std::time::Duration::from_millis(180));
+                                if let Some(window) = app_for_event.get_webview_window("main") {
+                                    let _ = window.emit("winisland-recognize-shortcut", ());
+                                }
+                            });
                         });
                     })
                     .build(),
