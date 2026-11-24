@@ -6,6 +6,11 @@ import "./styles.css";
 
 const isWeatherOverlay = new URLSearchParams(window.location.search).get("overlay") === "1";
 
+// A fullscreen effects window must remain transparent: never leave the startup splash above its particles.
+if (isWeatherOverlay) {
+  document.getElementById("boot-screen")?.remove();
+}
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     {isWeatherOverlay ? <WeatherEffectsOverlay /> : <App />}
