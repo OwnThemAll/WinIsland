@@ -4,7 +4,7 @@ Last reviewed: 2026-11-24
 
 ## Current baseline
 
-- Version candidate: **0.2.3**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
+- Version candidate: **0.2.4**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
