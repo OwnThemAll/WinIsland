@@ -81,6 +81,17 @@ Last reviewed: 2026-11-23
 4. Verify microphone permission handling and an actual AudD recognition request with a user-provided token.
 5. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
 
+## System tools and Qwen runtime follow-up (2026-11-24)
+
+- Added native primary-monitor PNG capture and a preview/save flow for full-screen screenshots.
+- Added area selection on the captured frame and PNG export of the selected region.
+- Added local QR decoding for a screenshot of the screen or a user-selected image; decoded contents are displayed as text and are not opened automatically.
+- Added a compact pin toggle for the always-on-top preference and a matching control in System settings.
+- Renamed the media-cover preference to “Обложка текущей активности на фон” and explicitly reset the island wallpaper CSS value when the preference is disabled.
+- Removed the startup splash from the transparent fullscreen effects webview.
+- Switched Qwen to the local ONNX Runtime CPU WASM backend to avoid the failing WebGPU JSEP runtime path; build validation now checks for the required local CPU WASM files.
+- These changes are pending Windows CI and real-device verification. The CPU path may be slower than a working GPU backend.
+
 ## Release gate
 
 WinIsland is still a development preview. Do not treat the current branch as release-ready until installation and runtime checks have been completed on Windows 10/11.
