@@ -22,7 +22,7 @@ type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
 type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; weatherDensity: number; weatherSpeed: number; weatherWind: number; trackCoverBackground: boolean; showCompanion: boolean; companionColor: string; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
 type ScreenCapture = { dataUrl: string; width: number; height: number };
-type ScreenshotMode = "full" | "region";
+type ScreenshotMode = "full" | "region" | "qr";
 type CaptureSelection = { x: number; y: number; width: number; height: number };
 type RecognizedTrack = { found: boolean; title: string | null; artist: string | null; album: string | null; songLink: string | null; spotifyUrl: string | null; appleMusicUrl: string | null };
 
@@ -762,11 +762,13 @@ export default function App() {
     link.click();
     link.remove();
   };
-  const saveSelectedRegion = () => {
+  const getSelectedRegionDataUrl = (): string | null => {
     const image = screenshotImageRef.current;
-    if (!screenshot || !captureSelection || !image || image.clientWidth === 0 || image.clientHeight === 0) return;
-    const scaleX = screenshot.width / image.clientWidth;
-    const scaleY = screenshot.height / image.clientHeight;
+    if (!screenshot || !captureSelection || !image) return null;
+    const bounds = image.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return null;
+    const scaleX = screenshot.width / bounds.width;
+    const scaleY = screenshot.height / bounds.height;
     const left = Math.max(0, Math.min(screenshot.width - 1, Math.floor(captureSelection.x * scaleX)));
     const top = Math.max(0, Math.min(screenshot.height - 1, Math.floor(captureSelection.y * scaleY)));
     const width = Math.max(1, Math.min(screenshot.width - left, Math.round(captureSelection.width * scaleX)));
@@ -777,10 +779,21 @@ export default function App() {
     const context = canvas.getContext("2d");
     if (!context) {
       setToast("Не удалось подготовить изображение области");
-      return;
+      return null;
     }
     context.drawImage(image, left, top, width, height, 0, 0, width, height);
-    downloadPng(canvas.toDataURL("image/png"), "WinIsland-region.png");
+    return canvas.toDataURL("image/png");
+  };
+  const saveSelectedRegion = () => {
+    const dataUrl = getSelectedRegionDataUrl();
+    if (!dataUrl) return;
+    if (screenshotMode === "qr") {
+      setScreenshot(null);
+      setCaptureSelection(null);
+      void scanQrImage(dataUrl);
+      return;
+    }
+    downloadPng(dataUrl, "WinIsland-region.png");
     setScreenshot(null);
     setCaptureSelection(null);
     setToast("Скриншот области сохранён");
@@ -815,23 +828,8 @@ export default function App() {
       setQrBusy(false);
     }
   };
-  const scanQrFile = (file?: File) => {
-    if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp", "image/bmp"].includes(file.type)) {
-      setToast("Для QR-сканирования выбери PNG, JPG, WEBP или BMP");
-      return;
-    }
-    if (file.size > 24 * 1024 * 1024) {
-      setToast("Изображение должно быть меньше 24 МБ");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => setQrStatus("Не удалось открыть изображение");
-    reader.onload = () => {
-      if (typeof reader.result === "string") void decodeQrImage(reader.result);
-      else setQrStatus("Не удалось прочитать изображение");
-    };
-    reader.readAsDataURL(file);
+  const scanQrOnScreen = () => {
+    void openScreenshot("qr");
   };
   const toggleEffectsFullscreen = () => {
     if (!effectsFullscreen && activeWeatherEffect === "none") {
@@ -963,13 +961,9 @@ export default function App() {
               <button className="system-tool-card" type="button" onClick={() => void openScreenshot("region")} disabled={screenshotBusy}>
                 <Crop size={20}/><strong>Скриншот по области</strong><small>Выделить нужный фрагмент экрана</small>
               </button>
-              <button className="system-tool-card" type="button" onClick={() => void scanQrOnScreen()} disabled={qrBusy}>
-                <QrCode size={20}/><strong>Сканировать экран</strong><small>{qrBusy ? "Поиск QR-кода…" : "Найти QR-коды на мониторе"}</small>
+              <button className="system-tool-card" type="button" onClick={() => void scanQrOnScreen()} disabled={qrBusy || screenshotBusy}>
+                <QrCode size={20}/><strong>Сканировать QR-код</strong><small>{qrBusy ? "Поиск QR-кода…" : "Выделить область с QR-кодом"}</small>
               </button>
-              <label className="system-tool-card system-tool-label">
-                <ImageIcon size={20}/><strong>Сканировать изображение</strong><small>Прочитать QR-код из PNG, JPG или WEBP</small>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={event => { scanQrFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/>
-              </label>
             </div>
             {qrStatus && <div className="qr-results"><strong>{qrStatus}</strong>{qrResults.map((value, index) => <div className="qr-result-item" key={index}><span>{value}</span><button className="icon-button" type="button" onClick={() => void writeText(value).then(() => setToast("Содержимое QR-кода скопировано")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать результат QR-кода"><Copy size={14}/></button></div>)}</div>}
             <div className="system-actions"><button className="secondary-button" onClick={() => void invoke("restart_app").catch(() => setToast("Не удалось перезапустить остров"))}><RotateCcw size={15}/> Перезапустить остров</button><button className="danger-button" onClick={() => void quit()}><Power size={15}/> Выключить остров</button></div>
@@ -1009,13 +1003,15 @@ export default function App() {
     </section>
     {activeWeatherEffect !== "none" && !effectsFullscreen && <div className={"weather-overlay weather-" + activeWeatherEffect} style={{"--weather-wind": ((prefs.weatherWind - 50) * 0.3) + "vw"} as CSSProperties} aria-hidden="true">{Array.from({length: prefs.weatherDensity}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: ((activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) / prefs.weatherSpeed) + "s" }}/>)}</div>}
      {screenshot && <div className="screenshot-dialog-backdrop">
-       <section className="screenshot-dialog" role="dialog" aria-modal="true" aria-label={screenshotMode === "region" ? "Скриншот по области" : "Скриншот экрана"}>
-         <div className="screenshot-dialog-heading"><div><strong>{screenshotMode === "region" ? "Выдели область экрана" : "Скриншот экрана"}</strong><small>{screenshot.width} × {screenshot.height} px {screenshotMode === "region" ? "· протяни мышью по нужной области" : "· изображение готово к сохранению"}</small></div><button className="icon-button" type="button" onClick={() => { setScreenshot(null); setCaptureSelection(null); }} aria-label="Закрыть"><X size={16}/></button></div>
+       <section className="screenshot-dialog" role="dialog" aria-modal="true" aria-label={screenshotMode === "full" ? "Скриншот экрана" : screenshotMode === "qr" ? "Выделение QR-кода" : "Скриншот по области"}>
+         <div className="screenshot-dialog-heading"><div><strong>{screenshotMode === "qr" ? "Выдели область с QR-кодом" : screenshotMode === "region" ? "Выдели область экрана" : "Скриншот экрана"}</strong><small>{screenshot.width} × {screenshot.height} px {screenshotMode === "qr" ? "· выдели QR-код рамкой" : screenshotMode === "region" ? "· протяни мышью по нужной области" : "· изображение готово к сохранению"}</small></div><button className="icon-button" type="button" onClick={() => { setScreenshot(null); setCaptureSelection(null); }} aria-label="Закрыть"><X size={16}/></button></div>
          <div className="screenshot-preview-stage">
            <div className="screenshot-preview-frame"
              onPointerDown={event => {
-               if (screenshotMode !== "region") return;
-               const bounds = event.currentTarget.getBoundingClientRect();
+               if (screenshotMode === "full") return;
+               const image = screenshotImageRef.current;
+               if (!image) return;
+               const bounds = image.getBoundingClientRect();
                const point = { x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)), y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)) };
                selectionStartRef.current = point;
                setCaptureSelection({ ...point, width: 0, height: 0 });
@@ -1023,17 +1019,21 @@ export default function App() {
              }}
              onPointerMove={event => {
                const start = selectionStartRef.current;
-               if (!start || screenshotMode !== "region") return;
-               const bounds = event.currentTarget.getBoundingClientRect();
+               if (!start || screenshotMode === "full") return;
+               const image = screenshotImageRef.current;
+               if (!image) return;
+               const bounds = image.getBoundingClientRect();
                const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
                const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
                setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
              }}
              onPointerUp={event => {
-               if (screenshotMode !== "region") return;
+               if (screenshotMode === "full") return;
                const start = selectionStartRef.current;
                if (!start) return;
-               const bounds = event.currentTarget.getBoundingClientRect();
+               const image = screenshotImageRef.current;
+               if (!image) return;
+               const bounds = image.getBoundingClientRect();
                const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
                const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
                setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
@@ -1041,11 +1041,11 @@ export default function App() {
              }}
              onPointerCancel={() => { selectionStartRef.current = null; }}>
              <img ref={screenshotImageRef} src={screenshot.dataUrl} alt="Предварительный просмотр скриншота" draggable={false}/>
-             {screenshotMode === "region" && captureSelection && <div className="screenshot-region-selection" style={{ left: captureSelection.x, top: captureSelection.y, width: captureSelection.width, height: captureSelection.height }}/>}
+             {screenshotMode !== "full" && captureSelection && <div className="screenshot-region-selection" style={{ left: captureSelection.x, top: captureSelection.y, width: captureSelection.width, height: captureSelection.height }}/>}
            </div>
          </div>
          <div className="screenshot-dialog-actions"><button className="secondary-button" type="button" onClick={() => { setScreenshot(null); setCaptureSelection(null); }}>Закрыть</button>
-           {screenshotMode === "full" ? <button className="primary-button" type="button" onClick={() => { downloadPng(screenshot.dataUrl, "WinIsland-screen.png"); setScreenshot(null); setToast("Скриншот экрана сохранён"); }}>Сохранить PNG</button> : <button className="primary-button" type="button" disabled={!captureSelection || captureSelection.width < 4 || captureSelection.height < 4} onClick={saveSelectedRegion}>Сохранить выделенную область</button>}
+           {screenshotMode === "full" ? <button className="primary-button" type="button" onClick={() => { downloadPng(screenshot.dataUrl, "WinIsland-screen.png"); setScreenshot(null); setToast("Скриншот экрана сохранён"); }}>Сохранить PNG</button> : <button className="primary-button" type="button" disabled={!captureSelection || captureSelection.width < 4 || captureSelection.height < 4 || qrBusy} onClick={saveSelectedRegion}>{screenshotMode === "qr" ? "Сканировать выделенную область" : "Сохранить выделенную область"}</button>}
          </div>
        </section>
      </div>}
