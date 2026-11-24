@@ -12,7 +12,7 @@ Last reviewed: 2026-11-24
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
 - Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24) for version 0.2.4. Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
-- A new 0.2.5 follow-up fixes the ONNX WASM asset loading path, replaces the legacy W mark in the interface, browser icon and Windows ICO, and removes the old icon generator from `src-tauri/build.rs`. Windows CI run #203 is pending; run #190 does not validate these follow-up changes.
+- A new 0.2.5 follow-up replaces the legacy W mark in the interface, browser icon and Windows ICO, and removes the old icon generator from `src-tauri/build.rs`. Run #205 failed at the Vite stage because the WASM package subpath was not exported; the next fix restores validated prebuild copying of the two CPU runtime files.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
@@ -66,7 +66,7 @@ Last reviewed: 2026-11-24
 ## Validation status
 
 - [x] Windows CI run #190 passed Rust tests, frontend build, EXE/MSI packaging, output verification and artifact upload for version 0.2.4 (`b1c7f08`).
-- [ ] Validate the 0.2.5 Qwen WASM import, app/tray/installer icon and branding in Windows CI run #203.
+- [ ] Validate the 0.2.5 restored CPU WASM copy step, app/tray/installer icon and branding in a new Windows CI run.
 - [ ] Install and launch the new 0.2.5 EXE or MSI from the follow-up CI run on Windows 10.
 - [ ] Install and launch the new 0.2.5 EXE or MSI from the follow-up CI run on Windows 11.
 - [ ] Verify the eight navigation tabs, Qwen model download/inference, AudD recording/recognition and microphone permission behavior.
@@ -110,7 +110,7 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 
 ## Runtime fixes (2026-11-23, 0.2.2)
 
-- The previous Qwen build copied ONNX WASM files into `public/onnx` but Vite emitted a separately hashed asset while the runtime was forced to use the `/onnx/` prefix. Version 0.2.5 removes that conflicting copy step, imports the standard CPU WASM file through the package's exported subpath, checks its WebAssembly signature, and injects its bytes via `env.backends.onnx.wasm.wasmBinary`. The runtime keeps one WASM thread and disables the proxy worker.
+- Run #205 exposed that version 0.2.5 had removed the prebuild copy hook while Qwen still expected the files under `/onnx/`. The correction restores a validated copy step for `ort-wasm-simd-threaded.wasm` and its matching `.mjs` companion, runs it for both dev and production builds, and keeps the CPU runtime pointed at the resulting `/onnx/` directory with one thread and proxy mode disabled.
 - Register the system-wide F8 shortcut with the documented global-shortcut plugin builder API. Missing AudD tokens now produce an explicit status and toast instead of silently ignoring the shortcut.
 - Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
 - Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
