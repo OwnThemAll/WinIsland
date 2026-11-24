@@ -1171,7 +1171,7 @@ export default function App() {
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
-        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-logo.png" alt="WinIsland"/>}</button>
+        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-logo.svg" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
@@ -1182,7 +1182,7 @@ export default function App() {
         <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
       <div className="panel">
-        <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-logo.png" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div></div>
+        <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-logo.svg" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div></div>
         <nav className="tab-row" aria-label="Разделы">{TABS.map(({ id, label, icon: Icon }) => <button key={id} className={"tab " + (tab === id ? "active" : "")} onClick={() => setTab(id)}><Icon size={15}/><span>{label}</span></button>)}</nav>
         <div className="page-content" key={tab}>
           {tab === "home" && <section className="home-page">
@@ -1254,7 +1254,7 @@ export default function App() {
             </>}
           </section>}
         </div>
-        <footer className="panel-footer"><span className="brand-lockup"><img src="/winisland-logo.png" alt=""/> WINISLAND DESKTOP</span><span>0.2 PREVIEW</span></footer>
+        <footer className="panel-footer"><span className="brand-lockup"><img src="/winisland-logo.svg" alt=""/> WINISLAND DESKTOP</span><span>0.2 PREVIEW</span></footer>
       </div>
     </section>
     {activeWeatherEffect !== "none" && !effectsFullscreen && <div className={"weather-overlay weather-" + activeWeatherEffect} style={{"--weather-wind": ((prefs.weatherWind - 50) * 0.3) + "vw"} as CSSProperties} aria-hidden="true">{Array.from({length: prefs.weatherDensity}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: ((activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) / prefs.weatherSpeed) + "s" }}/>)}</div>}
