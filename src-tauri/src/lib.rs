@@ -225,6 +225,130 @@ async fn set_effects_overlay(
     Ok(())
 }
 
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ScreenCapture {
+    data_url: String,
+    width: u32,
+    height: u32,
+}
+
+fn capture_primary_monitor() -> Result<ScreenCapture, String> {
+    let monitors = xcap::Monitor::all()
+        .map_err(|error| format!("Не удалось получить список мониторов: {error}"))?;
+    if monitors.is_empty() {
+        return Err("Не найден монитор для создания скриншота.".to_string());
+    }
+
+    let primary_index = monitors.iter()
+        .position(|monitor| monitor.is_primary().unwrap_or(false))
+        .unwrap_or(0);
+    let monitor = &monitors[primary_index];
+    let image = monitor.capture_image()
+        .map_err(|error| format!("Не удалось захватить экран: {error}"))?;
+    let width = image.width();
+    let height = image.height();
+
+    let mut output = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image)
+        .write_to(&mut output, image::ImageFormat::Png)
+        .map_err(|error| format!("Не удалось подготовить PNG: {error}"))?;
+
+    Ok(ScreenCapture {
+        data_url: format!("data:image/png;base64,{}", BASE64.encode(output.into_inner())),
+        width,
+        height,
+    })
+}
+
+#[tauri::command]
+async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> {
+    let main = app.get_webview_window("main");
+    let overlay = app.get_webview_window("effects-overlay");
+    let main_was_visible = main.as_ref().and_then(|window| window.is_visible().ok()).unwrap_or(false);
+    let overlay_was_visible = overlay.as_ref().and_then(|window| window.is_visible().ok()).unwrap_or(false);
+
+    // Temporarily hide WinIsland and its transparent weather layer so they do
+    // not appear in the screenshot. Restore only windows that were visible.
+    if main_was_visible {
+        if let Some(window) = &main { let _ = window.hide(); }
+    }
+    if overlay_was_visible {
+        if let Some(window) = &overlay { let _ = window.hide(); }
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(140)).await;
+
+    let capture_result = match tokio::time::timeout(
+        std::time::Duration::from_secs(20),
+        tauri::async_runtime::spawn_blocking(capture_primary_monitor),
+    ).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(error)) => Err(format!("Задача создания скриншота завершилась с ошибкой: {error}")),
+        Err(_) => Err("Создание скриншота превысило лимит времени.".to_string()),
+    };
+
+    if overlay_was_visible {
+        if let Some(window) = &overlay { let _ = window.show(); }
+    }
+    if main_was_visible {
+        if let Some(window) = &main { let _ = window.show(); }
+    }
+    capture_result
+}
+
+#[tauri::command]
+async fn scan_qr_codes(image_data_url: String) -> Result<Vec<String>, String> {
+    if image_data_url.len() > 40 * 1024 * 1024 {
+        return Err("Изображение слишком большое для QR-сканирования.".to_string());
+    }
+    let encoded = image_data_url
+        .split_once(',')
+        .map(|(_, data)| data)
+        .unwrap_or(image_data_url.as_str())
+        .to_string();
+    let bytes = BASE64.decode(encoded)
+        .map_err(|_| "Не удалось прочитать данные изображения.".to_string())?;
+
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        tauri::async_runtime::spawn_blocking(move || {
+            let reader = image::ImageReader::new(std::io::Cursor::new(&bytes))
+                .with_guessed_format()
+                .map_err(|error| format!("Формат изображения не распознан: {error}"))?;
+            let (width, height) = reader.into_dimensions()
+                .map_err(|error| format!("Не удалось прочитать размеры изображения: {error}"))?;
+            if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 80_000_000 {
+                return Err("Размер изображения превышает допустимые пределы.".to_string());
+            }
+
+            let decoded_image = image::load_from_memory(&bytes)
+                .map_err(|error| format!("Не удалось открыть изображение: {error}"))?;
+            let grayscale = decoded_image.to_luma8();
+            let mut decoder = quircs::Quirc::default();
+            let mut results = Vec::<String>::new();
+
+            for candidate in decoder.identify(
+                grayscale.width() as usize,
+                grayscale.height() as usize,
+                grayscale.as_raw(),
+            ) {
+                let Ok(code) = candidate else { continue };
+                let Ok(decoded) = code.decode() else { continue };
+                let value = String::from_utf8_lossy(&decoded.payload).trim().to_string();
+                if !value.is_empty() && !results.iter().any(|existing| existing == &value) {
+                    results.push(value);
+                }
+            }
+            Ok(results)
+        }),
+    ).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(error)) => Err(format!("QR-сканер завершился с ошибкой: {error}")),
+        Err(_) => Err("QR-сканирование заняло слишком много времени.".to_string()),
+    }
+}
+
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) { app.exit(0); }
 
@@ -359,7 +483,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
