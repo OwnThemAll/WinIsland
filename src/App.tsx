@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import qwenWasmUrl from "onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm?url";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
@@ -542,17 +543,35 @@ export default function App() {
     setQwenError("");
     const loading = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
-      // Use the locally packaged CPU WASM assets. WebGPU in some WebView2
-      // environments can report an adapter but then fail while fetching its
-      // JSEP runtime; keeping the chat on the WASM backend avoids that failure.
+      // Vite emits the exact ONNX Runtime WASM binary imported below into
+      // dist/assets with a content hash. Feed those bytes directly to ORT:
+      // a string prefix such as "/onnx/" bypasses Vite's emitted asset URL and
+      // caused the runtime to request a file that is not at that location.
       const wasmRuntime = env.backends.onnx.wasm as unknown as {
-        wasmPaths?: string;
+        wasmPaths?: string | { wasm?: string; mjs?: string };
+        wasmBinary?: ArrayBufferLike | Uint8Array;
         numThreads?: number;
         proxy?: boolean;
       };
-      // ONNX Runtime expects a directory prefix here, not a {wasm, mjs}
-      // object. It appends the matching CPU runtime filenames itself.
-      wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
+      const wasmResponse = await fetch(qwenWasmUrl);
+      if (!wasmResponse.ok) {
+        throw new Error("Не удалось загрузить локальный ONNX WASM-файл (HTTP " + wasmResponse.status + ").");
+      }
+      const wasmBinary = await wasmResponse.arrayBuffer();
+      const wasmSignature = new Uint8Array(wasmBinary, 0, Math.min(4, wasmBinary.byteLength));
+      if (
+        wasmSignature.length !== 4 ||
+        wasmSignature[0] !== 0x00 ||
+        wasmSignature[1] !== 0x61 ||
+        wasmSignature[2] !== 0x73 ||
+        wasmSignature[3] !== 0x6d
+      ) {
+        throw new Error("Файл ONNX Runtime загружен, но это не WebAssembly-бинарник. Проверь содержимое сборки.");
+      }
+      // wasmBinary takes precedence over wasmPaths and prevents ONNX Runtime
+      // from attempting its failing secondary URL/XHR lookup.
+      wasmRuntime.wasmPaths = undefined;
+      wasmRuntime.wasmBinary = wasmBinary;
       wasmRuntime.numThreads = 1;
       wasmRuntime.proxy = false;
 
