@@ -455,6 +455,18 @@ async fn set_system_volume(level: f32) -> Result<f32, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // WebView2 raises a separate permission request for getUserMedia.
+        // Grant only microphone access to the main application webview; the
+        // Windows desktop-app microphone privacy switch remains authoritative.
+        .on_permission_request(|webview, kind| {
+            if webview.label() == "main"
+                && matches!(kind, tauri::webview::PermissionKind::Microphone)
+            {
+                tauri::webview::PermissionResponse::Allow
+            } else {
+                tauri::webview::PermissionResponse::Default
+            }
+        })
         .setup(|app| {
             use tauri_plugin_global_shortcut::ShortcutState;
 
@@ -474,11 +486,23 @@ pub fn run() {
                         if event.state != ShortcutState::Pressed {
                             return;
                         }
-                        if let Some(window) = handle.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                            let _ = window.emit("winisland-recognize-shortcut", ());
-                        }
+                        let app_handle = handle.clone();
+                        // Activate the island on the UI thread, then dispatch
+                        // the recognition event after WebView2 has had a moment
+                        // to restore the hidden window and its event listener.
+                        let app_for_ui = app_handle.clone();
+                        let _ = handle.run_on_main_thread(move || {
+                            if let Some(window) = app_for_ui.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                            }
+                        });
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(180));
+                            if let Some(window) = app_handle.get_webview_window("main") {
+                                let _ = window.emit("winisland-recognize-shortcut", ());
+                            }
+                        });
                     })
                     .build(),
                 Err(error) => {

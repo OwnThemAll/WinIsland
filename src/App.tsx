@@ -763,11 +763,20 @@ export default function App() {
       setRecognizedTrack(result);
       setRecognitionStatus(result.found ? "Трек найден" : "Совпадение не найдено. Попробуй записать фрагмент ближе к колонке.");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.toLowerCase().includes("permission") || message.toLowerCase().includes("denied")) {
-        setRecognitionStatus("Нет доступа к микрофону. Разреши его для WinIsland в Windows и попробуй ещё раз.");
+      const message = error instanceof Error ? error.message : String(error);
+      const errorName = error && typeof error === "object" && "name" in error
+        ? String((error as { name?: unknown }).name || "")
+        : "";
+      if (
+        errorName === "NotAllowedError" ||
+        errorName === "SecurityError" ||
+        /permission|denied|notallowed/i.test(message)
+      ) {
+        setRecognitionStatus("Нет доступа к микрофону. В Windows открой Параметры → Конфиденциальность и безопасность → Микрофон и включи доступ для классических приложений. Затем перезапусти WinIsland.");
+      } else if (errorName === "NotFoundError" || /device.*not found/i.test(message)) {
+        setRecognitionStatus("Микрофон не найден. Подключи или выбери устройство записи Windows.");
       } else {
-        setRecognitionStatus(message || "Не удалось распознать музыку. Проверь токен и подключение к интернету.");
+        setRecognitionStatus(message || "Не удалось распознать музыку. Проверь токен AudD и подключение к интернету.");
       }
     } finally {
       if (recorder?.state === "recording") recorder.stop();
