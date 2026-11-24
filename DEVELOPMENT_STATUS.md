@@ -18,7 +18,7 @@ Last reviewed: 2026-11-24
 ## Work completed
 
 - Main navigation has **eight tabs**: Media, Clipboard, AI Chat, Shazam, Notebook, Weather, System and Appearance. Quick Launch is placed below the volume slider in Media.
-- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon and all in-app brand marks use `public/winisland-logo.svg`.
+- The supplied silver four-point star is used for the Windows application/tray icon and the NSIS installer and uninstaller icon. The matching browser favicon and all in-app brand marks use `public/winisland-logo.png`.
 - The compact island uses current track artwork when available; compact mode shows track title, artist/source, a larger clock, and a pixel-cat companion.
 - Added an animated pixel-cat companion with adjustable color; its animation responds to playback, notebook and timer activity.
 - Added eight navigation pages, including local Qwen chat and AudD-based music recognition.
@@ -149,5 +149,5 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Load the ONNX Runtime WASM binary through a Vite `?url` import so the production build's hashed output URL is used instead of a stale `/onnx/` directory prefix.
 - Fetch and validate the local WebAssembly signature, then pass the binary buffer to ONNX Runtime through `wasmBinary`, which bypasses its secondary WASM fetch.
 - Remove the obsolete manual WASM copy script and predev copy hook; the asset is now part of Vite's dependency graph.
-- Replace all in-app and splash-screen logo references with the supplied silver four-point star SVG. Replace the Windows application/tray/installer ICO with the same mark.
+- Replace all in-app and splash-screen logo references with the supplied silver four-point star artwork. Replace the Windows application/tray/installer ICO with the same mark.
 - A fresh Windows CI run and real Windows smoke test are required before Qwen is considered fixed or the new installer is considered verified.
