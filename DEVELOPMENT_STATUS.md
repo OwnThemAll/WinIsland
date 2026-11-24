@@ -110,7 +110,7 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 
 ## Runtime fixes (2026-11-23, 0.2.2)
 
-- The previous Qwen build copied ONNX WASM files into `public/onnx` but Vite emitted a separately hashed asset while the runtime was forced to use the `/onnx/` prefix. Version 0.2.5 removes that conflicting copy step, imports the exact matching JSEP WASM file through Vite, checks its WebAssembly signature, and injects its bytes via `env.backends.onnx.wasm.wasmBinary`. The runtime keeps one WASM thread and disables the proxy worker.
+- The previous Qwen build copied ONNX WASM files into `public/onnx` but Vite emitted a separately hashed asset while the runtime was forced to use the `/onnx/` prefix. Version 0.2.5 removes that conflicting copy step, imports the exact matching CPU WASM file through Vite, checks its WebAssembly signature, and injects its bytes via `env.backends.onnx.wasm.wasmBinary`. The runtime keeps one WASM thread and disables the proxy worker.
 - Register the system-wide F8 shortcut with the documented global-shortcut plugin builder API. Missing AudD tokens now produce an explicit status and toast instead of silently ignoring the shortcut.
 - Raise normal-mode weather particles above the island surface while preserving click-through behavior; keep toast messages above the particles.
 - Add a compact startup splash with the WinIsland logo and fade it out after React mounts.
