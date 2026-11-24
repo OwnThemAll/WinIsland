@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node scripts/copy-onnx-wasm.mjs && tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "predev": "node scripts/copy-onnx-wasm.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",
