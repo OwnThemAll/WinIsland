@@ -443,58 +443,33 @@ export default function App() {
     setQwenError("");
     const loading = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
-      // Keep the ONNX Runtime assets local to the Tauri bundle. A remote CDN
-      // may be blocked by the desktop app's CSP or by the user's network.
+      // Use the locally packaged CPU WASM assets. WebGPU in some WebView2
+      // environments can report an adapter but then fail while fetching its
+      // JSEP runtime; keeping the chat on the WASM backend avoids that failure.
       const wasmRuntime = env.backends.onnx.wasm as unknown as {
-        wasmPaths?: string;
+        wasmPaths?: string | { wasm: string; mjs: string };
         numThreads?: number;
         proxy?: boolean;
       };
-      wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
+      wasmRuntime.wasmPaths = {
+        wasm: new URL("onnx/ort-wasm-simd-threaded.wasm", document.baseURI).toString(),
+        mjs: new URL("onnx/ort-wasm-simd-threaded.mjs", document.baseURI).toString()
+      };
       wasmRuntime.numThreads = 1;
-      // The proxy worker is not compatible with restrictive desktop CSP policies.
       wasmRuntime.proxy = false;
 
-      type GpuAdapterLike = { features?: { has: (feature: string) => boolean } };
-      const gpuApi = (navigator as Navigator & {
-        gpu?: { requestAdapter: () => Promise<GpuAdapterLike | null> };
-      }).gpu;
-      const gpuAdapter = gpuApi ? await gpuApi.requestAdapter().catch(() => null) : null;
-      // q4f16 relies on WebGPU's shader-f16 feature. Avoid downloading a GPU
-      // model that this adapter cannot execute before falling back to CPU.
-      const gpuSupportsFloat16 = Boolean(gpuAdapter?.features?.has("shader-f16"));
       const progressCallback = (info: { status: string; progress?: number }) => {
         if (typeof info.progress === "number" && Number.isFinite(info.progress)) {
           setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
         }
       };
       const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
-
-      let generator: any;
-      let backend: "GPU" | "CPU" = "CPU";
-      if (gpuSupportsFloat16) {
-        try {
-          generator = await pipeline("text-generation", modelId, {
-            device: "webgpu",
-            dtype: "q4f16",
-            progress_callback: progressCallback
-          }) as any;
-          backend = "GPU";
-        } catch {
-          // WebGPU can be present but still fail during shader or device initialization.
-          // Retry with the same quantized model on CPU instead of making chat unusable.
-          generator = await pipeline("text-generation", modelId, {
-            dtype: "q4",
-            progress_callback: progressCallback
-          }) as any;
-        }
-      } else {
-        generator = await pipeline("text-generation", modelId, {
-          dtype: "q4",
-          progress_callback: progressCallback
-        }) as any;
-      }
-
+      const generator = await pipeline("text-generation", modelId, {
+        device: "wasm",
+        dtype: "q4",
+        progress_callback: progressCallback
+      }) as any;
+      const backend: "CPU" = "CPU";
       qwenPipelineRef.current = generator;
       setQwenBackend(backend);
       setQwenProgress(100);
