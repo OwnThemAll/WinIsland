@@ -619,21 +619,28 @@ export default function App() {
         "{{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' -}}",
         "{%- endfor -%}",
         "{%- if add_generation_prompt -%}",
-        "{{- '<|im_start|>assistant\\n' -}}",
-        "{%- if not enable_thinking -%}",
-        "{{- '<think>\\n\\n</think>\\n\\n' -}}",
-        "{%- endif -%}",
+        "{{- '<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n' -}}",
         "{%- endif -%}"
       ].join("");
-      const result = await generator(messages, {
+      // Apply the template explicitly, then pass a plain prompt to the pipeline.
+      // This avoids relying on a template embedded in tokenizer_config.json.
+      const prompt = generator.tokenizer.apply_chat_template(messages, {
+        chat_template: qwenChatTemplate,
+        tokenize: false,
+        add_generation_prompt: true
+      }) as string;
+      if (typeof prompt !== "string" || !prompt.includes("<|im_start|>assistant")) {
+        throw new Error("Не удалось подготовить формат диалога Qwen.");
+      }
+      const result = await generator(prompt, {
         max_new_tokens: 160,
         do_sample: true,
         temperature: 0.7,
         top_p: 0.8,
         top_k: 20,
         repetition_penalty: 1.05,
-        chat_template: qwenChatTemplate,
-        tokenizer_encode_kwargs: { enable_thinking: false }
+        add_special_tokens: false,
+        return_full_text: false
       });
       const generated = result?.[0]?.generated_text;
       let answer = "";
