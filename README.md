@@ -2,7 +2,7 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-**Version:** 0.2.4 (Windows preview)
+**Version:** 0.2.5 (Windows preview)
 
 ## Branding
 
@@ -31,7 +31,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
-- [x] Built-in Qwen3 0.6B Instruct ONNX chat; the model is downloaded from Hugging Face on first use (about 1 GB for the Q4 weight file), the Qwen3 chat template is supplied explicitly, and matching ONNX Runtime WASM binaries are bundled locally
+- [x] Built-in Qwen3 0.6B Instruct ONNX chat; the model is downloaded from Hugging Face on first use (about 1 GB for the Q4 weight file), the Qwen3 chat template is supplied explicitly, and the matching ONNX Runtime WASM binary is imported as a Vite-managed asset and passed directly to the local WASM backend
 - [x] Microphone-based music identification through AudD, with a user-supplied API token, explicit nine-second recording and a main-window-only Tauri microphone permission handler
 - [x] F8 music-recognition shortcut registered during native plugin setup; pressing it opens WinIsland and starts microphone capture when an AudD token is configured
 - [x] Notebook and timer share one split-screen tab; notes, selected timer duration and quick-launch shortcuts are locally stored; timer completion supports a custom sound, volume and Windows notification
