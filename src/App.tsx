@@ -798,7 +798,7 @@ export default function App() {
     setCaptureSelection(null);
     setToast("Скриншот области сохранён");
   };
-  const decodeQrImage = async (imageDataUrl: string) => {
+  const scanQrImage = async (imageDataUrl: string) => {
     setQrBusy(true);
     setQrStatus("Сканирую изображение…");
     setQrResults([]);
