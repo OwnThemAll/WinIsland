@@ -450,14 +450,13 @@ export default function App() {
       // environments can report an adapter but then fail while fetching its
       // JSEP runtime; keeping the chat on the WASM backend avoids that failure.
       const wasmRuntime = env.backends.onnx.wasm as unknown as {
-        wasmPaths?: string | { wasm: string; mjs: string };
+        wasmPaths?: string;
         numThreads?: number;
         proxy?: boolean;
       };
-      wasmRuntime.wasmPaths = {
-        wasm: new URL("onnx/ort-wasm-simd-threaded.wasm", document.baseURI).toString(),
-        mjs: new URL("onnx/ort-wasm-simd-threaded.mjs", document.baseURI).toString()
-      };
+      // ONNX Runtime expects a directory prefix here, not a {wasm, mjs}
+      // object. It appends the matching CPU runtime filenames itself.
+      wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
       wasmRuntime.numThreads = 1;
       wasmRuntime.proxy = false;
 
