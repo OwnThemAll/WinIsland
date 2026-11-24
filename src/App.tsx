@@ -379,6 +379,9 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (effectsFullscreenRef.current) setEffectsFullscreen(false);
+        setScreenshot(null);
+        setCaptureSelection(null);
+        selectionStartRef.current = null;
         setExpanded(false);
       }
       if (event.code === "F8" && !event.repeat) {
@@ -956,7 +959,7 @@ export default function App() {
             </div>
             <div className="system-tool-grid">
               <button className="system-tool-card" type="button" onClick={() => void openScreenshot("full")} disabled={screenshotBusy}>
-                <Monitor size={20}/><strong>Скриншот экрана</strong><small>{screenshotBusy ? "Создаю снимок…" : "Сохранить весь текущий монитор"}</small>
+                <Monitor size={20}/><strong>Скриншот экрана</strong><small>{screenshotBusy ? "Создаю снимок…" : "Сохранить весь основной монитор"}</small>
               </button>
               <button className="system-tool-card" type="button" onClick={() => void openScreenshot("region")} disabled={screenshotBusy}>
                 <Crop size={20}/><strong>Скриншот по области</strong><small>Выделить нужный фрагмент экрана</small>
