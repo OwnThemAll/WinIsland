@@ -380,3 +380,103 @@
 .theme-light .screenshot-dialog-heading small,.theme-light .qr-result-item>span{color:#59647a}
 .theme-light .qr-results{background:rgba(40,55,85,.035);border-color:rgba(55,65,90,.13)}
 @media(max-width:560px){.system-tool-grid{gap:7px}.system-tool-card{min-height:96px;padding:10px}.system-tool-card strong{font-size:11px}.screenshot-dialog{padding:10px}.screenshot-preview-stage{max-height:290px}.screenshot-preview-frame img{max-height:270px}.screenshot-dialog-actions{flex-wrap:wrap}.screenshot-dialog-actions button{flex:1}}
+
+
+/* Remove the rectangular WebView halo around the transparent floating island. */
+.desktop-shell { background: transparent !important; filter: none !important; }
+.island,
+.glass-enabled .island,
+.liquid-enabled .island {
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.liquid-enabled .island::after {
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+/* Desktop-wide selection overlay, matching the familiar Snipping Tool workflow. */
+.screenshot-dialog-backdrop {
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  background: rgba(8, 9, 14, .08);
+  backdrop-filter: none;
+}
+.screenshot-dialog.capture-selection {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.capture-selection .screenshot-dialog-heading {
+  position: absolute;
+  z-index: 4;
+  top: 18px;
+  left: 18px;
+  padding: 10px 13px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 12px;
+  background: rgba(18,18,25,.78);
+  backdrop-filter: blur(16px);
+  pointer-events: none;
+}
+.capture-selection .screenshot-dialog-heading strong { color: #fff; font-size: 13px; }
+.capture-selection .screenshot-dialog-heading small { color: #d4d0dc; font-size: 10px; }
+.capture-selection .screenshot-dialog-heading button { pointer-events: auto; }
+.capture-selection .screenshot-preview-stage {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  min-height: 0;
+  max-height: none;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.capture-selection .screenshot-preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  line-height: 0;
+  cursor: crosshair;
+}
+.capture-selection .screenshot-preview-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+.capture-selection .screenshot-region-selection {
+  border: 2px solid #fff;
+  background: rgba(105, 145, 255, .18);
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.45);
+}
+.capture-selection .screenshot-dialog-actions {
+  position: absolute;
+  z-index: 5;
+  right: 18px;
+  bottom: 18px;
+  padding: 9px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 14px;
+  background: rgba(18,18,25,.82);
+  backdrop-filter: blur(16px);
+  pointer-events: none;
+}
+.capture-selection .screenshot-dialog-actions button { pointer-events: auto; }

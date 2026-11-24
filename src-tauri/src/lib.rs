@@ -201,9 +201,10 @@ async fn set_effects_overlay(
             "effects-overlay",
             WebviewUrl::App(url.into()),
         )
-        .title("WinIsland screen effects")
+        .title("")
         .decorations(false)
         .transparent(true)
+        .shadow(false)
         .fullscreen(true)
         .always_on_top(true)
         .resizable(false)
@@ -260,6 +261,24 @@ fn capture_primary_monitor() -> Result<ScreenCapture, String> {
         width,
         height,
     })
+}
+
+#[tauri::command]
+fn set_capture_overlay(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    if enabled {
+        window.set_ignore_cursor_events(false)
+            .map_err(|error| format!("Не удалось включить выбор области: {error}"))?;
+        window.set_always_on_top(true)
+            .map_err(|error| format!("Не удалось вывести выделение поверх окон: {error}"))?;
+        window.set_fullscreen(true)
+            .map_err(|error| format!("Не удалось открыть полноэкранное выделение: {error}"))?;
+        window.set_focus()
+            .map_err(|error| format!("Не удалось активировать выделение: {error}"))?;
+    } else {
+        window.set_fullscreen(false)
+            .map_err(|error| format!("Не удалось закрыть полноэкранное выделение: {error}"))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -484,7 +503,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
