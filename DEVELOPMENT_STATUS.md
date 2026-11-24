@@ -11,7 +11,8 @@ Last reviewed: 2026-11-24
 - Installer targets: NSIS (EXE) and WiX (MSI).
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
-- Run #186 passed Rust tests, EXE/MSI packaging, output verification and artifact upload on commit `47b8b6b`. It predates the latest Qwen chat-template and F8 microphone-permission changes. Run #189 is the current validation for commit `9dd2cb8`; its Windows packaging stage is still pending completion at the time of this review.
+- Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24). Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
+- Artifact `WinIsland-Windows-x64` contains `WinIsland_0.2.4_x64-setup.exe` and `WinIsland_0.2.4_x64_en-US.msi`. The artifact is retained by GitHub Actions until 2026-12-08.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
@@ -64,10 +65,9 @@ Last reviewed: 2026-11-24
 
 ## Validation status
 
-- [x] Windows CI run #186 passed Rust tests, frontend installation/build, EXE/MSI packaging, output verification and artifact upload on commit `47b8b6b`.
-- [ ] Complete Windows CI validation for the latest source revision, commit `9dd2cb8` (run #189 is still building EXE/MSI at the time of this review).
-- [ ] Install and launch on Windows 10.
-- [ ] Install and launch on Windows 11.
+- [x] Windows CI run #190 passed Rust tests, frontend build, EXE/MSI packaging, output verification and artifact upload on commit `b1c7f08`.
+- [ ] Install and launch the run #190 EXE or MSI on Windows 10.
+- [ ] Install and launch the run #190 EXE or MSI on Windows 11.
 - [ ] Verify the eight navigation tabs, Qwen model download/inference, AudD recording/recognition and microphone permission behavior.
 - [ ] Verify media metadata and transport controls against supported media apps.
 - [ ] Verify drag position persistence, battery reporting, weather lookup and saved preferences.
@@ -75,11 +75,11 @@ Last reviewed: 2026-11-24
 
 ## Next tasks
 
-1. Complete CI validation of commit `9dd2cb8` and verify both installer files are uploaded.
-2. Install and smoke-test the current EXE or MSI on Windows 10/11, including the transparent overlay and screen-region selection.
-3. Verify Qwen model loading, memory use, local response generation and recovery from an interrupted download.
+1. Install and smoke-test the run #190 EXE or MSI on Windows 10/11, including the transparent weather overlay and screen-region selection.
+2. Verify QR decoding from a selected region and confirm the decoded text is copied correctly.
+3. Verify Qwen model download, memory use, local response generation and recovery from an interrupted download.
 4. Verify microphone permission handling and an actual AudD recognition request with a user-provided token.
-5. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
+5. Verify media metadata and transport controls in the user's supported media applications; fix any runtime issues discovered.
 
 ## System tools and Qwen runtime follow-up (2026-11-24)
 
