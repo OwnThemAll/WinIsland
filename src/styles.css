@@ -87,6 +87,30 @@
 .timer-column .timer-custom{width:100%}
 .timer-column .timer-actions{width:100%;gap:6px}
 .timer-column .timer-actions button{min-width:0;flex:1;padding:0 8px}
+
+.timer-sound-settings{width:100%;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(255,255,255,.025);overflow:hidden}
+.timer-sound-settings>summary{min-height:35px;display:flex;align-items:center;gap:7px;padding:0 9px;list-style:none;color:#c9c3d3;font-size:10px;font-weight:600;cursor:pointer}
+.timer-sound-settings>summary::-webkit-details-marker{display:none}
+.timer-sound-settings>summary svg:last-child{margin-left:auto;transition:transform .18s ease}
+.timer-sound-settings[open]>summary svg:last-child{transform:rotate(180deg)}
+.timer-sound-controls{display:flex;flex-direction:column;gap:10px;padding:0 9px 10px}
+.timer-sound-file-row{display:flex;align-items:center;gap:6px;min-width:0}
+.timer-sound-file-row .upload-button{min-width:0;max-width:calc(100% - 68px);flex:1;overflow:hidden;padding:7px 8px;font-size:9px}
+.timer-sound-file-row .upload-button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timer-sound-file-row .icon-button{width:28px;height:28px;flex:0 0 28px}
+.timer-volume-setting{display:grid;grid-template-columns:1fr 74px 31px;align-items:center;gap:6px}
+.timer-volume-setting label{color:#aaa6b4;font-size:9px}
+.timer-volume-setting input{width:100%;min-width:0;accent-color:var(--accent)}
+.timer-volume-setting b{color:#e5dfef;font-size:9px;text-align:right;font-variant-numeric:tabular-nums}
+.timer-notification-setting{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.timer-notification-setting>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.timer-notification-setting strong{color:#e5e0eb;font-size:9px;font-weight:600}
+.timer-notification-setting small{color:#85818e;font-size:8px;line-height:1.35}
+.timer-notification-test{width:100%;min-height:30px;font-size:9px}
+.timer-sound-controls>p{margin:0;color:#85818e;font-size:8px;line-height:1.4}
+.theme-light .timer-sound-settings,.theme-winter .timer-sound-settings{background:rgba(255,255,255,.55);border-color:rgba(55,65,90,.12)}
+.theme-light .timer-sound-settings>summary,.theme-winter .timer-sound-settings>summary,.theme-light .timer-volume-setting b,.theme-winter .timer-volume-setting b,.theme-light .timer-notification-setting strong,.theme-winter .timer-notification-setting strong{color:#30364a}
+.theme-light .timer-notification-setting small,.theme-winter .timer-notification-setting small,.theme-light .timer-volume-setting label,.theme-winter .timer-volume-setting label{color:#687084}
 .shortcut-form{display:grid;grid-template-columns:1fr 1.5fr 38px;gap:8px}
 .shortcut-form input{min-width:0;height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(255,255,255,.045);font-size:11px}
 .shortcut-form .primary-button{min-width:38px;padding:0}
