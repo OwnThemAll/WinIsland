@@ -19,7 +19,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "@tauri-apps/plugin-opener": "^2.5.0",
-    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4"
+    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
+    "@tauri-apps/plugin-notification": "^2.3.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.4",
