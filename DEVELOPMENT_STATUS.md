@@ -51,7 +51,7 @@ Last reviewed: 2026-11-24
 
 ## Known limitations
 
-- Qwen is a compact local model. Its first-use download needs internet access and several hundred megabytes of storage; generation speed depends on the user's hardware. The model has not yet been smoke-tested on the user's Windows setup.
+- Qwen is a compact local model. The Q4 ONNX weight file is about 1 GB, so the first-use download needs internet access and sufficient storage; generation speed depends on the user's hardware. The model has not yet been smoke-tested on the user's Windows setup.
 - AudD recognition requires the user to obtain and paste an API token. Recognition depends on microphone permissions and AudD availability; the app sends the explicit nine-second recording to AudD.
 - Clipboard history stores text only; it does not copy or monitor files.
 - There is no download manager or general file manager, so WinIsland cannot currently notify about downloads or arbitrary file copy/delete operations.
@@ -64,8 +64,8 @@ Last reviewed: 2026-11-24
 
 ## Validation status
 
-- [x] Windows CI run #151 passed Rust tests, frontend installation/build and EXE/MSI packaging on the source revision before the latest icon replacement.
-- [ ] Confirm Windows CI for the latest source revision, including the corrected application/tray/installer icon.
+- [x] Windows CI run #186 passed Rust tests, frontend installation/build, EXE/MSI packaging, output verification and artifact upload on commit `47b8b6b`.
+- [ ] Complete Windows CI validation for the latest source revision, commit `9dd2cb8` (run #189 is still building EXE/MSI at the time of this review).
 - [ ] Install and launch on Windows 10.
 - [ ] Install and launch on Windows 11.
 - [ ] Verify the eight navigation tabs, Qwen model download/inference, AudD recording/recognition and microphone permission behavior.
@@ -75,8 +75,8 @@ Last reviewed: 2026-11-24
 
 ## Next tasks
 
-1. Complete CI validation of the latest source and verify that both installer formats embed the supplied star icon.
-2. Install and smoke-test the current EXE or MSI on Windows 10/11.
+1. Complete CI validation of commit `9dd2cb8` and verify both installer files are uploaded.
+2. Install and smoke-test the current EXE or MSI on Windows 10/11, including the transparent overlay and screen-region selection.
 3. Verify Qwen model loading, memory use, local response generation and recovery from an interrupted download.
 4. Verify microphone permission handling and an actual AudD recognition request with a user-provided token.
 5. Fix runtime issues discovered during testing, especially media-session behavior on the user's Windows setup.
