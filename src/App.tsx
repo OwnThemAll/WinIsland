@@ -233,6 +233,7 @@ export default function App() {
   const [timerSoundVolume, setTimerSoundVolume] = useState(() => { const value = Number(readStored("winisland.timerSoundVolume")); return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 80; });
   const [timerNotificationEnabled, setTimerNotificationEnabled] = useState(() => readStored("winisland.timerNotificationEnabled") !== "false");
   const timerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const timerSoundSettingsRef = useRef({ url: timerSoundUrl, volume: timerSoundVolume, notifications: timerNotificationEnabled });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").map((x: any) => ({ ...x, avatar: typeof x.avatar === "string" && x.avatar.startsWith("data:image/") && x.avatar.length <= 90_000 ? x.avatar : undefined })).slice(0, 12) : []; } catch { return []; } });
   const [shortcutTitle, setShortcutTitle] = useState("");
   const [shortcutUrl, setShortcutUrl] = useState("");
@@ -387,6 +388,7 @@ export default function App() {
   useEffect(() => { writeStored("winisland.timerCustomMinutes", customMinutes); }, [customMinutes]);
   useEffect(() => { writeStored("winisland.timerSoundVolume", String(timerSoundVolume)); }, [timerSoundVolume]);
   useEffect(() => { writeStored("winisland.timerNotificationEnabled", String(timerNotificationEnabled)); }, [timerNotificationEnabled]);
+  useEffect(() => { timerSoundSettingsRef.current = { url: timerSoundUrl, volume: timerSoundVolume, notifications: timerNotificationEnabled }; }, [timerSoundUrl, timerSoundVolume, timerNotificationEnabled]);
   useEffect(() => {
     let active = true;
     void readTimerSoundAsset().then(record => {
@@ -865,11 +867,12 @@ export default function App() {
     }
   };
   const playTimerCompletionSound = async () => {
-    if (timerSoundVolume <= 0) return;
-    if (timerSoundUrl) {
-      const audio = timerAudioRef.current || new Audio(timerSoundUrl);
+    const { url: soundUrl, volume } = timerSoundSettingsRef.current;
+    if (volume <= 0) return;
+    if (soundUrl) {
+      const audio = timerAudioRef.current || new Audio(soundUrl);
       timerAudioRef.current = audio;
-      audio.volume = timerSoundVolume / 100;
+      audio.volume = volume / 100;
       audio.currentTime = 0;
       try {
         await audio.play();
@@ -890,7 +893,7 @@ export default function App() {
       oscillator.frequency.setValueAtTime(660, now + 0.18);
       oscillator.frequency.setValueAtTime(880, now + 0.36);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.18 * timerSoundVolume / 100), now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.18 * volume / 100), now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
       oscillator.connect(gain);
       gain.connect(context.destination);
@@ -904,9 +907,11 @@ export default function App() {
   };
   const ensureTimerNotificationPermission = async () => {
     try {
-      if (await isPermissionGranted()) return true;
-      return (await requestPermission()) === "granted";
+      const granted = await isPermissionGranted() || (await requestPermission()) === "granted";
+      if (!granted) setTimerNotificationEnabled(false);
+      return granted;
     } catch {
+      setTimerNotificationEnabled(false);
       return false;
     }
   };
@@ -940,8 +945,9 @@ export default function App() {
     setTimerRunning(false);
     setTimerDeadline(null);
     setToast("Таймер завершён");
+    const notificationEnabled = timerSoundSettingsRef.current.notifications;
     void playTimerCompletionSound();
-    if (timerNotificationEnabled) {
+    if (notificationEnabled) {
       void isPermissionGranted().then(granted => {
         if (granted) sendNotification({ title: "WinIsland · Таймер", body: "Время вышло!" });
       }).catch(() => {});
