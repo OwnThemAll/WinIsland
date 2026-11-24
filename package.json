@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/copy-onnx-wasm.mjs && tsc && vite build",
+    "build": "node scripts/copy-onnx-wasm.mjs && tsc && vite build && node scripts/verify-onnx-wasm.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "predev": "node scripts/copy-onnx-wasm.mjs"
