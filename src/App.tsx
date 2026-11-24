@@ -611,10 +611,28 @@ export default function App() {
         ...history,
         { role: "user", content: value }
       ];
+      // This ONNX repo keeps its chat template in a separate .jinja file,
+      // not in tokenizer_config.json. Supply a compatible Qwen3 template
+      // explicitly so Transformers.js can format chat messages reliably.
+      const qwenChatTemplate = [
+        "{%- for message in messages -%}",
+        "{{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' -}}",
+        "{%- endfor -%}",
+        "{%- if add_generation_prompt -%}",
+        "{{- '<|im_start|>assistant\\n' -}}",
+        "{%- if not enable_thinking -%}",
+        "{{- '<think>\\n\\n</think>\\n\\n' -}}",
+        "{%- endif -%}",
+        "{%- endif -%}"
+      ].join("");
       const result = await generator(messages, {
         max_new_tokens: 160,
-        do_sample: false,
+        do_sample: true,
+        temperature: 0.7,
+        top_p: 0.8,
+        top_k: 20,
         repetition_penalty: 1.05,
+        chat_template: qwenChatTemplate,
         tokenizer_encode_kwargs: { enable_thinking: false }
       });
       const generated = result?.[0]?.generated_text;
