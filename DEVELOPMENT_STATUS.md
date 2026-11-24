@@ -67,8 +67,8 @@ Last reviewed: 2026-11-24
 
 - [x] Windows CI run #190 passed Rust tests, frontend build, EXE/MSI packaging, output verification and artifact upload for version 0.2.4 (`b1c7f08`).
 - [ ] Validate the 0.2.5 Qwen WASM loading and new application/installer branding in the next Windows CI run.
-- [ ] Install and launch the run #190 EXE or MSI on Windows 10.
-- [ ] Install and launch the run #190 EXE or MSI on Windows 11.
+- [ ] Install and launch the new 0.2.5 EXE or MSI from the follow-up CI run on Windows 10.
+- [ ] Install and launch the new 0.2.5 EXE or MSI from the follow-up CI run on Windows 11.
 - [ ] Verify the eight navigation tabs, Qwen model download/inference, AudD recording/recognition and microphone permission behavior.
 - [ ] Verify media metadata and transport controls against supported media apps.
 - [ ] Verify drag position persistence, battery reporting, weather lookup and saved preferences.
@@ -90,7 +90,7 @@ Last reviewed: 2026-11-24
 - Added a compact pin toggle for the always-on-top preference and a matching control in System settings.
 - Renamed the media-cover preference to “Обложка текущей активности на фон” and explicitly reset the island wallpaper CSS value when the preference is disabled.
 - Removed the startup splash from the transparent fullscreen effects webview.
-- Switched Qwen to the local ONNX Runtime CPU WASM backend to avoid the failing WebGPU JSEP runtime path; build validation now checks for the required local CPU WASM files.
+- Switched Qwen to the local ONNX Runtime CPU WASM backend to avoid the failing WebGPU initialization path. The initial manual `/onnx/` WASM path used in 0.2.4 was later found to conflict with Vite's hashed production asset URL; see the 0.2.5 correction below.
 - The weather overlay is created without a visible title/decorations/shadow and is shown only after its transparent React view mounts. The island's outer shadow is disabled while its glass blur remains available.
 - These changes are pending Windows CI and real-device verification. The CPU path may be slower than a working GPU backend.
 
