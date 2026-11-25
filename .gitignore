@@ -8,3 +8,24 @@ src-tauri/gen
 *.log
 .DS_Store
 Thumbs.db
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+.npmrc
+!.npmrc.example
+secrets/
+.private/
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# Local editor and test output
+.vscode/
+.idea/
+coverage/
+playwright-report/
