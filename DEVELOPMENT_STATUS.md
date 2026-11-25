@@ -30,6 +30,7 @@ Last reviewed: 2026-11-25
 - Version 0.2.6 configures explicit absolute `wasm` and `mjs` URLs, checks HTTP status/content type and validates the WASM signature before loading the model.
 - Tauri CSP `connect-src` includes `'self'` to permit same-origin runtime asset requests.
 - These changes address the reported `no available backend found` / `Unexpected token '<'` failure path with explicit diagnostics. **Qwen model download and response generation have not yet been verified on a real Windows installation.**
+- The Qwen Worker now checks WebAssembly SIMD support in the actual WebView before loading ONNX Runtime. If unsupported, it reports that the Microsoft Edge WebView2 Runtime needs updating; WASM backend errors also include a compact capability diagnostic. This check improves diagnosis but does not replace a Windows model-load and inference smoke test.
 - The first Q4 model download is about 1 GB; model loading and inference performance depend on the machine.
 
 ## Timer and compact logo
