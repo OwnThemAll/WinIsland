@@ -1,0 +1,224 @@
+import { env, pipeline } from "@huggingface/transformers";
+
+type ChatRole = "system" | "user" | "assistant";
+type WorkerChatMessage = { role: ChatRole; content: string };
+type QwenWorkerRequest =
+  | { type: "load"; id: number }
+  | { type: "generate"; id: number; messages: WorkerChatMessage[] };
+
+type QwenWorkerEnvironment = {
+  wasmPaths?: string | { wasm?: string; mjs?: string };
+  numThreads?: number;
+  proxy?: boolean;
+};
+
+let generatorPromise: Promise<any> | null = null;
+
+const send = (message: Record<string, unknown>) => {
+  self.postMessage(message);
+};
+
+const messageFromError = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+async function checkRuntimeAsset(url: string, kind: "wasm" | "mjs") {
+  let response: Response;
+  try {
+    response = await fetch(url, { cache: "no-store" });
+  } catch (error) {
+    throw new Error(
+      "Не удалось обратиться к локальному файлу ONNX Runtime: " + url +
+      (error instanceof Error ? " · " + error.message : "")
+    );
+  }
+
+  const contentType = response.headers.get("content-type") || "не указан";
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(
+      "Локальный файл ONNX Runtime недоступен: HTTP " +
+      response.status + " · " + url + " · " + contentType
+    );
+  }
+
+  const reader = response.body?.getReader();
+  let firstBytes: Uint8Array;
+  if (reader) {
+    const header = new Uint8Array(512);
+    let offset = 0;
+    while (offset < header.length) {
+      const chunk = await reader.read();
+      if (chunk.done || !chunk.value?.length) break;
+      const size = Math.min(chunk.value.length, header.length - offset);
+      header.set(chunk.value.subarray(0, size), offset);
+      offset += size;
+    }
+    firstBytes = header.subarray(0, offset);
+    await reader.cancel().catch(() => {});
+  } else {
+    firstBytes = new Uint8Array(await response.arrayBuffer()).slice(0, 512);
+  }
+
+  if (kind === "wasm") {
+    if (
+      firstBytes.length < 4 ||
+      firstBytes[0] !== 0x00 ||
+      firstBytes[1] !== 0x61 ||
+      firstBytes[2] !== 0x73 ||
+      firstBytes[3] !== 0x6d
+    ) {
+      throw new Error(
+        "Вместо WebAssembly загружен другой ответ: " + url + " · " + contentType
+      );
+    }
+    return;
+  }
+
+  const preview = new TextDecoder().decode(firstBytes).replace(/^\uFEFF/, "").trimStart();
+  if (contentType.toLowerCase().includes("text/html") || preview.startsWith("<")) {
+    throw new Error(
+      "Вместо ONNX Runtime JavaScript WebView вернул HTML: " + url + " · " + contentType
+    );
+  }
+  if (!preview) throw new Error("Файл ONNX Runtime JavaScript пуст: " + url);
+}
+
+async function getGenerator(requestId: number) {
+  if (!generatorPromise) {
+    generatorPromise = (async () => {
+      const wasmRuntime = env.backends.onnx.wasm as unknown as QwenWorkerEnvironment;
+      // The worker is served from the same Tauri origin as the app. Resolve
+      // both runtime assets from the origin root, not relative to the worker
+      // chunk under /assets/.
+      const wasmDirectory = new URL("/onnx/", self.location.href);
+      const wasmUrl = new URL("ort-wasm-simd-threaded.wasm", wasmDirectory).href;
+      const mjsUrl = new URL("ort-wasm-simd-threaded.mjs", wasmDirectory).href;
+
+      await Promise.all([
+        checkRuntimeAsset(wasmUrl, "wasm"),
+        checkRuntimeAsset(mjsUrl, "mjs")
+      ]);
+
+      wasmRuntime.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
+      // The dedicated worker itself keeps CPU inference off the React/UI thread.
+      // Keep WASM single-threaded and disable ORT's nested proxy worker.
+      wasmRuntime.numThreads = 1;
+      wasmRuntime.proxy = false;
+
+      const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
+      return await pipeline("text-generation", modelId, {
+        device: "wasm",
+        dtype: "q4",
+        progress_callback: (info: { status: string; progress?: number }) => {
+          send({
+            type: "progress",
+            id: requestId,
+            status: info.status,
+            progress: info.progress
+          });
+        }
+      }) as any;
+    })().catch(error => {
+      generatorPromise = null;
+      throw error;
+    });
+  }
+
+  return generatorPromise;
+}
+
+function applyQwenChatTemplate(messages: WorkerChatMessage[]) {
+  const qwenChatTemplate = [
+    "{%- for message in messages -%}",
+    "{{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' -}}",
+    "{%- endfor -%}",
+    "{%- if add_generation_prompt -%}",
+    "{{- '<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n' -}}",
+    "{%- endif -%}"
+  ].join("");
+
+  return qwenChatTemplate;
+}
+
+function extractAssistantText(generated: unknown) {
+  if (typeof generated === "string") return generated;
+  if (!Array.isArray(generated)) return "";
+
+  for (let index = generated.length - 1; index >= 0; index -= 1) {
+    const message = generated[index] as { role?: string; content?: unknown };
+    if (message?.role !== "assistant") continue;
+    if (typeof message.content === "string") return message.content;
+    if (Array.isArray(message.content)) {
+      return message.content.map((part: unknown) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part === "object" && "text" in part) {
+          return String((part as { text: unknown }).text ?? "");
+        }
+        return "";
+      }).join("");
+    }
+  }
+
+  return "";
+}
+
+async function handleRequest(request: QwenWorkerRequest) {
+  if (!request || typeof request.id !== "number") return;
+
+  try {
+    const generator = await getGenerator(request.id);
+
+    if (request.type === "load") {
+      send({ type: "ready", id: request.id });
+      return;
+    }
+
+    const messages = Array.isArray(request.messages)
+      ? request.messages
+          .filter(message =>
+            message &&
+            (message.role === "system" || message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string"
+          )
+          .slice(-8)
+      : [];
+
+    if (!messages.length) throw new Error("Не удалось подготовить сообщения для Qwen.");
+
+    const prompt = generator.tokenizer.apply_chat_template(messages, {
+      chat_template: applyQwenChatTemplate(messages),
+      tokenize: false,
+      add_generation_prompt: true
+    }) as string;
+
+    if (typeof prompt !== "string" || !prompt.includes("<|im_start|>assistant")) {
+      throw new Error("Не удалось подготовить формат диалога Qwen.");
+    }
+
+    const result = await generator(prompt, {
+      max_new_tokens: 128,
+      do_sample: true,
+      temperature: 0.7,
+      top_p: 0.8,
+      top_k: 20,
+      repetition_penalty: 1.05,
+      add_special_tokens: false,
+      return_full_text: false
+    });
+
+    const answer = extractAssistantText(result?.[0]?.generated_text)
+      .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
+      .replace(/<\/?think>/g, "")
+      .replace(/<\|im_end\|>/g, "")
+      .trim();
+
+    send({ type: "complete", id: request.id, answer });
+  } catch (error) {
+    send({ type: "error", id: request.id, error: messageFromError(error) });
+  }
+}
+
+self.addEventListener("message", event => {
+  const request = (event as MessageEvent<QwenWorkerRequest>).data;
+  void handleRequest(request);
+});
