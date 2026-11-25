@@ -140,3 +140,11 @@ Last reviewed: 2026-11-25
 - The regression script has been updated in source but has **not** run against installed dependencies or in a production build in this environment.
 - After the two source commits, no workflow run was yet reported for the updated PR head. The immediately preceding Windows build run **#298** and Secret history scan run **#104** failed before any step executed; both job records had no runner, steps or logs.
 - PR #4 remains open and unmerged. No new installer is available: successful 0.2.7 build #252 predates these changes. Do not treat it as a build of the current branch.
+
+## QR scanner memory bound — 2026-11-25
+
+- Source commits: `803a6a240864e0d692fc4a87659d38152615e86c` and `02a7309797af20ae67a3032692466ae9539058a7`.
+- Reduced the QR decoder's maximum accepted image size from 80 megapixels to 20 megapixels. The previous limit could allow a compressed image to expand to hundreds of megabytes during RGBA decoding and grayscale conversion.
+- Added a shared Rust dimension validator and unit tests for accepted dimensions, the exact over-limit boundary, and zero-sized images. The tests are part of the existing Cargo test suite.
+- This is a source-level change only; Cargo tests and the Windows build have not yet run on this updated head because GitHub Actions runner assignment has repeatedly failed before job steps.
+- The branch still has no current-head installer. Historical Windows build #252 predates this change.
