@@ -1339,7 +1339,7 @@ export default function App() {
             </>}
           </section>}
         </div>
-        <footer className="panel-footer"><span className="brand-lockup"><img src="/winisland-star.png" alt=""/> WINISLAND DESKTOP</span><span>0.2.5 PREVIEW</span></footer>
+        <footer className="panel-footer"><span className="brand-lockup"><img src="/winisland-star.png" alt=""/> WINISLAND DESKTOP</span><span>0.2.6 PREVIEW</span></footer>
       </div>
     </section>
     {activeWeatherEffect !== "none" && !effectsFullscreen && <div className={"weather-overlay weather-" + activeWeatherEffect} style={{"--weather-wind": ((prefs.weatherWind - 50) * 0.3) + "vw"} as CSSProperties} aria-hidden="true">{Array.from({length: prefs.weatherDensity}, (_, i) => <span key={i} style={{ left: ((i * 37) % 101) + "%", animationDelay: (-((i * 7) % 31) / 10) + "s", animationDuration: ((activeWeatherEffect === "rain" ? 1.3 + (i % 5) * 0.22 : 5.5 + (i % 7) * 0.8) / prefs.weatherSpeed) + "s" }}/>)}</div>}
