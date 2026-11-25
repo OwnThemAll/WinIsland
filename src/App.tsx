@@ -247,8 +247,11 @@ export default function App() {
   const [qwenBackend, setQwenBackend] = useState<"GPU" | "CPU" | null>(null);
   const [qwenProgress, setQwenProgress] = useState(0);
   const [qwenError, setQwenError] = useState("");
-  const qwenPipelineRef = useRef<any>(null);
-  const qwenLoadPromiseRef = useRef<Promise<any> | null>(null);
+  const qwenWorkerRef = useRef<Worker | null>(null);
+  const qwenWorkerReadyRef = useRef(false);
+  const qwenWorkerRequestIdRef = useRef(0);
+  const qwenWorkerPendingRef = useRef(new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>());
+  const qwenLoadPromiseRef = useRef<Promise<void> | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const [auddToken, setAuddToken] = useState("");
   const [recognitionBusy, setRecognitionBusy] = useState(false);
@@ -554,118 +557,87 @@ export default function App() {
     try { const value = await readText(); if (!value.trim()) { setClipboardStatus("В буфере нет текста"); return; } setClipboardItems(items => [value, ...items.filter(x => x !== value)].slice(0, 30)); setClipboardStatus("Текст добавлен в историю"); }
     catch { setClipboardStatus("Windows не разрешил чтение буфера. Скопируй текст и попробуй снова."); }
   };
+  const getQwenWorker = () => {
+    if (qwenWorkerRef.current) return qwenWorkerRef.current;
+    const worker = new Worker(new URL("./qwen.worker.ts", import.meta.url), { type: "module", name: "winisland-qwen" });
+    worker.onmessage = (event: MessageEvent) => {
+      const message = event.data as { type?: string; id?: number; progress?: number; answer?: string; error?: string };
+      if (!message || typeof message.id !== "number") return;
+      if (message.type === "progress") {
+        if (typeof message.progress === "number" && Number.isFinite(message.progress)) {
+          setQwenProgress(Math.max(0, Math.min(100, Math.round(message.progress))));
+        }
+        return;
+      }
+      const pending = qwenWorkerPendingRef.current.get(message.id);
+      if (!pending) return;
+      qwenWorkerPendingRef.current.delete(message.id);
+      if (message.type === "ready") {
+        qwenWorkerReadyRef.current = true;
+        setQwenProgress(100);
+        pending.resolve(undefined);
+      } else if (message.type === "complete") {
+        pending.resolve(typeof message.answer === "string" ? message.answer : "");
+      } else if (message.type === "error") {
+        pending.reject(new Error(message.error || "Фоновый поток Qwen вернул неизвестную ошибку."));
+      }
+    };
+    const failWorker = (reason: string) => {
+      const error = new Error(reason);
+      worker.terminate();
+      if (qwenWorkerRef.current === worker) qwenWorkerRef.current = null;
+      qwenWorkerReadyRef.current = false;
+      qwenLoadPromiseRef.current = null;
+      for (const pending of qwenWorkerPendingRef.current.values()) pending.reject(error);
+      qwenWorkerPendingRef.current.clear();
+      setQwenStatus("error");
+      setQwenError(reason.slice(0, 260));
+      setChatBusy(false);
+    };
+    worker.onerror = event => {
+      event.preventDefault();
+      failWorker(event.message || "Фоновый поток Qwen аварийно завершился. Попробуй загрузить модель ещё раз.");
+    };
+    worker.onmessageerror = () => failWorker("Не удалось прочитать ответ фонового потока Qwen.");
+    qwenWorkerRef.current = worker;
+    return worker;
+  };
+  const sendQwenWorkerRequest = (type: "load" | "generate", payload: Record<string, unknown> = {}) => {
+    const worker = getQwenWorker();
+    const id = ++qwenWorkerRequestIdRef.current;
+    return new Promise<any>((resolve, reject) => {
+      qwenWorkerPendingRef.current.set(id, { resolve, reject });
+      try {
+        worker.postMessage({ type, id, ...payload });
+      } catch (error) {
+        qwenWorkerPendingRef.current.delete(id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  };
   const loadQwen = async () => {
-    if (qwenPipelineRef.current) return qwenPipelineRef.current;
+    if (qwenWorkerReadyRef.current) return;
     if (qwenLoadPromiseRef.current) return qwenLoadPromiseRef.current;
 
     setQwenStatus("loading");
     setQwenProgress(0);
     setQwenBackend(null);
     setQwenError("");
-    const loading = (async () => {
-      const { pipeline, env } = await import("@huggingface/transformers");
-      // Both matching ONNX Runtime CPU files are copied into public/onnx
-      // before dev/build. Use explicit absolute paths for the Emscripten module
-      // and the WebAssembly binary: a plain prefix can be resolved to the
-      // frontend entry page by the packaged Tauri WebView, which returns HTML
-      // and causes "Unexpected token '<'" while importing the .mjs loader.
-      const wasmRuntime = env.backends.onnx.wasm as unknown as {
-        wasmPaths?: string | { wasm?: string; mjs?: string };
-        numThreads?: number;
-        proxy?: boolean;
-      };
-      const wasmDirectory = new URL("/onnx/", window.location.href);
-      const wasmUrl = new URL("ort-wasm-simd-threaded.wasm", wasmDirectory).href;
-      const mjsUrl = new URL("ort-wasm-simd-threaded.mjs", wasmDirectory).href;
-      const checkLocalRuntimeAsset = async (url: string, kind: "wasm" | "mjs") => {
-        let response: Response;
-        try {
-          response = await fetch(url, { cache: "no-store" });
-        } catch (error) {
-          throw new Error(
-            "Не удалось обратиться к локальному файлу ONNX Runtime: " + url +
-            (error instanceof Error ? " · " + error.message : "")
-          );
-        }
-        const contentType = response.headers.get("content-type") || "не указан";
-        if (!response.ok) {
-          await response.body?.cancel().catch(() => {});
-          throw new Error("Локальный файл ONNX Runtime недоступен: HTTP " + response.status +
-            " · " + url + " · " + contentType);
-        }
-        const reader = response.body?.getReader();
-        let firstBytes: Uint8Array;
-        if (reader) {
-          const header = new Uint8Array(512);
-          let offset = 0;
-          while (offset < header.length) {
-            const chunk = await reader.read();
-            if (chunk.done || !chunk.value?.length) break;
-            const size = Math.min(chunk.value.length, header.length - offset);
-            header.set(chunk.value.subarray(0, size), offset);
-            offset += size;
-          }
-          firstBytes = header.subarray(0, offset);
-          await reader.cancel().catch(() => {});
-        } else {
-          firstBytes = new Uint8Array(await response.arrayBuffer()).slice(0, 512);
-        }
-        if (kind === "wasm") {
-          if (
-            firstBytes.length < 4 ||
-            firstBytes[0] !== 0x00 ||
-            firstBytes[1] !== 0x61 ||
-            firstBytes[2] !== 0x73 ||
-            firstBytes[3] !== 0x6d
-          ) {
-            throw new Error("Вместо WebAssembly загружен другой ответ: " + url + " · " + contentType);
-          }
-          return;
-        }
-        const preview = new TextDecoder().decode(firstBytes).replace(/^\uFEFF/, "").trimStart();
-        if (contentType.toLowerCase().includes("text/html") || preview.startsWith("<")) {
-          throw new Error("Вместо ONNX Runtime JavaScript WebView вернул HTML: " + url + " · " + contentType);
-        }
-        if (!preview) {
-          throw new Error("Файл ONNX Runtime JavaScript пуст: " + url);
-        }
-      };
-      await Promise.all([
-        checkLocalRuntimeAsset(wasmUrl, "wasm"),
-        checkLocalRuntimeAsset(mjsUrl, "mjs")
-      ]);
-      wasmRuntime.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
-      wasmRuntime.numThreads = 1;
-      wasmRuntime.proxy = false;
-
-      const progressCallback = (info: { status: string; progress?: number }) => {
-        if (typeof info.progress === "number" && Number.isFinite(info.progress)) {
-          setQwenProgress(Math.max(0, Math.min(100, Math.round(info.progress))));
-        }
-      };
-      const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
-      const generator = await pipeline("text-generation", modelId, {
-        device: "wasm",
-        dtype: "q4",
-        progress_callback: progressCallback
-      }) as any;
-      const backend: "CPU" = "CPU";
-      qwenPipelineRef.current = generator;
-      setQwenBackend(backend);
-      setQwenProgress(100);
-      setQwenStatus("ready");
-      return generator;
-    })();
-
+    const loading = sendQwenWorkerRequest("load");
     qwenLoadPromiseRef.current = loading;
     try {
-      return await loading;
+      await loading;
+      setQwenBackend("CPU");
+      setQwenProgress(100);
+      setQwenStatus("ready");
     } catch (error) {
-      qwenLoadPromiseRef.current = null;
+      qwenWorkerReadyRef.current = false;
       const message = error instanceof Error ? error.message : String(error);
       setQwenError(message.slice(0, 260));
       setQwenStatus("error");
       throw error;
+    } finally {
+      if (qwenLoadPromiseRef.current === loading) qwenLoadPromiseRef.current = null;
     }
   };
   useEffect(() => {
@@ -673,88 +645,45 @@ export default function App() {
       void loadQwen().catch(() => {});
     }
   }, [tab, qwenStatus]);
+  useEffect(() => () => {
+    qwenWorkerRef.current?.terminate();
+    qwenWorkerRef.current = null;
+    qwenWorkerReadyRef.current = false;
+    for (const pending of qwenWorkerPendingRef.current.values()) {
+      pending.reject(new Error("WinIsland закрывается."));
+    }
+    qwenWorkerPendingRef.current.clear();
+  }, []);
 
   const sendChat = async () => {
     const value = chatInput.trim();
     if (!value || chatBusy) return;
     const history = chatMessages
       .filter(message => message.text.trim() && !message.text.startsWith("Привет! Это Qwen — локальный ИИ"))
-      .slice(-8)
-      .map(message => ({ role: message.role, content: message.text }));
+      .slice(-6)
+      .map(message => ({ role: message.role, content: message.text.slice(-1200) }));
     setChatInput("");
     setChatBusy(true);
     const newMessages: ChatMessage[] = [{ role: "user", text: value }, { role: "assistant", text: "" }];
     setChatMessages(current => [...current, ...newMessages].slice(-100));
 
     try {
-      const generator = await loadQwen();
+      await loadQwen();
       const messages = [
         { role: "system", content: "Ты — помощник WinIsland. Отвечай на языке пользователя, ясно и по делу. Не показывай внутренние рассуждения; сразу давай полезный ответ." },
         ...history,
-        { role: "user", content: value }
+        { role: "user", content: value.slice(0, 2000) }
       ];
-      // This ONNX repo keeps its chat template in a separate .jinja file,
-      // not in tokenizer_config.json. Supply a compatible Qwen3 template
-      // explicitly so Transformers.js can format chat messages reliably.
-      const qwenChatTemplate = [
-        "{%- for message in messages -%}",
-        "{{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' -}}",
-        "{%- endfor -%}",
-        "{%- if add_generation_prompt -%}",
-        "{{- '<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n' -}}",
-        "{%- endif -%}"
-      ].join("");
-      // Apply the template explicitly, then pass a plain prompt to the pipeline.
-      // This avoids relying on a template embedded in tokenizer_config.json.
-      const prompt = generator.tokenizer.apply_chat_template(messages, {
-        chat_template: qwenChatTemplate,
-        tokenize: false,
-        add_generation_prompt: true
-      }) as string;
-      if (typeof prompt !== "string" || !prompt.includes("<|im_start|>assistant")) {
-        throw new Error("Не удалось подготовить формат диалога Qwen.");
-      }
-      const result = await generator(prompt, {
-        max_new_tokens: 160,
-        do_sample: true,
-        temperature: 0.7,
-        top_p: 0.8,
-        top_k: 20,
-        repetition_penalty: 1.05,
-        add_special_tokens: false,
-        return_full_text: false
-      });
-      const generated = result?.[0]?.generated_text;
-      let answer = "";
-      if (Array.isArray(generated)) {
-        for (let index = generated.length - 1; index >= 0; index -= 1) {
-          const message = generated[index] as { role?: string; content?: unknown };
-          if (message?.role !== "assistant") continue;
-          if (typeof message.content === "string") answer = message.content;
-          else if (Array.isArray(message.content)) {
-            answer = message.content.map((part: unknown) => {
-              if (typeof part === "string") return part;
-              if (part && typeof part === "object" && "text" in part) return String((part as { text: unknown }).text ?? "");
-              return "";
-            }).join("");
-          }
-          break;
-        }
-      } else if (typeof generated === "string") {
-        answer = generated;
-      }
-      answer = answer
-        .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
-        .replace(/<\/?think>/g, "")
-        .replace(/<\|im_end\|>/g, "")
-        .trim();
+      const answer = await sendQwenWorkerRequest("generate", { messages });
       setChatMessages(current => {
         const next = [...current];
         const last = next[next.length - 1];
         if (last?.role === "assistant") {
           next[next.length - 1] = {
             ...last,
-            text: answer || "Qwen завершил генерацию без текста. Попробуй задать вопрос короче."
+            text: typeof answer === "string" && answer.trim()
+              ? answer.trim()
+              : "Qwen завершил генерацию без текста. Попробуй задать вопрос короче."
           };
         }
         return next;
@@ -762,13 +691,14 @@ export default function App() {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setQwenError(message.slice(0, 260));
+      if (!qwenWorkerReadyRef.current) setQwenStatus("error");
       setChatMessages(current => {
         const next = [...current];
         const last = next[next.length - 1];
         if (last?.role === "assistant") {
           next[next.length - 1] = {
             ...last,
-            text: (!qwenPipelineRef.current ? "Не удалось загрузить Qwen: " : "Не удалось сгенерировать ответ: ") + message.slice(0, 180)
+            text: (!qwenWorkerReadyRef.current ? "Не удалось загрузить Qwen: " : "Не удалось сгенерировать ответ: ") + message.slice(0, 180)
           };
         }
         return next;
