@@ -1,4 +1,4 @@
-import { env, pipeline, TextStreamer, InterruptableStoppingCriteria } from "@huggingface/transformers";
+import { env, pipeline, TextStreamer, InterruptableStoppingCriteria, StoppingCriteriaList } from "@huggingface/transformers";
 
 type ChatRole = "system" | "user" | "assistant";
 type WorkerChatMessage = { role: ChatRole; content: string };
@@ -205,6 +205,8 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
       }
     });
     const stoppingCriteria = new InterruptableStoppingCriteria();
+    const stoppingCriteriaList = new StoppingCriteriaList();
+    stoppingCriteriaList.push(stoppingCriteria);
     const generationState = { requestId: request.id, stoppingCriteria, interrupted: false };
     activeGeneration = generationState;
 
@@ -220,7 +222,7 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
         add_special_tokens: false,
         return_full_text: false,
         streamer,
-        stopping_criteria: stoppingCriteria
+        stopping_criteria: stoppingCriteriaList
       });
     } finally {
       if (activeGeneration?.requestId === request.id) activeGeneration = null;
