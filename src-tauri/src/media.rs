@@ -38,11 +38,22 @@ fn normalize_timeline_seconds(start: f64, end: f64, position: f64) -> (f64, f64)
     (elapsed, duration)
 }
 
+const NEGATIVE_THUMBNAIL_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn should_reuse_thumbnail_cache(
+    cached_key_matches: bool,
+    has_thumbnail: bool,
+    age: std::time::Duration,
+) -> bool {
+    cached_key_matches && (has_thumbnail || age < NEGATIVE_THUMBNAIL_CACHE_TTL)
+}
+
 #[cfg(target_os = "windows")]
 mod platform {
     use super::MediaSession;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use windows::{
         Media::Control::{
@@ -56,7 +67,7 @@ mod platform {
     static REFRESH_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
     static CONTROL_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
     static LAST_SESSION: OnceLock<Mutex<MediaSession>> = OnceLock::new();
-    static THUMBNAIL_CACHE: OnceLock<Mutex<Option<(String, Option<String>)>>> = OnceLock::new();
+    static THUMBNAIL_CACHE: OnceLock<Mutex<Option<(String, Option<String>, Instant)>>> = OnceLock::new();
 
     fn last_snapshot() -> MediaSession {
         LAST_SESSION.get_or_init(|| Mutex::new(MediaSession::unavailable()))
@@ -79,13 +90,19 @@ mod platform {
     ) -> Option<String> {
         let cache = THUMBNAIL_CACHE.get_or_init(|| Mutex::new(None));
         if let Ok(cached) = cache.lock() {
-            if let Some((cached_key, thumbnail)) = cached.as_ref() {
-                if cached_key == key { return thumbnail.clone(); }
+            if let Some((cached_key, thumbnail, cached_at)) = cached.as_ref() {
+                if super::should_reuse_thumbnail_cache(
+                    cached_key == key,
+                    thumbnail.is_some(),
+                    cached_at.elapsed(),
+                ) {
+                    return thumbnail.clone();
+                }
             }
         }
         let thumbnail = thumbnail_data_uri(properties);
         if let Ok(mut cached) = cache.lock() {
-            *cached = Some((key.to_string(), thumbnail.clone()));
+            *cached = Some((key.to_string(), thumbnail.clone(), Instant::now()));
         }
         thumbnail
     }
@@ -328,6 +345,38 @@ mod tests {
     #[test]
     fn invalid_or_reversed_timeline_has_zero_duration() {
         assert_eq!(super::normalize_timeline_seconds(70.0, 10.0, 50.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn positive_thumbnail_cache_entries_can_be_reused() {
+        assert!(super::should_reuse_thumbnail_cache(
+            true,
+            true,
+            std::time::Duration::from_secs(60),
+        ));
+    }
+
+    #[test]
+    fn missing_thumbnail_cache_entries_expire() {
+        assert!(super::should_reuse_thumbnail_cache(
+            true,
+            false,
+            std::time::Duration::from_secs(4),
+        ));
+        assert!(!super::should_reuse_thumbnail_cache(
+            true,
+            false,
+            std::time::Duration::from_secs(5),
+        ));
+    }
+
+    #[test]
+    fn thumbnail_cache_never_reuses_a_different_track_key() {
+        assert!(!super::should_reuse_thumbnail_cache(
+            false,
+            true,
+            std::time::Duration::ZERO,
+        ));
     }
 
     #[test]
