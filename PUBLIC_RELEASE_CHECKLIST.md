@@ -54,3 +54,14 @@ The private field in package.json only prevents accidental npm publishing. It do
 - At PR head `eaa98d7`, Windows build runs #255/#256 and secret history scans #54/#56 failed before the first job step. The job records have empty step lists, no assigned runner name, and no available logs. This does **not** provide a source-code compiler diagnostic. Investigate GitHub Actions runner availability and repository billing/usage settings before interpreting these as code failures.
 - Rerunning failed jobs #255 and #54 reproduced the same pre-step failure. No new installer was produced from these heads. The existing 0.2.7 artifact was built from the earlier successful CI candidate and does not include these follow-up changes.
 - Do not merge or publish on the basis of these checks. Re-run CI after runner availability is restored, then complete real Windows smoke tests for Qwen and the other release-critical features.
+
+
+## Latest follow-up — 2026-11-25 18:xx Europe/Warsaw
+
+- Qwen generation Stop now uses Transformers.js `InterruptableStoppingCriteria` inside the existing Worker. The UI posts an interrupt message for the active generation; the worker ends that generation and reports a cancellation without being terminated. The loaded pipeline/model remains in memory for the next prompt. Manually cancelling the initial model download still terminates that loading Worker.
+- The package lock pins `@huggingface/transformers@3.8.1`; the 3.8.1 distribution includes `InterruptableStoppingCriteria`. The model's streaming path still uses `TextStreamer` and the worker continues to keep inference off the React UI thread.
+- Secret-history scanning no longer runs on every push to `feature/eight-tab-island`. It still runs for PRs to `main` and pushes to `main`, avoiding duplicate push + PR scan runs for each feature commit.
+- Latest source head when these notes were written: `af5b30b16c8663347d768b6f81d4646ac7abc9ab`. PR #4 remains open and GitHub reports it mergeable.
+- Windows build run #260 and secret-history scan run #66 both failed before executing any workflow step. The jobs report `runner_id: 0`, an empty `steps` array, and an empty `runner_name`; this is a pre-runner dispatch failure, not a compiler diagnostic. The exact GitHub-side rejection message is not available through the connected GitHub API.
+- GitHub documents that private-repository standard hosted-runner costs draw from the account's included monthly compute usage, and additional usage may be blocked by account budgets. This is a plausible cause to check, not a confirmed diagnosis. Review the repository owner's Billing/Usage/Budgets and Actions settings before retrying CI.
+- No installer has been generated from this latest head. The existing 0.2.7 installers belong to an earlier commit and do not include these follow-up source changes. Do not merge or release until a green Windows build, secret scan, and actual Windows runtime tests are available.
