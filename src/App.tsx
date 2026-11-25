@@ -584,8 +584,16 @@ export default function App() {
         const reader = response.body?.getReader();
         let firstBytes: Uint8Array;
         if (reader) {
-          const chunk = await reader.read();
-          firstBytes = chunk.value || new Uint8Array();
+          const header = new Uint8Array(512);
+          let offset = 0;
+          while (offset < header.length) {
+            const chunk = await reader.read();
+            if (chunk.done || !chunk.value?.length) break;
+            const size = Math.min(chunk.value.length, header.length - offset);
+            header.set(chunk.value.subarray(0, size), offset);
+            offset += size;
+          }
+          firstBytes = header.subarray(0, offset);
           await reader.cancel().catch(() => {});
         } else {
           firstBytes = new Uint8Array(await response.arrayBuffer()).slice(0, 512);
