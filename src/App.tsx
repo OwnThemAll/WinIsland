@@ -933,6 +933,7 @@ export default function App() {
 
   const chooseTimerSound = async (file?: File) => {
     if (!file) return;
+    stopTimerAlarm();
     const supportedMimeTypes = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac"];
     const supportedExtension = /\.(mp3|wav|ogg|webm|m4a|aac)$/i.test(file.name);
     if (!supportedMimeTypes.includes(file.type) && !supportedExtension) {
@@ -954,6 +955,7 @@ export default function App() {
     }
   };
   const clearTimerSound = async () => {
+    stopTimerAlarm();
     try {
       await deleteTimerSoundAsset();
       setTimerSoundName("");
