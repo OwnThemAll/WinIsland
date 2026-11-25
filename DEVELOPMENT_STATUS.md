@@ -131,3 +131,12 @@ Last reviewed: 2026-11-25
 - Reviewed both workflow definitions. They use standard GitHub-hosted runners (`windows-latest` and `ubuntu-latest`), have valid pull-request triggers targeting `main`, and include `workflow_dispatch`. No workflow-level configuration change can be justified from the available evidence; the failure occurs before a job step starts.
 - The source checks for square media artwork and Qwen cancellation remain present in the production build chain, but the current branch has no dependency-backed build result.
 - No current-head installer or fresh secret-scan result exists. Do not merge or publish until runner dispatch works and both checks pass.
+
+## Qwen generation overlap guard — 2026-11-25
+
+- Source commit: `fbeb51e39fd012eb8337485a3747f8babe11142c`.
+- The dedicated Qwen Worker now rejects a second generation request while another generation is active. This protects the shared Transformers.js pipeline, token streamer and active interrupt handle from overlapping generation calls.
+- Extended `scripts/verify-qwen-stopping.mjs` to assert that the overlap guard runs before generation setup, while retaining the continue → interrupt → reset check for Transformers.js stopping criteria. The script is already part of `npm run build`.
+- The regression script has been updated in source but has **not** run against installed dependencies or in a production build in this environment.
+- After the two source commits, no workflow run was yet reported for the updated PR head. The immediately preceding Windows build run **#298** and Secret history scan run **#104** failed before any step executed; both job records had no runner, steps or logs.
+- PR #4 remains open and unmerged. No new installer is available: successful 0.2.7 build #252 predates these changes. Do not treat it as a build of the current branch.
