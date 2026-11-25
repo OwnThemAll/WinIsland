@@ -234,6 +234,7 @@ export default function App() {
   const [timerSoundVolume, setTimerSoundVolume] = useState(() => { const value = Number(readStored("winisland.timerSoundVolume")); return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 80; });
   const [timerNotificationEnabled, setTimerNotificationEnabled] = useState(() => readStored("winisland.timerNotificationEnabled") !== "false");
   const timerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const timerToneRef = useRef<{ context: AudioContext; oscillator: OscillatorNode } | null>(null);
   const timerToneIntervalRef = useRef<number | null>(null);
   const timerSoundSettingsRef = useRef({ url: timerSoundUrl, volume: timerSoundVolume, notifications: timerNotificationEnabled });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").map((x: any) => ({ ...x, avatar: typeof x.avatar === "string" && x.avatar.startsWith("data:image/") && x.avatar.length <= 90_000 ? x.avatar : undefined })).slice(0, 12) : []; } catch { return []; } });
@@ -392,6 +393,9 @@ export default function App() {
   useEffect(() => { writeStored("winisland.timerNotificationEnabled", String(timerNotificationEnabled)); }, [timerNotificationEnabled]);
   useEffect(() => { timerSoundSettingsRef.current = { url: timerSoundUrl, volume: timerSoundVolume, notifications: timerNotificationEnabled }; }, [timerSoundUrl, timerSoundVolume, timerNotificationEnabled]);
   useEffect(() => {
+    if (timerAudioRef.current) timerAudioRef.current.volume = timerSoundVolume / 100;
+  }, [timerSoundVolume]);
+  useEffect(() => {
     let active = true;
     void readTimerSoundAsset().then(record => {
       if (!active || !record) return;
@@ -407,6 +411,8 @@ export default function App() {
     }
     const audio = new Audio(timerSoundUrl);
     audio.preload = "auto";
+    audio.loop = false;
+    audio.volume = timerSoundSettingsRef.current.volume / 100;
     timerAudioRef.current = audio;
     return () => {
       audio.pause();
@@ -420,6 +426,12 @@ export default function App() {
     if (timerToneIntervalRef.current !== null) {
       window.clearInterval(timerToneIntervalRef.current);
       timerToneIntervalRef.current = null;
+    }
+    const tone = timerToneRef.current;
+    timerToneRef.current = null;
+    if (tone) {
+      try { tone.oscillator.stop(); } catch { /* It may already have ended. */ }
+      void tone.context.close().catch(() => {});
     }
     const audio = timerAudioRef.current;
     if (audio) { audio.pause(); audio.loop = false; }
@@ -979,6 +991,12 @@ export default function App() {
       window.clearInterval(timerToneIntervalRef.current);
       timerToneIntervalRef.current = null;
     }
+    const tone = timerToneRef.current;
+    timerToneRef.current = null;
+    if (tone) {
+      try { tone.oscillator.stop(); } catch { /* It may already have ended. */ }
+      void tone.context.close().catch(() => {});
+    }
     const audio = timerAudioRef.current;
     if (audio) {
       audio.pause();
@@ -989,11 +1007,18 @@ export default function App() {
   const playBuiltInTimerTone = async (volume: number) => {
     if (volume <= 0) return;
     let context: AudioContext | null = null;
+    let oscillator: OscillatorNode | null = null;
     try {
       context = new AudioContext();
+      oscillator = context.createOscillator();
+      const activeTone = { context, oscillator };
+      timerToneRef.current = activeTone;
       await context.resume();
+      if (timerToneRef.current !== activeTone) {
+        try { oscillator.stop(); } catch { /* Stopped by the alarm control. */ }
+        return;
+      }
       const now = context.currentTime;
-      const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = "sine";
       oscillator.frequency.setValueAtTime(880, now);
@@ -1004,11 +1029,15 @@ export default function App() {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
       oscillator.connect(gain);
       gain.connect(context.destination);
-      oscillator.onended = () => { void context?.close().catch(() => {}); };
+      oscillator.onended = () => {
+        if (timerToneRef.current === activeTone) timerToneRef.current = null;
+        void context?.close().catch(() => {});
+      };
       oscillator.start(now);
       oscillator.stop(now + 0.8);
     } catch {
       if (context) void context.close().catch(() => {});
+      if (timerToneRef.current?.context === context) timerToneRef.current = null;
       setToast("Не удалось воспроизвести звук таймера");
     }
   };
