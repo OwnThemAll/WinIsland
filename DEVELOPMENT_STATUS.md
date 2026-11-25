@@ -162,3 +162,6 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Added committed npm and Cargo dependency lockfiles for reproducible public builds; the lockfiles are based on the successful Windows CI #208 dependency resolution and updated to package version 0.2.6.
 - Added contributor/security/public-release documentation and issue templates. No license was selected on the maintainer's behalf; choosing and adding a LICENSE remains a publication blocker.
 - Repository is still private. The current PR #4 feature branch is not yet merged into the default main branch. Do not change visibility until CI, device testing, license selection and history/security review are complete.
+
+
+- Removed the temporary lockfile sync workflow after committing the npm and Cargo lockfiles; the Windows build now fails early if either lockfile is missing and installs strictly in locked mode.
