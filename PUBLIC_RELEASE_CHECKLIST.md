@@ -9,11 +9,11 @@ This checklist records the state of the repository before its visibility is chan
 - Current application work: **feature/eight-tab-island**, proposed through PR #4.
 - The feature branch is not yet merged into main.
 - README.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md and SECURITY.md are present on the feature branch.
-- The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns.
+- The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns. This is not a substitute for reviewing commit contents and personal information.
 - .gitignore excludes .env files, local credentials, signing material, editor folders and test output.
-- Full-history TruffleHog v3.100.0 scans passed on current commit `deb0796` in push run #5 and PR run #6, with no candidate findings. Scans ran without credential verification against provider APIs and suppressed raw output. Static PR-diff patterns also found no common token formats, private-key headers, local Windows user paths or email addresses; manual privacy review remains separate.
+- Full-history TruffleHog v3.100.0 scans passed on the 0.2.7 candidate in PR run #43, with no candidate findings. Scans ran without credential verification against provider APIs and suppressed raw output. Static PR-diff patterns also found no common token formats, private-key headers, local Windows user paths or email addresses; manual privacy review remains separate.
 - No LICENSE file is present. No license has been selected on the maintainer's behalf.
-- Windows CI run #234 passed on commit `deb0796`: committed lockfile verification, Rust tests, `npm ci`, frontend build, EXE/MSI packaging, output checks and artifact upload. The artifact contains `WinIsland_0.2.6_x64-setup.exe` and `WinIsland_0.2.6_x64_en-US.msi`. Both npm and Cargo lockfiles are committed and used in locked mode.
+- Windows CI run #239 passed on the initial dedicated-Qwen-Worker commit `9066e26` (0.2.6): lockfile verification, Rust tests, `npm ci`, frontend build, EXE/MSI packaging, output checks and artifact upload. The complete 0.2.7 candidate at `bdaa2e56` was being validated by Windows CI run #250; its result must be checked before release. Run #249 was cancelled before frontend build. Both npm and Cargo lockfiles are committed and used in locked mode.
 
 ## Blocking items before changing visibility
 
@@ -21,13 +21,19 @@ This checklist records the state of the repository before its visibility is chan
 - [x] Run full-history TruffleHog scans on the current PR head from both push and pull-request workflows; no candidate findings were reported. Manual review of the history for non-secret private/personal data remains outstanding.
 - [ ] Review the complete commit history and remove private information or sensitive material before publishing. Rewrite history only after reviewing the impact on contributors and existing pull requests.
 - [x] Commit the generated npm/Cargo lockfiles and require `npm ci` plus `cargo --locked` in Windows CI.
-- [ ] Merge the current, tested feature branch into main; confirm main contains the intended public source and README.
+- [ ] Merge the current feature branch into main; confirm main contains the intended public source and README.
 - [ ] Decide which historical feature/fix branches should remain. Do not delete branches until their useful changes are accounted for.
-- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.6 build: Qwen model download and chat generation, WASM and MJS asset resolution, repeating timer alarm/manual stop, screenshot selection, QR decoding, media controls, F8 microphone permissions, weather overlay and EXE/MSI install/uninstall. CI #234 verifies compilation and packaging only.
+- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.7 build: Qwen model download, streamed chat generation, cancellation/retry and UI responsiveness; WASM and MJS asset resolution; repeating timer alarm/manual stop; full-screen screenshot/QR selection; media controls; F8 microphone permissions; weather overlay; and EXE/MSI install/uninstall. CI #239 verifies that the initial Worker implementation compiles and packages; CI #250 must be confirmed for the full 0.2.7 candidate. CI does not verify runtime behavior.
 - [ ] Confirm the installer and application use the supplied star logo on a clean Windows installation.
 - [ ] Review README screenshots, links, feature checkboxes and release notes against the tested build.
 - [ ] Enable and verify appropriate repository protections and security features, including issue templates, private vulnerability reporting, Dependabot alerts, branch protection and secret scanning where available.
 - [ ] Create a tagged release only from the commit that passed the final Windows CI and runtime checks.
+
+## Current 0.2.7 validation notes
+
+- Qwen3 0.6B Instruct runs in a dedicated module Worker; the worker bundle and local ONNX WASM/MJS assets are checked by the production build. This proves packaging, not successful model inference on Windows.
+- PR #6 contains the follow-up full-screen screenshot/QR selection changes. Its Windows DPI, capture, QR and installer smoke tests remain outstanding.
+- Do not publish the repository or create a release while the license decision, full-history privacy review, merge-to-main, and Windows runtime tests remain incomplete.
 
 ## Final publication step
 
