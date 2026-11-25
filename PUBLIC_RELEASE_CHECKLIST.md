@@ -44,3 +44,13 @@ This checklist records the state of the repository before its visibility is chan
 ## Important distinction
 
 The private field in package.json only prevents accidental npm publishing. It does not control whether the GitHub repository is public or private.
+
+
+## Latest follow-up — 2026-11-25 17:59 Europe/Warsaw
+
+- PR #4 head: `700d4a2dba14a2a2500a85ac50bd16bee2569503`. The feature branch now includes the latest `main` commit; comparison reports **365 commits ahead, 0 behind**. The current `main` README was preserved in the merge tree.
+- Media artwork CSS explicitly fixes both compact and expanded cover slots to square 1:1 geometry. Images use centered `object-fit: cover` and inherit the rounded-square frame.
+- Qwen chat UI exposes a single explicit active-request stop action. The redundant model-load cancel is disabled while `chatBusy`; the assistant text now says the request was stopped by the **Прервать** button instead of implying an unexplained automatic stop.
+- Latest PR checks: Windows build run #255 and secret history scan run #54 failed before the first job step. The job records have empty step lists, no assigned runner name, and no available logs. This does **not** provide a source-code compiler diagnostic. Investigate GitHub Actions runner availability and repository billing/usage settings before interpreting these as code failures.
+- Rerunning both failed jobs reproduced the same pre-step failure. No new installer was produced from this head. The existing 0.2.7 artifact was built from the earlier successful CI candidate and does not include these follow-up changes.
+- Do not merge or publish on the basis of these checks. Re-run CI after runner availability is restored, then complete real Windows smoke tests for Qwen and the other release-critical features.
