@@ -22,12 +22,11 @@ function readConfig(): EffectConfig {
 export default function WeatherEffectsOverlay() {
   const [config, setConfig] = useState<EffectConfig>(readConfig);
   useEffect(() => {
+    let active = true;
     let unlisten: (() => void) | undefined;
     const overlayWindow = getCurrentWindow();
-    // The native window is created hidden; show it after React commits the
-    // transparent particle view. Do not wait for requestAnimationFrame here:
-    // hidden WebViews may throttle animation frames before they are shown.
-    void overlayWindow.show().catch(() => {});
+    // Register before showing the native window so the first live settings
+    // update cannot race the listener installation.
     void listen<Partial<EffectConfig>>("winisland-effects-update", event => {
       const detail = event.payload;
       if (!detail || !["rain", "autumn", "snow", "sakura"].includes(String(detail.effect))) return;
@@ -37,8 +36,17 @@ export default function WeatherEffectsOverlay() {
         speed: Number.isFinite(detail.speed) ? Math.max(0.4, Math.min(2.5, Number(detail.speed))) : current.speed,
         wind: Number.isFinite(detail.wind) ? Math.max(0, Math.min(100, Number(detail.wind))) : current.wind
       }));
-    }).then(fn => { unlisten = fn; }).catch(() => {});
-    return () => { unlisten?.(); };
+    }).then(stop => {
+      if (active) unlisten = stop;
+      else stop();
+    }).catch(() => {});
+    // The native window is created hidden. Do not wait for requestAnimationFrame:
+    // hidden WebViews may throttle animation frames before they are shown.
+    void overlayWindow.show().catch(() => {});
+    return () => {
+      active = false;
+      unlisten?.();
+    };
   }, []);
   const wind = ((config.wind - 50) * 0.3).toFixed(2) + "vw";
   return (
