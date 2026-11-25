@@ -44,7 +44,6 @@ The Windows CI workflow builds both NSIS EXE and WiX MSI installers.
 - Keep pull requests focused and describe the user-visible effect.
 - Include steps used to test the change and any remaining limitations.
 - Update README.md and DEVELOPMENT_STATUS.md when feature status or user-facing behavior changes.
-- Do not commit generated output, local model caches, .env files, API tokens, signing keys, certificates, or personal test data.
 - Do not commit generated output, local model caches, .env files, API tokens, signing keys, certificates, or personal test data. Keep package-lock.json and src-tauri/Cargo.lock in sync with their manifests.
 
 ## Code expectations
