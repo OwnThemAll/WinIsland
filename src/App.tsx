@@ -678,6 +678,7 @@ export default function App() {
       if (targetId === null) return;
       try {
         worker.postMessage({ type: "interrupt", targetId });
+        setToast("Останавливаю генерацию Qwen…");
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         setQwenError("Не удалось отправить команду остановки Qwen: " + reason.slice(0, 180));
