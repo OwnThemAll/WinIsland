@@ -1,6 +1,6 @@
 # WinIsland development status
 
-Last reviewed: 2026-11-24
+Last reviewed: 2026-11-25
 
 ## Current baseline
 
@@ -13,6 +13,7 @@ Last reviewed: 2026-11-24
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
 - Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24) for version 0.2.4. Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
 - Version 0.2.5 Windows CI #208 passed Rust tests, frontend build, EXE/MSI creation, output verification and artifact upload. The user then reported Unexpected token '<' from Qwen. Version 0.2.6 now uses explicit absolute URLs for both ONNX CPU .wasm and .mjs files and checks HTTP status, content type and file signatures before initializing the model. This runtime correction still needs a Windows device test.
+- Windows CI run #222 is validating version 0.2.6 at the current PR head; at this review it has passed Windows/MSVC setup and is running Rust unit tests. No 0.2.6 installers are available until frontend build, packaging and artifact upload complete.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
