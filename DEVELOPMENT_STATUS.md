@@ -9,12 +9,12 @@ Last reviewed: 2026-11-25
 - Active development branch: `feature/eight-tab-island`.
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
 - Repository visibility remains **private**.
-- The PR currently contains 337 commits ahead of `main` and 1 commit behind it. The PR is mergeable, but the complete history and diff still need maintainer review before merge or publication.
+- The feature branch is currently 385 commits ahead of `main` and 0 commits behind it. PR #4 is open and reported mergeable; merge and publication remain blocked on CI, device testing, license selection and maintainer review. The PR is mergeable, but the complete history and diff still need maintainer review before merge or publication.
 
 ## Latest verified Windows build
 
-- Windows CI run **#234** passed on commit `deb0796`: committed-lockfile verification, Rust unit tests, `npm ci`, frontend build, NSIS EXE/MSI packaging, installer-output verification and artifact upload all succeeded.
-- Run #234 produced `WinIsland_0.2.6_x64-setup.exe` (9,633,837 bytes) and `WinIsland_0.2.6_x64_en-US.msi` (11,272,192 bytes).
+- The latest successful Windows CI build is run **#252**, on commit `0a5fb13678794be4b7391c9f5d7cadcefdb9d165** (WinIsland 0.2.7). Lockfile verification, Rust tests, `npm ci`, frontend production build, Qwen Worker/ONNX asset checks, NSIS EXE/MSI packaging, installer checks and artifact upload succeeded.
+- Run #252 produced `WinIsland_0.2.7_x64-setup.exe` and `WinIsland_0.2.7_x64_en-US.msi`.
 - SHA-256 values were checked against GitHub's published artifact digest:
   - EXE: `4f2ac39be5154b32fb01b02669facc3cdc63633392a680587533a036c44659aa`
   - MSI: `f77014cf636c8abca601540315b187c702607eb51af22610774dd7cca6b19312`
@@ -70,7 +70,7 @@ Last reviewed: 2026-11-25
 
 ## Release blockers
 
-1. Review the complete PR diff and 337-commit history for private/personal information and decide whether any history cleanup is needed.
+1. Review the complete PR diff and 385-commit history for private/personal information and decide whether any history cleanup is needed.
 2. Choose and add a license.
 3. Complete Windows 10 and Windows 11 smoke tests: Qwen model download and chat generation, WASM/MJS loading, repeating timer alarm/manual stop, screenshot selection, QR decode, media controls, F8 microphone permissions, weather overlay, installer icon, install/uninstall and clean reinstall.
 4. Review the historical feature/fix branches and decide which should remain.
@@ -89,3 +89,14 @@ Last reviewed: 2026-11-25
 - Bumped all package/Tauri/Cargo/npm lockfile versions consistently to 0.2.7.
 - The production verification script now checks that the Qwen worker bundle was emitted alongside the ONNX WASM/MJS assets.
 - The 0.2.7 follow-up (watchdogs, cancellation, pause behavior, worker-bundle verification and version bump) is awaiting its own Windows CI run. A Windows 10/11 runtime test is still required to confirm the island remains responsive under CPU/memory load.
+
+
+## Current development follow-up — 2026-11-25
+
+- PR #4 head and `feature/eight-tab-island` are being kept in sync. The current PR is not merged and the repository remains private.
+- Qwen model loading and generation cancellation are separate operations. Cancelling a model load now reports that the model download was cancelled; cooperative Stop during generation reports that generation was stopped. The loaded Worker/model remains available after generation Stop.
+- The Qwen Worker uses Transformers.js `InterruptableStoppingCriteria` through a `StoppingCriteriaList`. The dependency lock pins Transformers.js 3.8.1. A small regression script is included in `npm run build` to verify continue → interrupt → reset against the installed package.
+- The regression script has only had a JavaScript syntax check locally; it has not yet executed against installed dependencies because the local environment cannot reach the npm registry.
+- Latest PR checks observed on head `9c2e01503de54f4d78321fbb049b8d5fdf604842`: Windows build run #271 and secret-history scan run #77 both failed before their first step with no runner assigned (runner ID 0, no runner name, empty step lists). No compiler/test output was produced. This is a runner dispatch failure, not evidence of a source compilation error.
+- The successful 0.2.7 build #252 predates the recent cooperative Qwen Stop changes. It is not an installer for the current PR head.
+- Current release gate: obtain a successful CI run on the latest head, then test Qwen load/generate/Stop/retry on Windows 10/11 and complete the documented public-release review.
