@@ -2,7 +2,7 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-**Version:** 0.2.6 (Windows preview; Qwen runtime and timer alarm changes pending CI/device verification)
+**Version:** 0.2.6 (Windows preview; CI #234 passed; real-device smoke tests pending)
 
 ## Branding
 

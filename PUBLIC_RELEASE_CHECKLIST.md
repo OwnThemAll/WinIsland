@@ -9,21 +9,21 @@ This checklist records the state of the repository before its visibility is chan
 - Current application work: **feature/eight-tab-island**, proposed through PR #4.
 - The feature branch is not yet merged into main.
 - README.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md and SECURITY.md are present on the feature branch.
-- The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export.
+- The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns.
 - .gitignore excludes .env files, local credentials, signing material, editor folders and test output.
-- A static source review did not identify a literal Hugging Face or AudD credential. Search results for common token/secret markers were empty; this is not a substitute for a full history scan.
+- Full-history TruffleHog v3.100.0 scans passed on current commit `deb0796` in push run #5 and PR run #6, with no candidate findings. Scans ran without credential verification against provider APIs and suppressed raw output. Static PR-diff patterns also found no common token formats, private-key headers, local Windows user paths or email addresses; manual privacy review remains separate.
 - No LICENSE file is present. No license has been selected on the maintainer's behalf.
-- Windows CI run #223 passed all Rust tests, frontend build, EXE/MSI packaging, output checks and upload for 0.2.6. `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` were then committed to the feature branch by the lockfile sync workflow. Windows CI now requires both committed lockfiles.
+- Windows CI run #234 passed on commit `deb0796`: committed lockfile verification, Rust tests, `npm ci`, frontend build, EXE/MSI packaging, output checks and artifact upload. The artifact contains `WinIsland_0.2.6_x64-setup.exe` and `WinIsland_0.2.6_x64_en-US.msi`. Both npm and Cargo lockfiles are committed and used in locked mode.
 
 ## Blocking items before changing visibility
 
 - [ ] Choose a license and add the corresponding LICENSE file. Until this decision is made, public visibility does not grant others permission to reuse, modify or redistribute the code.
-- [ ] Run GitHub secret scanning across the complete repository history, including all branches and deleted files. If a credential was ever committed, revoke/rotate it; deleting the file in a later commit is not sufficient.
+- [x] Run full-history TruffleHog scans on the current PR head from both push and pull-request workflows; no candidate findings were reported. Manual review of the history for non-secret private/personal data remains outstanding.
 - [ ] Review the complete commit history and remove private information or sensitive material before publishing. Rewrite history only after reviewing the impact on contributors and existing pull requests.
 - [x] Commit the generated npm/Cargo lockfiles and require `npm ci` plus `cargo --locked` in Windows CI.
 - [ ] Merge the current, tested feature branch into main; confirm main contains the intended public source and README.
 - [ ] Decide which historical feature/fix branches should remain. Do not delete branches until their useful changes are accounted for.
-- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.6 build: Qwen model download and chat generation, WASM and MJS asset resolution, repeating timer alarm/manual stop, screenshot selection, QR decoding, media controls, F8 microphone permissions, weather overlay and EXE/MSI install/uninstall.
+- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.6 build: Qwen model download and chat generation, WASM and MJS asset resolution, repeating timer alarm/manual stop, screenshot selection, QR decoding, media controls, F8 microphone permissions, weather overlay and EXE/MSI install/uninstall. CI #234 verifies compilation and packaging only.
 - [ ] Confirm the installer and application use the supplied star logo on a clean Windows installation.
 - [ ] Review README screenshots, links, feature checkboxes and release notes against the tested build.
 - [ ] Enable and verify appropriate repository protections and security features, including issue templates, private vulnerability reporting, Dependabot alerts, branch protection and secret scanning where available.

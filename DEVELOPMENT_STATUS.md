@@ -9,16 +9,19 @@ Last reviewed: 2026-11-25
 - Active development branch: `feature/eight-tab-island`.
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
 - Repository visibility remains **private**.
-- The current feature branch contains 334 commits ahead of `main` and is one commit behind it. The PR is mergeable at the time of this review, but its full history and diff need owner review before merging or publishing.
+- The PR currently contains 337 commits ahead of `main` and 1 commit behind it. The PR is mergeable, but the complete history and diff still need maintainer review before merge or publication.
 
 ## Latest verified Windows build
 
-- Windows CI run **#223** passed for version 0.2.6 on commit `2230da1`: Rust unit tests, npm lockfile generation, npm installation, frontend build, NSIS EXE/MSI packaging, installer-output verification and artifact upload all succeeded.
-- The artifact contained `WinIsland_0.2.6_x64-setup.exe` and `WinIsland_0.2.6_x64_en-US.msi`.
-- The CI-generated `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` are now committed on the feature branch. Their root package/crate version is 0.2.6.
-- Windows CI now requires both committed lockfiles, runs `npm ci` and uses `cargo test --locked`. It no longer silently generates missing lockfiles during the Windows build.
-- The latest timer stop-response code and strict locked-mode workflow are being checked by Windows CI run **#231**. Run #223 predates the final immediate-stop change to the built-in timer tone.
-- A successful CI run proves compilation and installer packaging, not runtime behavior on a user's Windows device.
+- Windows CI run **#234** passed on commit `deb0796`: committed-lockfile verification, Rust unit tests, `npm ci`, frontend build, NSIS EXE/MSI packaging, installer-output verification and artifact upload all succeeded.
+- Run #234 produced `WinIsland_0.2.6_x64-setup.exe` (9,633,837 bytes) and `WinIsland_0.2.6_x64_en-US.msi` (11,272,192 bytes).
+- SHA-256 values were checked against GitHub's published artifact digest:
+  - EXE: `4f2ac39be5154b32fb01b02669facc3cdc63633392a680587533a036c44659aa`
+  - MSI: `f77014cf636c8abca601540315b187c702607eb51af22610774dd7cca6b19312`
+  - Original CI installer ZIP: `457b5352943d31d4ca6fcbde69cf536c67d543cd7329e0b1f94d25b8ee2ca063`
+- The committed `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` both match WinIsland 0.2.6.
+- Windows CI checks for committed lockfiles, uses `npm ci` and `cargo test --locked`. It fails early if either lockfile is missing.
+- CI confirms compilation and installer packaging, not runtime behavior on a user's Windows device.
 
 ## Qwen runtime
 
@@ -26,7 +29,7 @@ Last reviewed: 2026-11-25
 - The app bundles the matching CPU pair `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` into `public/onnx`.
 - Version 0.2.6 configures explicit absolute `wasm` and `mjs` URLs, checks HTTP status/content type and validates the WASM signature before loading the model.
 - Tauri CSP `connect-src` includes `'self'` to permit same-origin runtime asset requests.
-- These changes are intended to diagnose the user's `no available backend found` / `Unexpected token '<'` report. The error is **not considered fixed** until Qwen loads the model and generates an answer on Windows 10/11.
+- These changes address the reported `no available backend found` / `Unexpected token '<'` failure path with explicit diagnostics. **Qwen model download and response generation have not yet been verified on a real Windows installation.**
 - The first Q4 model download is about 1 GB; model loading and inference performance depend on the machine.
 
 ## Timer and compact logo
@@ -36,7 +39,7 @@ Last reviewed: 2026-11-25
 - Reset/restart, changing/removing the custom sound and application exit stop the alarm.
 - The active built-in oscillator is tracked and can be stopped immediately; the custom audio element's volume follows the slider while playing.
 - The compact island logo image fills the logo tile rather than remaining a small inset mark.
-- Timer playback and logo appearance still require a real Windows visual/audio smoke test.
+- The latest timer code passed the Windows build, but actual playback and stop behavior still need a Windows audio smoke test.
 
 ## Other application features
 
@@ -55,20 +58,21 @@ Last reviewed: 2026-11-25
 - Added `CONTRIBUTING.md`, `SECURITY.md`, `PUBLIC_RELEASE_CHECKLIST.md`, issue templates, a PR template and Dependabot configuration.
 - Added local credential/signing-file patterns to `.gitignore`.
 - Committed npm and Cargo lockfiles; CI now uses locked installs.
-- Added `.github/workflows/secret-history-scan.yml` using TruffleHog v3.100.0. It runs with read-only repository permissions, checks full Git history/refs and is triggered on PRs, pushes to the feature/default branches and manual dispatch. The scan result is still pending.
-- A path/name scan across all 10 current branches found no `.env`, private-key, certificate or similarly named secret files. Static content searches did not identify obvious literal Hugging Face or AudD tokens. These checks are **not a substitute** for a completed full history scan.
+- Added `.github/workflows/secret-history-scan.yml` using TruffleHog v3.100.0. It runs with read-only repository permissions, checks full Git history/refs without verifying candidate credentials against provider APIs, and suppresses raw scanner output from CI logs.
+- The full-history scan passed on current commit `deb0796` in both push run **#5** and PR run **#6**, with no candidate findings.
+- A filename/path scan across all 10 current branches found no `.env`, private-key, certificate or similarly named secret files. A pattern scan of the PR diff did not find common token formats, private-key headers, local Windows user paths or email addresses. These checks do not replace manual review of the history and diff for private/personal information.
 - No `LICENSE` file exists. No license has been selected on the owner's behalf.
 - The repository remains private; the current feature branch has not been merged into `main`.
+- Branch-protection and repository security settings could not be fully verified with the current GitHub integration permissions.
 
 ## Release blockers
 
-1. Complete the TruffleHog history scan and triage any findings. Revoke/rotate a credential if it was ever committed; deleting it later is not enough.
-2. Review the complete PR diff and 334-commit history for private material and decide whether any history cleanup is needed.
-3. Choose and add a license.
-4. Complete Windows 10 and Windows 11 smoke tests: Qwen model download and chat generation, WASM/MJS loading, repeating timer alarm/manual stop, screenshot selection, QR decode, media controls, F8 microphone permissions, weather overlay, installer icon, install/uninstall and clean reinstall.
-5. Confirm the lockfiles and strict build workflow on the latest successful Windows CI run.
-6. Merge the reviewed feature branch into `main`; decide which historical branches should remain.
-7. Verify repository security features and branch protections before changing visibility.
-8. Create a tagged release only from the commit that passes final CI and device tests.
+1. Review the complete PR diff and 337-commit history for private/personal information and decide whether any history cleanup is needed.
+2. Choose and add a license.
+3. Complete Windows 10 and Windows 11 smoke tests: Qwen model download and chat generation, WASM/MJS loading, repeating timer alarm/manual stop, screenshot selection, QR decode, media controls, F8 microphone permissions, weather overlay, installer icon, install/uninstall and clean reinstall.
+4. Review the historical feature/fix branches and decide which should remain.
+5. Verify the intended repository security features and branch protections with an account that has the required permissions.
+6. Merge the reviewed feature branch into `main`.
+7. Create a tagged release only from the commit that passes final CI and device tests.
 
 **Do not change repository visibility until the owner has chosen the license and approved the history/security review.**
