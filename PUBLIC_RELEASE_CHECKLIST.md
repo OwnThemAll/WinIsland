@@ -13,14 +13,14 @@ This checklist records the state of the repository before its visibility is chan
 - .gitignore excludes .env files, local credentials, signing material, editor folders and test output.
 - A static source review did not identify a literal Hugging Face or AudD credential. Search results for common token/secret markers were empty; this is not a substitute for a full history scan.
 - No LICENSE file is present. No license has been selected on the maintainer's behalf.
-- Windows CI run #223 passed all Rust tests, frontend build, EXE/MSI packaging, output checks and upload for 0.2.6. The run generated package-lock.json (lockfile v3, package 0.2.6) and src-tauri/Cargo.lock; both are available as a separate CI artifact but are not yet committed in the current repository tree.
+- Windows CI run #223 passed all Rust tests, frontend build, EXE/MSI packaging, output checks and upload for 0.2.6. `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` were then committed to the feature branch by the lockfile sync workflow. Windows CI now requires both committed lockfiles.
 
 ## Blocking items before changing visibility
 
 - [ ] Choose a license and add the corresponding LICENSE file. Until this decision is made, public visibility does not grant others permission to reuse, modify or redistribute the code.
 - [ ] Run GitHub secret scanning across the complete repository history, including all branches and deleted files. If a credential was ever committed, revoke/rotate it; deleting the file in a later commit is not sufficient.
 - [ ] Review the complete commit history and remove private information or sensitive material before publishing. Rewrite history only after reviewing the impact on contributors and existing pull requests.
-- [ ] Commit the generated, CI-verified dependency lockfiles (package-lock.json and src-tauri/Cargo.lock) and keep CI in locked mode.
+- [x] Commit the generated npm/Cargo lockfiles and require `npm ci` plus `cargo --locked` in Windows CI.
 - [ ] Merge the current, tested feature branch into main; confirm main contains the intended public source and README.
 - [ ] Decide which historical feature/fix branches should remain. Do not delete branches until their useful changes are accounted for.
 - [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.6 build: Qwen model download and chat generation, WASM and MJS asset resolution, repeating timer alarm/manual stop, screenshot selection, QR decoding, media controls, F8 microphone permissions, weather overlay and EXE/MSI install/uninstall.
