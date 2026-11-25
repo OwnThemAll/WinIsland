@@ -25,24 +25,33 @@ export default function WeatherEffectsOverlay() {
     let active = true;
     let unlisten: (() => void) | undefined;
     const overlayWindow = getCurrentWindow();
-    // Register before showing the native window so the first live settings
-    // update cannot race the listener installation.
-    void listen<Partial<EffectConfig>>("winisland-effects-update", event => {
-      const detail = event.payload;
-      if (!detail || !["rain", "autumn", "snow", "sakura"].includes(String(detail.effect))) return;
-      setConfig(current => ({
-        effect: detail.effect as EffectKind,
-        density: Number.isFinite(detail.density) ? Math.max(12, Math.min(240, Math.round(Number(detail.density)))) : current.density,
-        speed: Number.isFinite(detail.speed) ? Math.max(0.4, Math.min(2.5, Number(detail.speed))) : current.speed,
-        wind: Number.isFinite(detail.wind) ? Math.max(0, Math.min(100, Number(detail.wind))) : current.wind
-      }));
-    }).then(stop => {
-      if (active) unlisten = stop;
-      else stop();
-    }).catch(() => {});
-    // The native window is created hidden. Do not wait for requestAnimationFrame:
-    // hidden WebViews may throttle animation frames before they are shown.
-    void overlayWindow.show().catch(() => {});
+    const registerListenerAndShow = async () => {
+      try {
+        // Await registration: invoking listen() and show() side by side still
+        // allows the first native update to arrive before the listener exists.
+        const stop = await listen<Partial<EffectConfig>>("winisland-effects-update", event => {
+          const detail = event.payload;
+          if (!detail || !["rain", "autumn", "snow", "sakura"].includes(String(detail.effect))) return;
+          setConfig(current => ({
+            effect: detail.effect as EffectKind,
+            density: Number.isFinite(detail.density) ? Math.max(12, Math.min(240, Math.round(Number(detail.density)))) : current.density,
+            speed: Number.isFinite(detail.speed) ? Math.max(0.4, Math.min(2.5, Number(detail.speed))) : current.speed,
+            wind: Number.isFinite(detail.wind) ? Math.max(0, Math.min(100, Number(detail.wind))) : current.wind
+          }));
+        });
+        if (!active) {
+          stop();
+          return;
+        }
+        unlisten = stop;
+        // The native window is created hidden. Do not wait for requestAnimationFrame:
+        // hidden WebViews may throttle animation frames before they are shown.
+        await overlayWindow.show();
+      } catch {
+        // The overlay can still render its initial query-string configuration.
+      }
+    };
+    void registerListenerAndShow();
     return () => {
       active = false;
       unlisten?.();
