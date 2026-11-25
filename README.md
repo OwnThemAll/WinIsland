@@ -1,7 +1,5 @@
 # WinIsland
-
-A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
-
+A Windows desktop companion
 ## Requirements
 
 ### For developers
@@ -12,21 +10,6 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ### For users
 - Windows 10 or Windows 11 (64-bit)
 - WebView2 Runtime. 
-
-## Current feature status
-
-- [x] Animated compact island and expandable panel
-- [x] Live clock and date
-- [x] Network connectivity indicator
-- [x] Native battery status when hardware exposes it
-- [x] Quick tools: notification permission and local Focus mode
-- [x] Persistent local preferences (clock format, hover behavior, shortcut hint)
-- [ ] Windows media session integration and playback controls
-- [ ] Launch at Windows startup
-- [ ] Configurable notification and appearance settings
-- [ ] Release installer validation on Windows 10/11
-
-## Development
 
 ```powershell
 npm install
@@ -45,4 +28,3 @@ npm run tauri build
 - `src-tauri/` — Tauri and Rust desktop shell
 - `.github/workflows/` — Windows CI build
 
-This project is an independent implementation.
