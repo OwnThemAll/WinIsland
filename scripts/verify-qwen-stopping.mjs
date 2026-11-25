@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   InterruptableStoppingCriteria,
   StoppingCriteriaList
 } from "@huggingface/transformers";
+
+const workerSource = await readFile(new URL("../src/qwen.worker.ts", import.meta.url), "utf8");
+const loadReturn = workerSource.indexOf('if (request.type === "load")');
+const overlapGuard = workerSource.indexOf("if (activeGeneration) {", loadReturn);
+const generationSetup = workerSource.indexOf("const messages = Array.isArray(request.messages)", loadReturn);
+
+assert.ok(loadReturn >= 0, "Qwen Worker must keep model loading separate from generation.");
+assert.ok(overlapGuard > loadReturn, "Qwen Worker must reject a second generation after model loading.");
+assert.ok(generationSetup > overlapGuard, "The overlap guard must run before a new generation is prepared.");
 
 const interrupt = new InterruptableStoppingCriteria();
 const criteria = new StoppingCriteriaList();
@@ -17,4 +27,4 @@ assert.deepEqual(criteria(inputIds, scores), [true], "Generation should stop aft
 interrupt.reset();
 assert.deepEqual(criteria(inputIds, scores), [false], "Generation should resume after reset().");
 
-console.log("Verified Transformers.js Qwen stopping criteria: continue -> interrupt -> reset.");
+console.log("Verified Qwen generation serialization and stopping criteria: continue -> interrupt -> reset.");
