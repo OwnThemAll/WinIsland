@@ -321,6 +321,15 @@ async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> 
     capture_result
 }
 
+const MAX_QR_IMAGE_PIXELS: u64 = 20_000_000;
+
+fn validate_qr_image_dimensions(width: u32, height: u32) -> Result<(), String> {
+    if width == 0 || height == 0 || u64::from(width) * u64::from(height) > MAX_QR_IMAGE_PIXELS {
+        return Err("Размер изображения превышает допустимые пределы.".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn scan_qr_codes(image_data_url: String) -> Result<Vec<String>, String> {
     if image_data_url.len() > 40 * 1024 * 1024 {
@@ -342,9 +351,7 @@ async fn scan_qr_codes(image_data_url: String) -> Result<Vec<String>, String> {
                 .map_err(|error| format!("Формат изображения не распознан: {error}"))?;
             let (width, height) = reader.into_dimensions()
                 .map_err(|error| format!("Не удалось прочитать размеры изображения: {error}"))?;
-            if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 80_000_000 {
-                return Err("Размер изображения превышает допустимые пределы.".to_string());
-            }
+            validate_qr_image_dimensions(width, height)?;
 
             let decoded_image = image::load_from_memory(&bytes)
                 .map_err(|error| format!("Не удалось открыть изображение: {error}"))?;
@@ -564,6 +571,26 @@ mod recognition_tests {
             decode_wav_audio(&encoded).unwrap_err(),
             "Ожидался WAV-аудиофрагмент."
         );
+    }
+
+    #[test]
+    fn accepts_qr_images_within_the_pixel_budget() {
+        assert!(super::validate_qr_image_dimensions(5_000, 4_000).is_ok());
+        assert!(super::validate_qr_image_dimensions(1, 1).is_ok());
+    }
+
+    #[test]
+    fn rejects_qr_images_over_the_pixel_budget() {
+        assert_eq!(
+            super::validate_qr_image_dimensions(5_001, 4_000).unwrap_err(),
+            "Размер изображения превышает допустимые пределы."
+        );
+    }
+
+    #[test]
+    fn rejects_zero_sized_qr_images() {
+        assert!(super::validate_qr_image_dimensions(0, 100).is_err());
+        assert!(super::validate_qr_image_dimensions(100, 0).is_err());
     }
 
     #[test]
