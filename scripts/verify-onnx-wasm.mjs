@@ -1,9 +1,10 @@
-import { stat, open } from "node:fs/promises";
+import { stat, open, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const output = path.join(root, "dist", "onnx");
+const assetsOutput = path.join(root, "dist", "assets");
 const requiredAssets = [
   "ort-wasm-simd-threaded.wasm",
   "ort-wasm-simd-threaded.mjs"
@@ -37,4 +38,13 @@ try {
   await wasmHandle.close();
 }
 
-console.log("Verified ONNX Runtime CPU WASM and MJS assets in dist/onnx.");
+const builtAssets = await readdir(assetsOutput);
+const workerBundle = builtAssets.find(name => /^qwen\\.worker.*\\.js$/i.test(name));
+if (!workerBundle) {
+  throw new Error(
+    "Vite did not emit the dedicated Qwen Web Worker bundle into dist/assets. " +
+    "The chat would otherwise fall back to a broken or blocking main-thread path."
+  );
+}
+
+console.log("Verified ONNX Runtime CPU WASM/MJS assets and Qwen Web Worker bundle: " + workerBundle);
