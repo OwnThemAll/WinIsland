@@ -562,7 +562,7 @@ export default function App() {
     if (qwenWorkerRef.current) return qwenWorkerRef.current;
     const worker = new Worker(new URL("./qwen.worker.ts", import.meta.url), { type: "module", name: "winisland-qwen" });
     worker.onmessage = (event: MessageEvent) => {
-      const message = event.data as { type?: string; id?: number; progress?: number; answer?: string; error?: string };
+      const message = event.data as { type?: string; id?: number; progress?: number; answer?: string; text?: string; error?: string };
       if (!message || typeof message.id !== "number") return;
       if (message.type === "progress") {
         if (typeof message.progress === "number" && Number.isFinite(message.progress)) {
@@ -572,6 +572,19 @@ export default function App() {
       }
       const pending = qwenWorkerPendingRef.current.get(message.id);
       if (!pending) return;
+      if (message.type === "token") {
+        if (typeof message.text === "string" && message.text) {
+          setChatMessages(current => {
+            const next = [...current];
+            const last = next[next.length - 1];
+            if (last?.role === "assistant") {
+              next[next.length - 1] = { ...last, text: last.text + message.text };
+            }
+            return next;
+          });
+        }
+        return;
+      }
       window.clearTimeout(pending.timeoutId);
       qwenWorkerPendingRef.current.delete(message.id);
       if (message.type === "ready") {
@@ -753,7 +766,12 @@ export default function App() {
           const next = [...current];
           const last = next[next.length - 1];
           if (last?.role === "assistant") {
-            next[next.length - 1] = { ...last, text: "Генерация остановлена. Можешь отправить новый запрос." };
+            next[next.length - 1] = {
+              ...last,
+              text: last.text
+                ? last.text + "\n\nГенерация остановлена. Можешь отправить новый запрос."
+                : "Генерация остановлена. Можешь отправить новый запрос."
+            };
           }
           return next;
         });
@@ -766,9 +784,10 @@ export default function App() {
         const next = [...current];
         const last = next[next.length - 1];
         if (last?.role === "assistant") {
+          const errorText = (!qwenWorkerReadyRef.current ? "Не удалось загрузить Qwen: " : "Не удалось сгенерировать ответ: ") + message.slice(0, 180);
           next[next.length - 1] = {
             ...last,
-            text: (!qwenWorkerReadyRef.current ? "Не удалось загрузить Qwen: " : "Не удалось сгенерировать ответ: ") + message.slice(0, 180)
+            text: last.text ? last.text + "\n\n" + errorText : errorText
           };
         }
         return next;
