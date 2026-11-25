@@ -127,7 +127,7 @@ async function getGenerator(requestId: number) {
   return generatorPromise;
 }
 
-function applyQwenChatTemplate(messages: WorkerChatMessage[]) {
+function applyQwenChatTemplate() {
   const qwenChatTemplate = [
     "{%- for message in messages -%}",
     "{{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' -}}",
@@ -186,7 +186,7 @@ async function handleRequest(request: QwenWorkerRequest) {
     if (!messages.length) throw new Error("Не удалось подготовить сообщения для Qwen.");
 
     const prompt = generator.tokenizer.apply_chat_template(messages, {
-      chat_template: applyQwenChatTemplate(messages),
+      chat_template: applyQwenChatTemplate(),
       tokenize: false,
       add_generation_prompt: true
     }) as string;
