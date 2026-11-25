@@ -14,7 +14,7 @@ type QwenWorkerEnvironment = {
 };
 
 let generatorPromise: Promise<any> | null = null;
-let activeGeneration: { requestId: number; stoppingCriteria: InstanceType<typeof InterruptableStoppingCriteria> } | null = null;
+let activeGeneration: { requestId: number; stoppingCriteria: InstanceType<typeof InterruptableStoppingCriteria>; interrupted: boolean } | null = null;
 
 const send = (message: Record<string, unknown>) => {
   self.postMessage(message);
@@ -205,7 +205,8 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
       }
     });
     const stoppingCriteria = new InterruptableStoppingCriteria();
-    activeGeneration = { requestId: request.id, stoppingCriteria };
+    const generationState = { requestId: request.id, stoppingCriteria, interrupted: false };
+    activeGeneration = generationState;
 
     let result: any;
     try {
@@ -225,7 +226,7 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
       if (activeGeneration?.requestId === request.id) activeGeneration = null;
     }
 
-    if (stoppingCriteria.interrupted) {
+    if (generationState.interrupted) {
       send({ type: "cancelled", id: request.id });
       return;
     }
@@ -248,6 +249,7 @@ self.addEventListener("message", event => {
 
   if (request.type === "interrupt") {
     if (activeGeneration?.requestId === request.targetId) {
+      activeGeneration.interrupted = true;
       activeGeneration.stoppingCriteria.interrupt();
     }
     return;
