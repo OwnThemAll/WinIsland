@@ -156,3 +156,11 @@ Last reviewed: 2026-11-25
 - If hiding the weather overlay fails after the main window was hidden, it attempts to restore the main window before returning the error.
 - After capture, both previously visible windows are restored independently; failure to restore one does not prevent attempting to restore the other. Restoration failures are returned to the UI rather than silently ignored.
 - This has only been reviewed in source. No current-head Rust build or Windows runtime test is available yet.
+
+## Media artwork cache recovery — 2026-11-25
+
+- Source commit: `2ef925b1ac61dd2f35030fd4057dd8e8090247fb`.
+- The SMTC thumbnail cache previously stored `None` with no expiry. When Windows exposed track metadata before its artwork stream became available, the missing-artwork result could remain cached for the entire track.
+- Negative thumbnail entries now expire after five seconds; valid artwork remains cached for the track key. This allows a temporarily unavailable cover to appear later without repeatedly reopening the thumbnail stream on every refresh.
+- Added unit tests for positive cache reuse, expiry of missing-artwork entries and track-key isolation.
+- The regression tests have been added to the Rust test suite but have not run on the current head. A Windows build and media runtime smoke test remain required.
