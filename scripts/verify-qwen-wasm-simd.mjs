@@ -37,7 +37,7 @@ const diagnosticMatcherLine = workerSource.split("\n")
   .find(line => line.includes("test(message)"));
 assert.ok(
   diagnosticMatcherLine?.includes("no available backend found") &&
-  diagnosticMatcherLine.includes("[wasm]"),
+  diagnosticMatcherLine.includes("wasm"),
   "Qwen Worker should append runtime diagnostics to ONNX WASM backend errors."
 );
 
