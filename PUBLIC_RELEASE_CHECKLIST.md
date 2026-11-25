@@ -11,19 +11,19 @@ This checklist records the state of the repository before its visibility is chan
 - README.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md and SECURITY.md are present on the feature branch.
 - The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns. This is not a substitute for reviewing commit contents and personal information.
 - .gitignore excludes .env files, local credentials, signing material, editor folders and test output.
-- Full-history TruffleHog v3.100.0 scans passed on the 0.2.7 candidate in PR run #43, with no candidate findings. Scans ran without credential verification against provider APIs and suppressed raw output. Static PR-diff patterns also found no common token formats, private-key headers, local Windows user paths or email addresses; manual privacy review remains separate.
+- A full-history TruffleHog v3.100.0 scan passed on an earlier 0.2.7 candidate in PR run #47, with no candidate findings. The latest scan attempt (#72) did not execute because GitHub did not assign a runner. Scans run without credential verification against provider APIs and suppress raw output. Static PR-diff patterns also found no common token formats, private-key headers, local Windows user paths or email addresses; manual privacy review remains separate.
 - No LICENSE file is present. No license has been selected on the maintainer's behalf.
-- Windows CI run #239 passed on the initial dedicated-Qwen-Worker commit `9066e26` (0.2.6): lockfile verification, Rust tests, `npm ci`, frontend build, EXE/MSI packaging, output checks and artifact upload. The complete 0.2.7 candidate at `bdaa2e56` was being validated by Windows CI run #250; its result must be checked before release. Run #249 was cancelled before frontend build. Both npm and Cargo lockfiles are committed and used in locked mode.
+- Windows CI run #252 passed on earlier commit `0a5fb13678794be4b7391c9f5d7cadcefdb9d165` (0.2.7): lockfile verification, Rust tests, `npm ci`, frontend build, Qwen Worker/ONNX asset verification, EXE/MSI packaging, output checks and artifact upload. This is not the current PR head. The latest build run #266 did not execute because GitHub did not assign a runner. Both npm and Cargo lockfiles are committed and used in locked mode.
 
 ## Blocking items before changing visibility
 
 - [ ] Choose a license and add the corresponding LICENSE file. Until this decision is made, public visibility does not grant others permission to reuse, modify or redistribute the code.
-- [x] Run full-history TruffleHog scans on the current PR head from both push and pull-request workflows; no candidate findings were reported. Manual review of the history for non-secret private/personal data remains outstanding.
+- [ ] Run a successful full-history TruffleHog scan on the current PR head. Earlier scan #47 passed on a prior candidate; latest scan #72 failed before the scanner step because no runner was assigned. Manual review of the history for non-secret private/personal data remains outstanding.
 - [ ] Review the complete commit history and remove private information or sensitive material before publishing. Rewrite history only after reviewing the impact on contributors and existing pull requests.
 - [x] Commit the generated npm/Cargo lockfiles and require `npm ci` plus `cargo --locked` in Windows CI.
 - [ ] Merge the current feature branch into main; confirm main contains the intended public source and README.
 - [ ] Decide which historical feature/fix branches should remain. Do not delete branches until their useful changes are accounted for.
-- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.7 build: Qwen model download, streamed chat generation, cancellation/retry and UI responsiveness; WASM and MJS asset resolution; repeating timer alarm/manual stop; full-screen screenshot/QR selection; media controls; F8 microphone permissions; weather overlay; and EXE/MSI install/uninstall. CI #252 verifies the current candidate compiles and packages. CI does not verify runtime behavior.
+- [ ] Complete Windows 10 and Windows 11 smoke tests for the latest WinIsland build: Qwen model download, streamed chat generation, cooperative cancellation/retry and UI responsiveness; WASM and MJS asset resolution; repeating timer alarm/manual stop; full-screen screenshot/QR selection; media controls; F8 microphone permissions; weather overlay; and EXE/MSI install/uninstall. CI #252 verified an earlier 0.2.7 candidate compiles and packages; it does not validate the current PR head or runtime behavior.
 - [ ] Confirm the installer and application use the supplied star logo on a clean Windows installation.
 - [ ] Review README screenshots, links, feature checkboxes and release notes against the tested build.
 - [ ] Enable and verify appropriate repository protections and security features, including issue templates, private vulnerability reporting, Dependabot alerts, branch protection and secret scanning where available.
@@ -33,7 +33,7 @@ This checklist records the state of the repository before its visibility is chan
 
 - Qwen3 0.6B Instruct runs in a dedicated module Worker; the worker bundle and local ONNX WASM/MJS assets are checked by the production build. This proves packaging, not successful model inference on Windows.
 - The current feature branch contains the shared full-screen screenshot/QR selection implementation. The separate draft PR #6 is an older divergent branch; its CI runs #193/#194 failed TypeScript compilation because `scanQrOnScreen` was declared twice. Do not use that branch as the 0.2.7 release source.
-- The current Windows CI artifact contains both installers and is available for manual Windows 10/11 runtime testing.
+- The existing Windows CI artifact contains both 0.2.7 installers from the earlier successful commit `0a5fb136`; it is available for manual testing but does not include the current follow-up changes.
 - Do not publish the repository or create a release while the license decision, full-history privacy review, merge-to-main, and Windows runtime tests remain incomplete.
 
 ## Final publication step
@@ -86,3 +86,12 @@ The private field in package.json only prevents accidental npm publishing. It do
 - Latest Windows build run #265 and secret-history scan run #71 both failed before any workflow step. Both job records have `runner_id: 0`, empty `runner_name`, and `steps: []`; no compiler or test output exists. The official GitHub Status page showed **All Systems Operational** at the time of the check, so a broad public Actions outage was not indicated.
 - Private repository Actions usage is charged against the repository owner's included compute usage; account budgets can block additional usage. This is a plausible account/repository-level cause, not a confirmed diagnosis. Review **Settings → Billing and plans → Usage / Budgets** and **Repository Settings → Actions → General**. See https://docs.github.com/en/actions/concepts/billing-and-usage and https://docs.github.com/en/billing/concepts/product-billing/github-actions.
 - No installer has been produced from this latest source head. The older 0.2.7 installers do not contain these changes. A green Windows build and Windows 10/11 runtime smoke test are still release blockers.
+
+
+## Latest follow-up — 2026-11-25 (CI run #266 / #72)
+
+- Current PR head is documentation-only commit `c4de6d0b9defd8184508253ea1173a943abbc470`; latest functional source change remains `4a470bb9ae55ecfa5a7c006fb44dca9285d9d60a`. The feature branch is 379 commits ahead and 0 behind `main`; PR #4 is open and reported mergeable.
+- Windows build #266 and secret-history scan #72 both failed before any workflow step. Job metadata again shows `runner_id: 0`, empty runner name and `steps: []`. No compiler or secret-scan result was produced.
+- The official GitHub Status page showed all systems operational when checked; no broad Actions outage was indicated. Account/repository-level limits or Actions settings remain possible causes, but neither can be confirmed from the available GitHub API data.
+- Private-repository hosted-runner costs draw from the repository owner's included compute usage; budgets can block additional usage. Verify the repository owner's Billing and Plans → Usage/Budgets and repository Settings → Actions → General.
+- No current installer exists for the latest code. The 0.2.7 artifact from #252 predates the Qwen cooperative cancellation/UI changes and the latest artwork styling. Keep release blocked until current Windows CI, secret scan and actual Windows smoke tests pass.
