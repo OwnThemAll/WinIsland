@@ -111,3 +111,14 @@ Last reviewed: 2026-11-25
 - The failed runner dispatch is not evidence of a source build failure. The reason GitHub did not assign runners remains unknown from the available job metadata.
 - No installer has been produced from this head. The successful historical 0.2.7 build #252 is older and does not include these latest changes.
 - Do not merge or publish based on the historical installer. Release gates remain: successful current-head Windows CI and secret scan, Windows 10/11 Qwen/runtime smoke tests, license selection, and the maintainer's history/diff review.
+
+## Artwork regression guard and CI retry — 2026-11-25
+
+- Added `scripts/verify-media-artwork.mjs` to assert that both compact and expanded media artwork use square 1:1 containers, centered `object-fit: cover`, and inherited rounded corners.
+- Added this check to the production `npm run build` chain, immediately after the Qwen stopping-criteria regression check.
+- Reviewed the current CSS selectors and confirmed the required declarations are present in both artwork variants. The new script is wired into the build, but has not yet run in a dependency-backed build.
+- Reviewed the current Qwen Worker interrupt path and UI cancellation path: the interrupt targets the active generation request; the Worker uses Transformers.js interruptable stopping criteria; a cancelled generation clears the pending request without discarding the loaded model. This is a source review, not a Windows runtime test.
+- Current PR head: `006c79557538d5291712ebe199f38014ed153eb7`; PR #4 remains open and unmerged.
+- Retried the failed Windows build run #293 and secret-history scan run #99 (attempt 2). Both again failed before any workflow step ran; their job records have empty step lists. The retry did not produce a build, installer, or secret-scan result. This remains a GitHub runner dispatch issue with no diagnostic detail exposed by the available job metadata.
+- A direct source-level check of the CSS declarations and build-script hook passed through the repository inspection. Do not treat this as a replacement for `npm run build` or Windows CI.
+- Next release gate: restore GitHub Actions runner assignment or run the locked build in a working Windows environment, then complete the Windows 10/11 smoke tests. No current-head installer is available.
