@@ -2,7 +2,7 @@
 
 A Windows desktop companion inspired by Dynamic Island-style interfaces. Built independently with Tauri 2, Rust, React and TypeScript.
 
-**Version:** 0.2.6 (Windows preview; CI #234 passed; real-device smoke tests pending)
+**Version:** 0.2.7 (Windows preview; Qwen runs in a dedicated Worker; Windows CI pending)
 
 ## Branding
 
@@ -31,7 +31,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 - [x] Windows master-output volume control
 - [x] Network connectivity and battery indicators in the system section, with bounded background battery reads
 - [x] Manual text clipboard capture, optional background history (off by default), and native Windows clipboard writes from saved history
-- [ ] Qwen3 0.6B Instruct ONNX chat is integrated locally through Transformers.js and the CPU WASM backend; the model download and chat template are wired, and the matching .wasm/.mjs runtime files are bundled locally. Actual model download, inference and WASM asset resolution still require a Windows runtime smoke test
+- [ ] Qwen3 0.6B Instruct ONNX chat is integrated locally through Transformers.js in a dedicated Web Worker on the CPU WASM backend; the model download and chat template are wired, and the matching .wasm/.mjs runtime files are bundled locally. Actual model download, inference and WASM asset resolution still require a Windows runtime smoke test. Worker generation has a five-minute safety timeout and can be stopped manually
 - [x] Microphone-based music identification through AudD, with a user-supplied API token, explicit nine-second recording and a main-window-only Tauri microphone permission handler
 - [x] F8 music-recognition shortcut registered during native plugin setup; pressing it opens WinIsland and starts microphone capture when an AudD token is configured
 - [x] Notebook and timer share one split-screen tab; notes, selected timer duration and quick-launch shortcuts are locally stored; timer alarm repeats until manually stopped, with a custom sound, volume and optional Windows notification
@@ -55,7 +55,7 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 ## Data and limitations
 
 - Notes, clipboard history, preferences, shortcuts, selected timer duration, weather location and island position are stored locally in the app's WebView storage. The countdown itself stops when WinIsland exits; the last selected duration is restored on the next launch.
-- Qwen3 Instruct Q4 model files (about 1 GB) are intended to download from Hugging Face on first use. Once cached, text generation is designed to run locally on the bundled WASM CPU backend; successful model loading and response generation are still pending real Windows verification.
+- Qwen3 Instruct Q4 model files (about 1 GB) are intended to download from Hugging Face on first use; loading and generation run in a dedicated Web Worker so the island UI stays responsive. Once cached, text generation is designed to run locally on the bundled WASM CPU backend; successful model loading and response generation are still pending real Windows verification.
 - Music recognition records nine seconds only after the user presses the recognition button or F8. The audio fragment is sent to AudD for matching. The API token remains in memory and is not persisted by WinIsland. Windows microphone privacy settings must allow desktop applications to access a microphone.
 - Clipboard history stores text only. Background capture is opt-in and disabled by default; the history can be cleared at any time from the clipboard tab.
 - The app does not currently manage file downloads or file copies. Its toast messages are limited to actions that already exist inside WinIsland.
