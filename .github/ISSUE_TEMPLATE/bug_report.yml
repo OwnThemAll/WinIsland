@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible WinIsland problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API tokens, passwords, private keys, unredacted logs or personal data.
+  - type: input
+    id: version
+    attributes:
+      label: WinIsland version
+      placeholder: "0.2.6"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Explain exactly what you clicked or changed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Remove tokens, local usernames, personal paths and other private details.
+    validations:
+      required: false
