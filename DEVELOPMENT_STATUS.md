@@ -13,13 +13,10 @@ Last reviewed: 2026-11-25
 
 ## Latest verified Windows build
 
-- The latest successful Windows CI build is run **#252**, on commit `0a5fb13678794be4b7391c9f5d7cadcefdb9d165** (WinIsland 0.2.7). Lockfile verification, Rust tests, `npm ci`, frontend production build, Qwen Worker/ONNX asset checks, NSIS EXE/MSI packaging, installer checks and artifact upload succeeded.
+- The latest successful Windows CI build is run **#252**, on commit `0a5fb13678794be4b7391c9f5d7cadcefdb9d165` (WinIsland 0.2.7). Lockfile verification, Rust tests, `npm ci`, frontend production build, Qwen Worker/ONNX asset checks, NSIS EXE/MSI packaging, installer checks and artifact upload succeeded.
 - Run #252 produced `WinIsland_0.2.7_x64-setup.exe` and `WinIsland_0.2.7_x64_en-US.msi`.
-- SHA-256 values were checked against GitHub's published artifact digest:
-  - EXE: `4f2ac39be5154b32fb01b02669facc3cdc63633392a680587533a036c44659aa`
-  - MSI: `f77014cf636c8abca601540315b187c702607eb51af22610774dd7cca6b19312`
-  - Original CI installer ZIP: `457b5352943d31d4ca6fcbde69cf536c67d543cd7329e0b1f94d25b8ee2ca063`
-- The committed `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` both match WinIsland 0.2.6.
+- Historical Windows CI run #234 produced the 0.2.6 EXE/MSI and ZIP whose SHA-256 digests were checked at that time. Those old digests do not describe the 0.2.7 artifacts.
+- The committed `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` match the 0.2.7 candidate.
 - Windows CI checks for committed lockfiles, uses `npm ci` and `cargo test --locked`. It fails early if either lockfile is missing.
 - CI confirms compilation and installer packaging, not runtime behavior on a user's Windows device.
 
@@ -62,7 +59,7 @@ Last reviewed: 2026-11-25
 - Added local credential/signing-file patterns to `.gitignore`.
 - Committed npm and Cargo lockfiles; CI now uses locked installs.
 - Added `.github/workflows/secret-history-scan.yml` using TruffleHog v3.100.0. It runs with read-only repository permissions, checks full Git history/refs without verifying candidate credentials against provider APIs, and suppresses raw scanner output from CI logs.
-- The full-history scan passed on current commit `deb0796` in both push run **#5** and PR run **#6**, with no candidate findings.
+- Historical full-history scans passed on commit `deb0796` in push run **#5** and PR run **#6**, with no candidate findings. Later history-scan runs on updated PR heads have failed before a runner starts; see the current follow-up below.
 - A filename/path scan across all 10 current branches found no `.env`, private-key, certificate or similarly named secret files. A pattern scan of the PR diff did not find common token formats, private-key headers, local Windows user paths or email addresses. These checks do not replace manual review of the history and diff for private/personal information.
 - No `LICENSE` file exists. No license has been selected on the owner's behalf.
 - The repository remains private; the current feature branch has not been merged into `main`.
@@ -97,6 +94,6 @@ Last reviewed: 2026-11-25
 - Qwen model loading and generation cancellation are separate operations. Cancelling a model load now reports that the model download was cancelled; cooperative Stop during generation reports that generation was stopped. The loaded Worker/model remains available after generation Stop.
 - The Qwen Worker uses Transformers.js `InterruptableStoppingCriteria` through a `StoppingCriteriaList`. The dependency lock pins Transformers.js 3.8.1. A small regression script is included in `npm run build` to verify continue → interrupt → reset against the installed package.
 - The regression script has only had a JavaScript syntax check locally; it has not yet executed against installed dependencies because the local environment cannot reach the npm registry.
-- Latest PR checks observed on head `9c2e01503de54f4d78321fbb049b8d5fdf604842`: Windows build run #271 and secret-history scan run #77 both failed before their first step with no runner assigned (runner ID 0, no runner name, empty step lists). No compiler/test output was produced. This is a runner dispatch failure, not evidence of a source compilation error.
+- Latest PR checks observed on head `585e2e1815b18a151962873439140b7397b6723d`: Windows build run #273 and secret-history scan run #79 both failed before their first step with no runner assigned (runner ID 0, no runner name, empty step lists). No compiler/test output was produced. This is a runner dispatch failure, not evidence of a source compilation error.
 - The successful 0.2.7 build #252 predates the recent cooperative Qwen Stop changes. It is not an installer for the current PR head.
 - Current release gate: obtain a successful CI run on the latest head, then test Qwen load/generate/Stop/retry on Windows 10/11 and complete the documented public-release review.
