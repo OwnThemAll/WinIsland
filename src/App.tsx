@@ -251,6 +251,7 @@ export default function App() {
   const qwenWorkerReadyRef = useRef(false);
   const qwenAutoLoadPausedRef = useRef(false);
   const qwenWorkerRequestIdRef = useRef(0);
+  const qwenGeneratingRequestIdRef = useRef<number | null>(null);
   const qwenWorkerPendingRef = useRef(new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void; timeoutId: number }>());
   const qwenLoadPromiseRef = useRef<Promise<void> | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
@@ -587,12 +588,19 @@ export default function App() {
       }
       window.clearTimeout(pending.timeoutId);
       qwenWorkerPendingRef.current.delete(message.id);
+      if (qwenGeneratingRequestIdRef.current === message.id) {
+        qwenGeneratingRequestIdRef.current = null;
+      }
       if (message.type === "ready") {
         qwenWorkerReadyRef.current = true;
         setQwenProgress(100);
         pending.resolve(undefined);
       } else if (message.type === "complete") {
         pending.resolve(typeof message.answer === "string" ? message.answer : "");
+      } else if (message.type === "cancelled") {
+        const cancelled = new Error("Генерация прервана пользователем.");
+        cancelled.name = "AbortError";
+        pending.reject(cancelled);
       } else if (message.type === "error") {
         pending.reject(new Error(message.error || "Фоновый поток Qwen вернул неизвестную ошибку."));
       }
@@ -603,6 +611,7 @@ export default function App() {
       if (qwenWorkerRef.current === worker) qwenWorkerRef.current = null;
       qwenWorkerReadyRef.current = false;
       qwenLoadPromiseRef.current = null;
+      qwenGeneratingRequestIdRef.current = null;
       for (const pending of qwenWorkerPendingRef.current.values()) {
         window.clearTimeout(pending.timeoutId);
         pending.reject(error);
@@ -628,6 +637,7 @@ export default function App() {
     const worker = getQwenWorker();
     const id = ++qwenWorkerRequestIdRef.current;
     return new Promise<any>((resolve, reject) => {
+      if (type === "generate") qwenGeneratingRequestIdRef.current = id;
       const timeoutId = window.setTimeout(() => {
         if (!qwenWorkerPendingRef.current.has(id)) return;
         const reason = type === "load"
@@ -638,6 +648,7 @@ export default function App() {
         if (qwenWorkerRef.current === worker) qwenWorkerRef.current = null;
         qwenWorkerReadyRef.current = false;
         qwenLoadPromiseRef.current = null;
+        qwenGeneratingRequestIdRef.current = null;
         for (const pending of qwenWorkerPendingRef.current.values()) {
           window.clearTimeout(pending.timeoutId);
           pending.reject(error);
@@ -653,6 +664,7 @@ export default function App() {
       } catch (error) {
         window.clearTimeout(timeoutId);
         qwenWorkerPendingRef.current.delete(id);
+        if (qwenGeneratingRequestIdRef.current === id) qwenGeneratingRequestIdRef.current = null;
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
@@ -660,10 +672,24 @@ export default function App() {
   const cancelQwenTask = () => {
     const worker = qwenWorkerRef.current;
     if (!worker) return;
+
+    if (qwenWorkerReadyRef.current) {
+      const targetId = qwenGeneratingRequestIdRef.current;
+      if (targetId === null) return;
+      try {
+        worker.postMessage({ type: "interrupt", targetId });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        setQwenError("Не удалось отправить команду остановки Qwen: " + reason.slice(0, 180));
+      }
+      return;
+    }
+
     worker.terminate();
     qwenWorkerRef.current = null;
     qwenWorkerReadyRef.current = false;
     qwenLoadPromiseRef.current = null;
+    qwenGeneratingRequestIdRef.current = null;
     const cancelled = new Error("Операция Qwen остановлена пользователем.");
     cancelled.name = "AbortError";
     for (const pending of qwenWorkerPendingRef.current.values()) {
@@ -720,6 +746,7 @@ export default function App() {
     qwenWorkerRef.current?.terminate();
     qwenWorkerRef.current = null;
     qwenWorkerReadyRef.current = false;
+    qwenGeneratingRequestIdRef.current = null;
     for (const pending of qwenWorkerPendingRef.current.values()) {
       window.clearTimeout(pending.timeoutId);
       pending.reject(new Error("WinIsland закрывается."));
