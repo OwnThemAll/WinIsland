@@ -24,8 +24,8 @@ Requirements:
 Clone the repository, then run:
 
 ```powershell
-npm ci
-cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+npm install
+cargo test --manifest-path src-tauri/Cargo.toml --lib
 npm run build
 npm run tauri dev
 ```
@@ -45,7 +45,7 @@ The Windows CI workflow builds both NSIS EXE and WiX MSI installers.
 - Include steps used to test the change and any remaining limitations.
 - Update README.md and DEVELOPMENT_STATUS.md when feature status or user-facing behavior changes.
 - Do not commit generated output, local model caches, .env files, API tokens, signing keys, certificates, or personal test data.
-- Keep dependencies pinned through the committed npm and Cargo lockfiles once those files are added to the repository.
+- Do not commit generated output, local model caches, .env files, API tokens, signing keys, certificates, or personal test data. npm and Cargo lockfiles are a public-release prerequisite and should be committed when prepared.
 
 ## Code expectations
 
