@@ -1,4 +1,4 @@
-import { env, pipeline } from "@huggingface/transformers";
+import { env, pipeline, TextStreamer } from "@huggingface/transformers";
 
 type ChatRole = "system" | "user" | "assistant";
 type WorkerChatMessage = { role: ChatRole; content: string };
@@ -195,6 +195,13 @@ async function handleRequest(request: QwenWorkerRequest) {
       throw new Error("Не удалось подготовить формат диалога Qwen.");
     }
 
+    const streamer = new TextStreamer(generator.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (text: string) => {
+        if (text) send({ type: "token", id: request.id, text });
+      }
+    });
     const result = await generator(prompt, {
       max_new_tokens: 128,
       do_sample: true,
@@ -203,7 +210,8 @@ async function handleRequest(request: QwenWorkerRequest) {
       top_k: 20,
       repetition_penalty: 1.05,
       add_special_tokens: false,
-      return_full_text: false
+      return_full_text: false,
+      streamer
     });
 
     const answer = extractAssistantText(result?.[0]?.generated_text)
