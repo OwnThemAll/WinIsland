@@ -144,13 +144,13 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - These paths still require a real Windows smoke test. CI confirms compilation and packaging only; it cannot verify microphone permission prompts, Qwen model download/inference, or the selection UI on a live desktop.
 
 
-## Qwen WASM and branding correction (2026-11-24, 0.2.5)
+## Qwen WASM and branding correction (0.2.5–0.2.6)
 
-- Load the ONNX Runtime WASM binary through a Vite `?url` import so the production build's hashed output URL is used instead of a stale `/onnx/` directory prefix.
-- Fetch and validate the local WebAssembly signature, then pass the binary buffer to ONNX Runtime through `wasmBinary`, which bypasses its secondary WASM fetch.
-- Remove the obsolete manual WASM copy script and predev copy hook; the asset is now part of Vite's dependency graph.
-- Replace all in-app and splash-screen logo references with the supplied silver four-point star artwork. Replace the Windows application/tray/installer ICO with the same mark.
-- A fresh Windows CI run and real Windows smoke test are required before Qwen is considered fixed or the new installer is considered verified.
+- The initial 0.2.5 URL-import approach failed Windows CI because the pinned ONNX Runtime package does not export that deep-import subpath.
+- The working build path copies the exact CPU pair (ort-wasm-simd-threaded.wasm and ort-wasm-simd-threaded.mjs) from the installed ONNX Runtime package into public/onnx, checks their presence and WASM signature, then confirms Vite copied them into dist/onnx.
+- Version 0.2.6 sets explicit absolute ONNX Runtime paths for both wasm and mjs, then preflights the HTTP responses. The check reports HTTP status, content type and the failing URL if Tauri serves HTML instead of the expected runtime file.
+- The runtime error reported by the user (no available backend found with Unexpected token '<') is not considered fixed until this build is installed and Qwen successfully downloads the model and generates a response on Windows.
+- The supplied silver star artwork is used by the app UI and favicon; the Windows ICO is derived from the same artwork. The old build-time W-icon generator has been removed.
 
 
 ## Public-repository preparation and 0.2.6 work
