@@ -122,3 +122,12 @@ Last reviewed: 2026-11-25
 - Retried the failed Windows build run #293 and secret-history scan run #99 (attempt 2). Both again failed before any workflow step ran; their job records have empty step lists. The retry did not produce a build, installer, or secret-scan result. This remains a GitHub runner dispatch issue with no diagnostic detail exposed by the available job metadata.
 - A direct source-level check of the CSS declarations and build-script hook passed through the repository inspection. Do not treat this as a replacement for `npm run build` or Windows CI.
 - Next release gate: restore GitHub Actions runner assignment or run the locked build in a working Windows environment, then complete the Windows 10/11 smoke tests. No current-head installer is available.
+
+## CI dispatch check — 2026-11-25 (latest head)
+
+- Checked the current PR head `01203c5b3b6989021c3a9612dff917fd8c8b4bdd`. PR #4 remains open, unmerged, and GitHub reports it mergeable; the branch is 409 commits ahead of `main` and 0 behind.
+- Windows build run #294 and Secret history scan run #100 both completed with failure. Their jobs have no assigned runner, no recorded steps, and no downloadable logs.
+- Queried the job-step endpoint directly: both returned an empty step list. The log endpoint returned 404 because no log blob exists. This confirms the workflows did not reach checkout, compilation, packaging, or secret scanning.
+- Reviewed both workflow definitions. They use standard GitHub-hosted runners (`windows-latest` and `ubuntu-latest`), have valid pull-request triggers targeting `main`, and include `workflow_dispatch`. No workflow-level configuration change can be justified from the available evidence; the failure occurs before a job step starts.
+- The source checks for square media artwork and Qwen cancellation remain present in the production build chain, but the current branch has no dependency-backed build result.
+- No current-head installer or fresh secret-scan result exists. Do not merge or publish until runner dispatch works and both checks pass.
