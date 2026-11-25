@@ -551,7 +551,7 @@ pub fn run() {
 }
 
 #[cfg(test)]
-mod recognition_tests {
+mod input_validation_tests {
     use super::{decode_wav_audio, BASE64, MAX_RECOGNITION_AUDIO_BASE64_LEN};
     use base64::Engine as _;
 
