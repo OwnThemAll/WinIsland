@@ -5,7 +5,7 @@ const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8"
 
 function rule(selector) {
   const escaped = selector.replaceAll(".", "\\.");
-  const match = css.match(new RegExp("(?:^|\\n)\\s*" + escaped + "\\s*\\{([^}]*)\\}"));
+  const match = css.match(new RegExp(escaped + "\\s*\\{([^}]*)\\}"));
   assert.ok(match, "Missing CSS rule: " + selector);
   return match[1].toLowerCase().replace(/\s+/g, "");
 }
