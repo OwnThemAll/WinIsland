@@ -52,25 +52,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Generate Rust lockfile when absent
-        if: hashFiles('src-tauri/Cargo.lock') == ''
-        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
-        env:
-          CARGO_NET_RETRY: 5
-          CARGO_HTTP_TIMEOUT: 120
+      - name: Verify committed dependency lockfiles
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'package-lock.json')) { throw 'package-lock.json is required; run npm install --package-lock-only and commit it.' }
+          if (-not (Test-Path 'src-tauri/Cargo.lock')) { throw 'src-tauri/Cargo.lock is required; run cargo generate-lockfile and commit it.' }
 
       - name: Run Rust unit tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
         env:
           CARGO_NET_RETRY: 5
           CARGO_HTTP_TIMEOUT: 120
-
-      - name: Generate npm lockfile when absent
-        if: hashFiles('package-lock.json') == ''
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-        env:
-          npm_config_fetch_retries: 5
-          npm_config_fetch_timeout: 300000
 
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
