@@ -33,9 +33,11 @@ assert.ok(
   "Qwen Worker's SIMD capability probe must be a valid WebAssembly SIMD module."
 );
 
-assert.match(
-  workerSource,
-  /no available backend found\|\\\\\[wasm\\\\\]/,
+const diagnosticMatcherLine = workerSource.split("\n")
+  .find(line => line.includes("test(message)"));
+assert.ok(
+  diagnosticMatcherLine?.includes("no available backend found") &&
+  diagnosticMatcherLine.includes("[wasm]"),
   "Qwen Worker should append runtime diagnostics to ONNX WASM backend errors."
 );
 
