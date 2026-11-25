@@ -600,7 +600,7 @@ export default function App() {
       } else if (message.type === "complete") {
         pending.resolve(typeof message.answer === "string" ? message.answer : "");
       } else if (message.type === "cancelled") {
-        const cancelled = new Error("Загрузка модели Qwen отменена пользователем.");
+        const cancelled = new Error("Генерация Qwen остановлена пользователем.");
         cancelled.name = "AbortError";
         pending.reject(cancelled);
       } else if (message.type === "error") {
@@ -696,7 +696,7 @@ export default function App() {
     qwenWorkerReadyRef.current = false;
     qwenLoadPromiseRef.current = null;
     qwenGeneratingRequestIdRef.current = null;
-    const cancelled = new Error("Операция Qwen остановлена пользователем.");
+    const cancelled = new Error("Загрузка модели Qwen отменена пользователем.");
     cancelled.name = "AbortError";
     for (const pending of qwenWorkerPendingRef.current.values()) {
       window.clearTimeout(pending.timeoutId);
