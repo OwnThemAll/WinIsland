@@ -102,7 +102,7 @@ Last reviewed: 2026-11-25
 
 ## Latest Qwen preflight and CI check — 2026-11-25
 
-- Current PR #4 head: `78eb1a9872dd0190060c6a12620a9c0cc46708cd`. The PR remains open and unmerged; repository visibility remains private.
+- Current PR #4 head after this status update: `8038f545c07be5683946945925be8480e8ebabd8`. The latest code change is `78eb1a9872dd0190060c6a12620a9c0cc46708cd`; the follow-up commit updates this status document only. The PR remains open and unmerged; repository visibility remains private.
 - Strengthened `scripts/verify-qwen-wasm-simd.mjs`: it now validates the SIMD probe bytes, checks that SIMD and both local ONNX runtime assets are preflighted before pipeline creation, verifies that the matching `.wasm` / `.mjs` paths are configured before ONNX initialization, and checks that backend errors retain the runtime diagnostic.
 - The Transformers.js 3.8.1 stopping-criteria source was reviewed: `StoppingCriteriaList` is a callable object and the existing continue → interrupt → reset test uses the package's callable API correctly.
 - The ONNX Runtime Web documentation confirms the configured `wasmPaths: { wasm, mjs }` override, the `numThreads = 1` single-thread setting, and that proxy workers are not suitable for CSP-restricted contexts. The app keeps inference in its own Worker and leaves ONNX's nested proxy disabled.
