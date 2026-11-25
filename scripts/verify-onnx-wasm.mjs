@@ -39,7 +39,7 @@ try {
 }
 
 const builtAssets = await readdir(assetsOutput);
-const workerBundle = builtAssets.find(name => /^qwen\\.worker.*\\.js$/i.test(name));
+const workerBundle = builtAssets.find(name => /^qwen\.worker.*\.js$/i.test(name));
 if (!workerBundle) {
   throw new Error(
     "Vite did not emit the dedicated Qwen Web Worker bundle into dist/assets. " +
