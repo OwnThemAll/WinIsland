@@ -208,6 +208,13 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
       return;
     }
 
+    // A Transformers.js pipeline instance is shared by this Worker. Starting
+    // two generations at once can interleave tokenizer/streamer state and
+    // overwrite the single active cancellation handle.
+    if (activeGeneration) {
+      throw new Error("Уже выполняется другой запрос Qwen. Дождись его завершения.");
+    }
+
     const messages = Array.isArray(request.messages)
       ? request.messages
           .filter(message =>
