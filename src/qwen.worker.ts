@@ -1,10 +1,11 @@
-import { env, pipeline, TextStreamer } from "@huggingface/transformers";
+import { env, pipeline, TextStreamer, InterruptableStoppingCriteria } from "@huggingface/transformers";
 
 type ChatRole = "system" | "user" | "assistant";
 type WorkerChatMessage = { role: ChatRole; content: string };
 type QwenWorkerRequest =
   | { type: "load"; id: number }
-  | { type: "generate"; id: number; messages: WorkerChatMessage[] };
+  | { type: "generate"; id: number; messages: WorkerChatMessage[] }
+  | { type: "interrupt"; targetId: number };
 
 type QwenWorkerEnvironment = {
   wasmPaths?: string | { wasm?: string; mjs?: string };
@@ -13,6 +14,7 @@ type QwenWorkerEnvironment = {
 };
 
 let generatorPromise: Promise<any> | null = null;
+let activeGeneration: { requestId: number; stoppingCriteria: InstanceType<typeof InterruptableStoppingCriteria> } | null = null;
 
 const send = (message: Record<string, unknown>) => {
   self.postMessage(message);
@@ -162,7 +164,7 @@ function extractAssistantText(generated: unknown) {
   return "";
 }
 
-async function handleRequest(request: QwenWorkerRequest) {
+async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interrupt" }>) {
   if (!request || typeof request.id !== "number") return;
 
   try {
@@ -202,17 +204,31 @@ async function handleRequest(request: QwenWorkerRequest) {
         if (text) send({ type: "token", id: request.id, text });
       }
     });
-    const result = await generator(prompt, {
-      max_new_tokens: 128,
-      do_sample: true,
-      temperature: 0.7,
-      top_p: 0.8,
-      top_k: 20,
-      repetition_penalty: 1.05,
-      add_special_tokens: false,
-      return_full_text: false,
-      streamer
-    });
+    const stoppingCriteria = new InterruptableStoppingCriteria();
+    activeGeneration = { requestId: request.id, stoppingCriteria };
+
+    let result: any;
+    try {
+      result = await generator(prompt, {
+        max_new_tokens: 128,
+        do_sample: true,
+        temperature: 0.7,
+        top_p: 0.8,
+        top_k: 20,
+        repetition_penalty: 1.05,
+        add_special_tokens: false,
+        return_full_text: false,
+        streamer,
+        stopping_criteria: stoppingCriteria
+      });
+    } finally {
+      if (activeGeneration?.requestId === request.id) activeGeneration = null;
+    }
+
+    if (stoppingCriteria.interrupted) {
+      send({ type: "cancelled", id: request.id });
+      return;
+    }
 
     const answer = extractAssistantText(result?.[0]?.generated_text)
       .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
@@ -228,5 +244,14 @@ async function handleRequest(request: QwenWorkerRequest) {
 
 self.addEventListener("message", event => {
   const request = (event as MessageEvent<QwenWorkerRequest>).data;
+  if (!request || typeof request !== "object") return;
+
+  if (request.type === "interrupt") {
+    if (activeGeneration?.requestId === request.targetId) {
+      activeGeneration.stoppingCriteria.interrupt();
+    }
+    return;
+  }
+
   void handleRequest(request);
 });
