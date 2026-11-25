@@ -164,3 +164,10 @@ Last reviewed: 2026-11-25
 - Negative thumbnail entries now expire after five seconds; valid artwork remains cached for the track key. This allows a temporarily unavailable cover to appear later without repeatedly reopening the thumbnail stream on every refresh.
 - Added unit tests for positive cache reuse, expiry of missing-artwork entries and track-key isolation.
 - The regression tests have been added to the Rust test suite but have not run on the current head. A Windows build and media runtime smoke test remain required.
+
+### Screenshot visibility error handling — 2026-11-25
+
+- Source commit: `cb90f090ad7c760aac8a1faaacaca19dd0752327`.
+- Screenshot capture now treats failures to query either window's visibility as errors instead of assuming that window is hidden. This prevents an uncertain visibility state from silently allowing WinIsland or the effects overlay into a capture.
+- If hiding the effects overlay fails after the main window was hidden, the rollback now reports a failure to restore the main window instead of discarding that error.
+- Source review only; current-head Rust and Windows runtime validation remain outstanding.
