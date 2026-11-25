@@ -226,6 +226,7 @@ export default function App() {
   const [seconds, setSeconds] = useState(readTimerSeconds);
   const [remaining, setRemaining] = useState(readTimerSeconds);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [timerAlarmActive, setTimerAlarmActive] = useState(false);
   const [timerDeadline, setTimerDeadline] = useState<number | null>(null);
   const [customMinutes, setCustomMinutes] = useState(readTimerCustomMinutes);
   const [timerSoundName, setTimerSoundName] = useState("");
@@ -233,6 +234,7 @@ export default function App() {
   const [timerSoundVolume, setTimerSoundVolume] = useState(() => { const value = Number(readStored("winisland.timerSoundVolume")); return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 80; });
   const [timerNotificationEnabled, setTimerNotificationEnabled] = useState(() => readStored("winisland.timerNotificationEnabled") !== "false");
   const timerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const timerToneIntervalRef = useRef<number | null>(null);
   const timerSoundSettingsRef = useRef({ url: timerSoundUrl, volume: timerSoundVolume, notifications: timerNotificationEnabled });
   const [shortcuts, setShortcuts] = useState<Shortcut[]>(() => { try { const v = JSON.parse(readStored("winisland.shortcuts") || "[]"); return Array.isArray(v) ? v.filter((x: any) => x && typeof x.title === "string" && typeof x.url === "string").map((x: any) => ({ ...x, avatar: typeof x.avatar === "string" && x.avatar.startsWith("data:image/") && x.avatar.length <= 90_000 ? x.avatar : undefined })).slice(0, 12) : []; } catch { return []; } });
   const [shortcutTitle, setShortcutTitle] = useState("");
@@ -414,6 +416,14 @@ export default function App() {
       URL.revokeObjectURL(timerSoundUrl);
     };
   }, [timerSoundUrl]);
+  useEffect(() => () => {
+    if (timerToneIntervalRef.current !== null) {
+      window.clearInterval(timerToneIntervalRef.current);
+      timerToneIntervalRef.current = null;
+    }
+    const audio = timerAudioRef.current;
+    if (audio) { audio.pause(); audio.loop = false; }
+  }, []);
   useEffect(() => { writeStored("winisland.chat", JSON.stringify(chatMessages.slice(-100))); }, [chatMessages]);
   useEffect(() => { writeStored("winisland.clipboard", JSON.stringify(clipboardItems.slice(0, 30))) }, [clipboardItems]);
   useEffect(() => { writeStored("winisland.clipboardAutoCapture", String(clipboardAutoCapture)); }, [clipboardAutoCapture]);
@@ -542,16 +552,69 @@ export default function App() {
     setQwenError("");
     const loading = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
-      // The matching CPU WASM binary and Emscripten module are copied from
-      // the installed ONNX Runtime package into public/onnx before dev/build.
-      // A directory prefix lets this pinned ORT 1.22 runtime resolve both files
-      // using the exact filenames it expects.
+      // Both matching ONNX Runtime CPU files are copied into public/onnx
+      // before dev/build. Use explicit absolute paths for the Emscripten module
+      // and the WebAssembly binary: a plain prefix can be resolved to the
+      // frontend entry page by the packaged Tauri WebView, which returns HTML
+      // and causes "Unexpected token '<'" while importing the .mjs loader.
       const wasmRuntime = env.backends.onnx.wasm as unknown as {
-        wasmPaths?: string;
+        wasmPaths?: string | { wasm?: string; mjs?: string };
         numThreads?: number;
         proxy?: boolean;
       };
-      wasmRuntime.wasmPaths = new URL("onnx/", document.baseURI).toString();
+      const wasmDirectory = new URL("/onnx/", window.location.href);
+      const wasmUrl = new URL("ort-wasm-simd-threaded.wasm", wasmDirectory).href;
+      const mjsUrl = new URL("ort-wasm-simd-threaded.mjs", wasmDirectory).href;
+      const checkLocalRuntimeAsset = async (url: string, kind: "wasm" | "mjs") => {
+        let response: Response;
+        try {
+          response = await fetch(url, { cache: "no-store" });
+        } catch (error) {
+          throw new Error(
+            "Не удалось обратиться к локальному файлу ONNX Runtime: " + url +
+            (error instanceof Error ? " · " + error.message : "")
+          );
+        }
+        const contentType = response.headers.get("content-type") || "не указан";
+        if (!response.ok) {
+          await response.body?.cancel().catch(() => {});
+          throw new Error("Локальный файл ONNX Runtime недоступен: HTTP " + response.status +
+            " · " + url + " · " + contentType);
+        }
+        const reader = response.body?.getReader();
+        let firstBytes: Uint8Array;
+        if (reader) {
+          const chunk = await reader.read();
+          firstBytes = chunk.value || new Uint8Array();
+          await reader.cancel().catch(() => {});
+        } else {
+          firstBytes = new Uint8Array(await response.arrayBuffer()).slice(0, 512);
+        }
+        if (kind === "wasm") {
+          if (
+            firstBytes.length < 4 ||
+            firstBytes[0] !== 0x00 ||
+            firstBytes[1] !== 0x61 ||
+            firstBytes[2] !== 0x73 ||
+            firstBytes[3] !== 0x6d
+          ) {
+            throw new Error("Вместо WebAssembly загружен другой ответ: " + url + " · " + contentType);
+          }
+          return;
+        }
+        const preview = new TextDecoder().decode(firstBytes).replace(/^\uFEFF/, "").trimStart();
+        if (contentType.toLowerCase().includes("text/html") || preview.startsWith("<")) {
+          throw new Error("Вместо ONNX Runtime JavaScript WebView вернул HTML: " + url + " · " + contentType);
+        }
+        if (!preview) {
+          throw new Error("Файл ONNX Runtime JavaScript пуст: " + url);
+        }
+      };
+      await Promise.all([
+        checkLocalRuntimeAsset(wasmUrl, "wasm"),
+        checkLocalRuntimeAsset(mjsUrl, "mjs")
+      ]);
+      wasmRuntime.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
       wasmRuntime.numThreads = 1;
       wasmRuntime.proxy = false;
 
@@ -900,21 +963,21 @@ export default function App() {
       setToast(error instanceof Error ? error.message : "Не удалось удалить звук таймера");
     }
   };
-  const playTimerCompletionSound = async () => {
-    const { url: soundUrl, volume } = timerSoundSettingsRef.current;
-    if (volume <= 0) return;
-    if (soundUrl) {
-      const audio = timerAudioRef.current || new Audio(soundUrl);
-      timerAudioRef.current = audio;
-      audio.volume = volume / 100;
-      audio.currentTime = 0;
-      try {
-        await audio.play();
-      } catch {
-        setToast("Браузерное аудио заблокировано. Нажми «Прослушать» для проверки звука.");
-      }
-      return;
+  const stopTimerAlarm = () => {
+    setTimerAlarmActive(false);
+    if (timerToneIntervalRef.current !== null) {
+      window.clearInterval(timerToneIntervalRef.current);
+      timerToneIntervalRef.current = null;
     }
+    const audio = timerAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.loop = false;
+      audio.currentTime = 0;
+    }
+  };
+  const playBuiltInTimerTone = async (volume: number) => {
+    if (volume <= 0) return;
     let context: AudioContext | null = null;
     try {
       context = new AudioContext();
@@ -938,6 +1001,46 @@ export default function App() {
       if (context) void context.close().catch(() => {});
       setToast("Не удалось воспроизвести звук таймера");
     }
+  };
+  const playTimerCompletionSound = async () => {
+    const { url: soundUrl, volume } = timerSoundSettingsRef.current;
+    if (volume <= 0) return;
+    if (soundUrl) {
+      const audio = new Audio(soundUrl);
+      audio.volume = volume / 100;
+      try {
+        await audio.play();
+      } catch {
+        setToast("Браузерное аудио заблокировано. Нажми «Прослушать» для проверки звука.");
+      }
+      return;
+    }
+    await playBuiltInTimerTone(volume);
+  };
+  const startTimerAlarm = () => {
+    stopTimerAlarm();
+    const { url: soundUrl, volume } = timerSoundSettingsRef.current;
+    if (volume <= 0) {
+      setToast("Таймер завершён, но громкость сигнала установлена на 0%");
+      return;
+    }
+    setTimerAlarmActive(true);
+    if (soundUrl) {
+      const audio = timerAudioRef.current || new Audio(soundUrl);
+      timerAudioRef.current = audio;
+      audio.loop = true;
+      audio.volume = volume / 100;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {
+        stopTimerAlarm();
+        setToast("Не удалось запустить повтор звука. Нажми «Прослушать» в настройках таймера.");
+      });
+      return;
+    }
+    void playBuiltInTimerTone(volume);
+    timerToneIntervalRef.current = window.setInterval(() => {
+      void playBuiltInTimerTone(timerSoundSettingsRef.current.volume);
+    }, 1700);
   };
   const ensureTimerNotificationPermission = async () => {
     try {
@@ -980,7 +1083,7 @@ export default function App() {
     setTimerDeadline(null);
     setToast("Таймер завершён");
     const notificationEnabled = timerSoundSettingsRef.current.notifications;
-    void playTimerCompletionSound();
+    startTimerAlarm();
     if (notificationEnabled) {
       void isPermissionGranted().then(granted => {
         if (granted) sendNotification({ title: "WinIsland · Таймер", body: "Время вышло!" });
@@ -1177,7 +1280,7 @@ export default function App() {
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
           {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · локально на устройстве</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · локально, " + (qwenBackend || "CPU") : qwenStatus === "loading" ? "Загрузка модели: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (около 1 ГБ)"}</span></div><button className="secondary-button" type="button" onClick={() => void loadQwen().catch(() => {})} disabled={qwenStatus === "loading" || qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Загрузка…" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div>{qwenError && <p className="qwen-error">{qwenError}</p>}<div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/><button className="primary-button" type="submit" disabled={!chatInput.trim() || chatBusy}><Send size={16}/></button></form><p className="muted qwen-privacy-note">Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально.</p></section>}
           {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionBusy ? "Слушаю фрагмент…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionBusy && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? "Запись…" : "Распознать песню · F8"}</button></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается кнопкой или клавишей F8. Глобальная F8 открывает WinIsland, даже когда активно другое окно; если клавиша занята другой программой, можно воспользоваться кнопкой. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
-          {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { const value = remaining === 0 ? seconds : remaining; setRemaining(value); if (timerNotificationEnabled) void ensureTimerNotificationPermission(); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div><details className="timer-sound-settings"><summary><Volume2 size={14}/> Звук и уведомления <ChevronDown size={13}/></summary><div className="timer-sound-controls"><div className="timer-sound-file-row"><label className="upload-button"><Music2 size={14}/><span>{timerSoundName || "Выбрать свой звук"}</span><input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac" onChange={event => { void chooseTimerSound(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/></label>{timerSoundName && <button className="icon-button" type="button" onClick={() => void clearTimerSound()} aria-label="Удалить свой звук" title="Удалить свой звук"><Trash2 size={13}/></button>}<button className="icon-button" type="button" onClick={() => void playTimerCompletionSound()} aria-label="Прослушать звук таймера" title="Прослушать звук таймера"><Play size={13}/></button></div><div className="timer-volume-setting"><label htmlFor="timer-sound-volume">Громкость звука</label><input id="timer-sound-volume" type="range" min="0" max="100" value={timerSoundVolume} onChange={event => setTimerSoundVolume(Number(event.target.value))}/><b>{timerSoundVolume}%</b></div><div className="timer-notification-setting"><div><strong>Уведомление Windows</strong><small>{timerNotificationEnabled ? "Показывать при завершении таймера" : "Выключено"}</small></div><button className={"setting-switch " + (timerNotificationEnabled ? "on" : "")} type="button" onClick={toggleTimerNotifications} aria-label="Уведомление Windows" aria-pressed={timerNotificationEnabled}><i/></button></div><button className="secondary-button timer-notification-test" type="button" onClick={() => void testTimerNotification()}><Bell size={13}/> Проверить уведомление</button><p>Свой звук: MP3, WAV, OGG, WEBM, M4A или AAC до 4 МБ. Без выбранного файла используется стандартный сигнал.</p></div></details></aside></section>}
+          {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { stopTimerAlarm(); setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; stopTimerAlarm(); setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { stopTimerAlarm(); const value = remaining === 0 ? seconds : remaining; setRemaining(value); if (timerNotificationEnabled) void ensureTimerNotificationPermission(); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { stopTimerAlarm(); setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div>{timerAlarmActive && <button className="secondary-button timer-alarm-stop" type="button" onClick={stopTimerAlarm}>Отключить звук</button>}<details className="timer-sound-settings"><summary><Volume2 size={14}/> Звук и уведомления <ChevronDown size={13}/></summary><div className="timer-sound-controls"><div className="timer-sound-file-row"><label className="upload-button"><Music2 size={14}/><span>{timerSoundName || "Выбрать свой звук"}</span><input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac" onChange={event => { void chooseTimerSound(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/></label>{timerSoundName && <button className="icon-button" type="button" onClick={() => void clearTimerSound()} aria-label="Удалить свой звук" title="Удалить свой звук"><Trash2 size={13}/></button>}<button className="icon-button" type="button" onClick={() => void playTimerCompletionSound()} aria-label="Прослушать звук таймера" title="Прослушать звук таймера"><Play size={13}/></button></div><div className="timer-volume-setting"><label htmlFor="timer-sound-volume">Громкость звука</label><input id="timer-sound-volume" type="range" min="0" max="100" value={timerSoundVolume} onChange={event => setTimerSoundVolume(Number(event.target.value))}/><b>{timerSoundVolume}%</b></div><div className="timer-notification-setting"><div><strong>Уведомление Windows</strong><small>{timerNotificationEnabled ? "Показывать при завершении таймера" : "Выключено"}</small></div><button className={"setting-switch " + (timerNotificationEnabled ? "on" : "")} type="button" onClick={toggleTimerNotifications} aria-label="Уведомление Windows" aria-pressed={timerNotificationEnabled}><i/></button></div><button className="secondary-button timer-notification-test" type="button" onClick={() => void testTimerNotification()}><Bell size={13}/> Проверить уведомление</button><p>Свой звук: MP3, WAV, OGG, WEBM, M4A или AAC до 4 МБ. Без выбранного файла используется стандартный сигнал.</p></div></details></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
           {tab === "system" && <section className="tool-page">
