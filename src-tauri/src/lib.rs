@@ -290,8 +290,16 @@ fn set_capture_overlay(window: tauri::WebviewWindow, enabled: bool) -> Result<()
 async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> {
     let main = app.get_webview_window("main");
     let overlay = app.get_webview_window("effects-overlay");
-    let main_was_visible = main.as_ref().and_then(|window| window.is_visible().ok()).unwrap_or(false);
-    let overlay_was_visible = overlay.as_ref().and_then(|window| window.is_visible().ok()).unwrap_or(false);
+    let main_was_visible = match main.as_ref() {
+        Some(window) => window.is_visible()
+            .map_err(|error| format!("Не удалось проверить состояние окна WinIsland: {error}"))?,
+        None => false,
+    };
+    let overlay_was_visible = match overlay.as_ref() {
+        Some(window) => window.is_visible()
+            .map_err(|error| format!("Не удалось проверить состояние слоя эффектов: {error}"))?,
+        None => false,
+    };
 
     // Temporarily hide WinIsland and its transparent weather layer so they do
     // not appear in the screenshot. Restore only windows that were visible.
@@ -309,7 +317,13 @@ async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> 
         if let Some(window) = &overlay {
             if let Err(error) = window.hide() {
                 if main_hidden {
-                    if let Some(main_window) = &main { let _ = main_window.show(); }
+                    if let Some(main_window) = &main {
+                        if let Err(restore_error) = main_window.show() {
+                            return Err(format!(
+                                "Не удалось скрыть слой эффектов перед скриншотом: {error}. Также не удалось восстановить окно WinIsland: {restore_error}"
+                            ));
+                        }
+                    }
                 }
                 return Err(format!("Не удалось скрыть слой эффектов перед скриншотом: {error}"));
             }
