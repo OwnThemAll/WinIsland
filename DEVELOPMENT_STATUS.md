@@ -9,7 +9,7 @@ Last reviewed: 2026-11-25
 - Active development branch: `feature/eight-tab-island`.
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
 - Repository visibility remains **private**.
-- The feature branch is currently 385 commits ahead of `main` and 0 commits behind it. PR #4 is open and reported mergeable; merge and publication remain blocked on CI, device testing, license selection and maintainer review. The PR is mergeable, but the complete history and diff still need maintainer review before merge or publication.
+- The last branch comparison reported 388 commits ahead of `main` and 0 behind. PR #4 remains open; merge and publication are blocked on a successful current-head CI run, Windows device testing, license selection and maintainer review of the full history and diff.
 
 ## Latest verified Windows build
 
