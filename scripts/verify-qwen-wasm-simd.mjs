@@ -8,14 +8,14 @@ const workerPath = path.join(root, "src", "qwen.worker.ts");
 const workerSource = await readFile(workerPath, "utf8");
 
 const probeMatch = workerSource.match(
-  /const WASM_SIMD_PROBE = Uint8Array\\.from\\(\\[([\\s\\S]*?)\\]\\);/
+  /const WASM_SIMD_PROBE = Uint8Array\.from\(\[([\s\S]*?)\]\);/
 );
 assert.ok(probeMatch, "Qwen Worker must define the WebAssembly SIMD probe.");
 
-const tokens = probeMatch[1].match(/0x[\\da-f]+|\\.\\.\\.Array\\(\\d+\\)\\.fill\\(0\\)/gi) ?? [];
+const tokens = probeMatch[1].match(/0x[\da-f]+|\.\.\.Array\(\d+\)\.fill\(0\)/gi) ?? [];
 const consumed = tokens.join("");
-const normalizedBody = probeMatch[1].replace(/[\\s,]/g, "");
-const normalizedTokens = consumed.replace(/[\\s,]/g, "");
+const normalizedBody = probeMatch[1].replace(/[\s,]/g, "");
+const normalizedTokens = consumed.replace(/[\s,]/g, "");
 assert.equal(
   normalizedTokens.length,
   normalizedBody.length,
@@ -23,7 +23,7 @@ assert.equal(
 );
 
 const probeBytes = tokens.flatMap(token => {
-  const repeated = token.match(/^\\.\\.\\.Array\\((\\d+)\\)\\.fill\\(0\\)$/);
+  const repeated = token.match(/^\.\.\.Array\((\d+)\)\.fill\(0\)$/);
   if (repeated) return Array(Number(repeated[1])).fill(0);
   return [Number.parseInt(token, 16)];
 });
@@ -37,7 +37,7 @@ assert.ok(
 // ONNX asset should fail with a useful preflight error, not an Emscripten
 // SyntaxError after the model loader has already started.
 const generatorStart = workerSource.indexOf("async function getGenerator(");
-const generatorEnd = workerSource.indexOf("\\nfunction applyQwenChatTemplate", generatorStart);
+const generatorEnd = workerSource.indexOf("\nfunction applyQwenChatTemplate", generatorStart);
 assert.ok(generatorStart >= 0 && generatorEnd > generatorStart, "Qwen Worker must define getGenerator().");
 const generatorSource = workerSource.slice(generatorStart, generatorEnd);
 
@@ -58,7 +58,7 @@ for (const [name, index] of [
   ["disabled ONNX proxy", proxyIndex],
   ["text-generation pipeline", pipelineIndex]
 ]) {
-  assert.ok(index >= 0, `Qwen Worker is missing its ${name} setup.`);
+  assert.ok(index >= 0, "Qwen Worker is missing its " + name + " setup.");
 }
 assert.ok(
   preflightIndex < wasmCheckIndex &&
@@ -75,7 +75,7 @@ assert.ok(
   "Qwen Worker must load the matching pinned ONNX Runtime WASM/MJS asset pair."
 );
 
-const diagnosticMatcherLine = workerSource.split("\\n")
+const diagnosticMatcherLine = workerSource.split("\n")
   .find(line => line.includes("test(message)"));
 assert.ok(
   diagnosticMatcherLine?.includes("no available backend found") &&
