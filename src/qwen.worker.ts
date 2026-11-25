@@ -47,7 +47,7 @@ function assertWasmSimdSupport() {
 
 function describeWorkerError(error: unknown) {
   const message = messageFromError(error);
-  if (!/no available backend found|\\[wasm\\]/i.test(message)) return message;
+  if (!/no available backend found|\[wasm\]/i.test(message)) return message;
   const simdSupported = typeof WebAssembly !== "undefined" && WebAssembly.validate(WASM_SIMD_PROBE);
   return message + " · WebView: WebAssembly " +
     (typeof WebAssembly === "undefined" ? "недоступен" : "доступен") +
