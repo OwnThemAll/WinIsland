@@ -67,16 +67,14 @@ A Windows desktop companion inspired by Dynamic Island-style interfaces. Built i
 
 ## Development
 
-Until npm and Cargo lockfiles are committed, install the declared dependencies with:
+Install the exact dependency versions recorded in the committed lockfiles:
 
 ```powershell
-npm install
-cargo test --manifest-path src-tauri/Cargo.toml --lib
+npm ci
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
 npm run build
 npm run tauri dev
 ```
-
-The Windows CI workflow generates and uploads lockfiles for its build. Committing those generated lockfiles is still a public-release checklist item.
 
 ## Build
 
