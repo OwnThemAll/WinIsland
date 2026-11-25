@@ -98,3 +98,16 @@ Last reviewed: 2026-11-25
 - Latest PR checks observed on head `18fbfd787f64b3796d052af84a1698318accffaf`: Windows build run #275 and secret-history scan run #81 both failed before their first step with no runner assigned (runner ID 0, no runner name, empty step lists). No compiler/test output was produced. This is a runner dispatch failure, not evidence of a source compilation error.
 - The successful 0.2.7 build #252 predates the recent cooperative Qwen Stop changes. It is not an installer for the current PR head.
 - Current release gate: obtain a successful CI run on the latest head, then test Qwen load/generate/Stop/retry on Windows 10/11 and complete the documented public-release review.
+
+
+## Latest Qwen preflight and CI check — 2026-11-25
+
+- Current PR #4 head: `78eb1a9872dd0190060c6a12620a9c0cc46708cd`. The PR remains open and unmerged; repository visibility remains private.
+- Strengthened `scripts/verify-qwen-wasm-simd.mjs`: it now validates the SIMD probe bytes, checks that SIMD and both local ONNX runtime assets are preflighted before pipeline creation, verifies that the matching `.wasm` / `.mjs` paths are configured before ONNX initialization, and checks that backend errors retain the runtime diagnostic.
+- The Transformers.js 3.8.1 stopping-criteria source was reviewed: `StoppingCriteriaList` is a callable object and the existing continue → interrupt → reset test uses the package's callable API correctly.
+- The ONNX Runtime Web documentation confirms the configured `wasmPaths: { wasm, mjs }` override, the `numThreads = 1` single-thread setting, and that proxy workers are not suitable for CSP-restricted contexts. The app keeps inference in its own Worker and leaves ONNX's nested proxy disabled.
+- The Worker source was checked against the preflight assertions. The standalone preflight regression script was exercised with Node 22 against an isolated fixture matching the Worker setup; this is not a full dependency-backed production build.
+- Windows build run **#286**, attempt 2, and secret-history scan run **#92**, attempt 2, both failed before any step executed. The job records show `runner_id: 0`, an empty runner name, and an empty step list. No compiler, test, or secret-scan result was produced.
+- The failed runner dispatch is not evidence of a source build failure. The reason GitHub did not assign runners remains unknown from the available job metadata.
+- No installer has been produced from this head. The successful historical 0.2.7 build #252 is older and does not include these latest changes.
+- Do not merge or publish based on the historical installer. Release gates remain: successful current-head Windows CI and secret scan, Windows 10/11 Qwen/runtime smoke tests, license selection, and the maintainer's history/diff review.
