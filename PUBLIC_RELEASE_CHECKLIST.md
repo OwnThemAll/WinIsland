@@ -6,7 +6,7 @@ This checklist records the state of the repository before its visibility is chan
 
 - Repository visibility: **private**.
 - Default branch: **main**.
-- Current application work: **feature/eight-tab-island**, proposed through PR #4 (0.2.7); screenshot/QR follow-up changes are tracked in PR #6.
+- Current application work: **feature/eight-tab-island**, proposed through PR #4 (0.2.7). The current branch already contains the shared full-screen screenshot/QR selection flow.
 - The feature branch is not yet merged into main.
 - README.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md and SECURITY.md are present on the feature branch.
 - The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns. This is not a substitute for reviewing commit contents and personal information.
@@ -23,7 +23,7 @@ This checklist records the state of the repository before its visibility is chan
 - [x] Commit the generated npm/Cargo lockfiles and require `npm ci` plus `cargo --locked` in Windows CI.
 - [ ] Merge the current feature branch into main; confirm main contains the intended public source and README.
 - [ ] Decide which historical feature/fix branches should remain. Do not delete branches until their useful changes are accounted for.
-- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.7 build: Qwen model download, streamed chat generation, cancellation/retry and UI responsiveness; WASM and MJS asset resolution; repeating timer alarm/manual stop; full-screen screenshot/QR selection; media controls; F8 microphone permissions; weather overlay; and EXE/MSI install/uninstall. CI #239 verifies that the initial Worker implementation compiles and packages; CI #250 must be confirmed for the full 0.2.7 candidate. CI does not verify runtime behavior.
+- [ ] Complete Windows 10 and Windows 11 smoke tests for the 0.2.7 build: Qwen model download, streamed chat generation, cancellation/retry and UI responsiveness; WASM and MJS asset resolution; repeating timer alarm/manual stop; full-screen screenshot/QR selection; media controls; F8 microphone permissions; weather overlay; and EXE/MSI install/uninstall. CI #252 verifies the current candidate compiles and packages. CI does not verify runtime behavior.
 - [ ] Confirm the installer and application use the supplied star logo on a clean Windows installation.
 - [ ] Review README screenshots, links, feature checkboxes and release notes against the tested build.
 - [ ] Enable and verify appropriate repository protections and security features, including issue templates, private vulnerability reporting, Dependabot alerts, branch protection and secret scanning where available.
@@ -32,7 +32,8 @@ This checklist records the state of the repository before its visibility is chan
 ## Current 0.2.7 validation notes
 
 - Qwen3 0.6B Instruct runs in a dedicated module Worker; the worker bundle and local ONNX WASM/MJS assets are checked by the production build. This proves packaging, not successful model inference on Windows.
-- PR #6 contains the follow-up full-screen screenshot/QR selection changes. Its Windows DPI, capture, QR and installer smoke tests remain outstanding.
+- The current feature branch contains the shared full-screen screenshot/QR selection implementation. The separate draft PR #6 is an older divergent branch; its CI runs #193/#194 failed TypeScript compilation because `scanQrOnScreen` was declared twice. Do not use that branch as the 0.2.7 release source.
+- The current Windows CI artifact contains both installers and is available for manual Windows 10/11 runtime testing.
 - Do not publish the repository or create a release while the license decision, full-history privacy review, merge-to-main, and Windows runtime tests remain incomplete.
 
 ## Final publication step
