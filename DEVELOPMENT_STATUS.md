@@ -4,7 +4,7 @@ Last reviewed: 2026-11-25
 
 ## Current candidate
 
-- Version: **0.2.6** (Windows preview).
+- Version: **0.2.7** (Windows preview).
 - Stack: Tauri 2, Rust, React and TypeScript.
 - Active development branch: `feature/eight-tab-island`.
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
@@ -24,6 +24,9 @@ Last reviewed: 2026-11-25
 - CI confirms compilation and installer packaging, not runtime behavior on a user's Windows device.
 
 ## Qwen runtime
+
+- Version 0.2.7 adds watchdogs and manual cancellation on top of the dedicated module Worker introduced in the previous commit. Model load is capped at 15 minutes; generation is capped at 5 minutes. The user can cancel loading or generation without restarting the island. A cancelled automatic load remains paused until the user explicitly retries.
+- The production verification script now requires the Qwen Worker bundle to exist in `dist/assets`, in addition to the ONNX WASM/MJS pair.
 
 - Qwen3 0.6B Instruct uses Transformers.js with the CPU WASM backend and an explicit Qwen3 chat template.
 - The app bundles the matching CPU pair `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` into `public/onnx`.
@@ -76,3 +79,13 @@ Last reviewed: 2026-11-25
 7. Create a tagged release only from the commit that passes final CI and device tests.
 
 **Do not change repository visibility until the owner has chosen the license and approved the history/security review.**
+
+
+## Qwen stability follow-up (0.2.7)
+
+- Dedicated module Worker is implemented and its initial bundle passed Windows CI #239 on commit `9066e26` (version 0.2.6). This confirms Vite/TypeScript can build the worker and both NSIS/MSI installers can package it.
+- Added manual cancellation for model loading and inference, plus 15-minute load and 5-minute generation watchdogs that terminate an unresponsive worker and return the UI to a retryable state.
+- Added a pause flag so cancelling automatic first-load does not immediately trigger another background load; the user can explicitly retry from the chat.
+- Bumped all package/Tauri/Cargo/npm lockfile versions consistently to 0.2.7.
+- The production verification script now checks that the Qwen worker bundle was emitted alongside the ONNX WASM/MJS assets.
+- The 0.2.7 follow-up (watchdogs, cancellation, pause behavior, worker-bundle verification and version bump) is awaiting its own Windows CI run. A Windows 10/11 runtime test is still required to confirm the island remains responsive under CPU/memory load.
