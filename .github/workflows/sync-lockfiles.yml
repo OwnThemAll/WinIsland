@@ -1,0 +1,59 @@
+name: Commit dependency lockfiles
+
+on:
+  push:
+    branches: [feature/eight-tab-island]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lockfiles-sync-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: Generate and commit dependency lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Generate npm lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        env:
+          npm_config_fetch_retries: 5
+          npm_config_fetch_timeout: 300000
+
+      - name: Generate Cargo lockfile
+        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+        env:
+          CARGO_NET_RETRY: 5
+          CARGO_HTTP_TIMEOUT: 120
+
+      - name: Commit verified lockfiles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json src-tauri/Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles already match the manifests."
+            exit 0
+          fi
+          git commit -m "build: commit reproducible dependency lockfiles"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
