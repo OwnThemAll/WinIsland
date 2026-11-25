@@ -148,3 +148,11 @@ Last reviewed: 2026-11-25
 - Added a shared Rust dimension validator and unit tests for accepted dimensions, the exact over-limit boundary, and zero-sized images. The tests are part of the existing Cargo test suite.
 - This is a source-level change only; Cargo tests and the Windows build have not yet run on this updated head because GitHub Actions runner assignment has repeatedly failed before job steps.
 - The branch still has no current-head installer. Historical Windows build #252 predates this change.
+
+## Screenshot capture reliability — 2026-11-25
+
+- Source commit: `50b6ebe79552bb9a710530af7ea4b7263bfebdb1`.
+- Screenshot capture no longer ignores failures to hide the main island or the transparent weather overlay. It aborts instead of silently saving a capture that may contain WinIsland itself.
+- If hiding the weather overlay fails after the main window was hidden, it attempts to restore the main window before returning the error.
+- After capture, both previously visible windows are restored independently; failure to restore one does not prevent attempting to restore the other. Restoration failures are returned to the UI rather than silently ignored.
+- This has only been reviewed in source. No current-head Rust build or Windows runtime test is available yet.
