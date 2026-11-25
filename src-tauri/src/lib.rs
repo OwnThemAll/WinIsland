@@ -295,11 +295,26 @@ async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> 
 
     // Temporarily hide WinIsland and its transparent weather layer so they do
     // not appear in the screenshot. Restore only windows that were visible.
+    // Do not silently capture the island itself if either hide operation fails.
+    let mut main_hidden = false;
+    let mut overlay_hidden = false;
     if main_was_visible {
-        if let Some(window) = &main { let _ = window.hide(); }
+        if let Some(window) = &main {
+            window.hide()
+                .map_err(|error| format!("Не удалось скрыть WinIsland перед скриншотом: {error}"))?;
+            main_hidden = true;
+        }
     }
     if overlay_was_visible {
-        if let Some(window) = &overlay { let _ = window.hide(); }
+        if let Some(window) = &overlay {
+            if let Err(error) = window.hide() {
+                if main_hidden {
+                    if let Some(main_window) = &main { let _ = main_window.show(); }
+                }
+                return Err(format!("Не удалось скрыть слой эффектов перед скриншотом: {error}"));
+            }
+            overlay_hidden = true;
+        }
     }
     tokio::time::sleep(std::time::Duration::from_millis(140)).await;
 
@@ -312,13 +327,31 @@ async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> 
         Err(_) => Err("Создание скриншота превысило лимит времени.".to_string()),
     };
 
-    if overlay_was_visible {
-        if let Some(window) = &overlay { let _ = window.show(); }
+    // Attempt both restores even if the first one fails; otherwise a failed
+    // weather-layer restore could leave the main island hidden indefinitely.
+    let mut restore_error: Option<String> = None;
+    if overlay_hidden {
+        if let Some(window) = &overlay {
+            if let Err(error) = window.show() {
+                restore_error = Some(format!("Не удалось восстановить слой эффектов после скриншота: {error}"));
+            }
+        }
     }
-    if main_was_visible {
-        if let Some(window) = &main { let _ = window.show(); }
+    if main_hidden {
+        if let Some(window) = &main {
+            if let Err(error) = window.show() {
+                if restore_error.is_none() {
+                    restore_error = Some(format!("Не удалось восстановить окно WinIsland после скриншота: {error}"));
+                }
+            }
+        }
     }
-    capture_result
+
+    match (capture_result, restore_error) {
+        (Ok(_), Some(error)) => Err(error),
+        (Err(capture_error), Some(restore_error)) => Err(format!("{capture_error} {restore_error}")),
+        (result, None) => result,
+    }
 }
 
 const MAX_QR_IMAGE_PIXELS: u64 = 20_000_000;
