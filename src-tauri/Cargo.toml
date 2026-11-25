@@ -1,6 +1,6 @@
 [package]
 name = "winisland"
-version = "0.2.5"
+version = "0.2.6"
 description = "A dynamic desktop companion for Windows"
 authors = ["OwnThemAll"]
 edition = "2021"
