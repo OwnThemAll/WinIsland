@@ -4,7 +4,7 @@ Last reviewed: 2026-11-24
 
 ## Current baseline
 
-- Version candidate: **0.2.5**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
+- Version candidate: **0.2.6**. The current PR branch includes the Qwen3 instruct model with an explicit chat template, a shared screen-region picker for screenshots and QR scanning, a transparent weather overlay without native title/shadow, and scoped microphone permission handling for global F8 recognition.
 
 - Application: Tauri 2 + Rust + React + TypeScript.
 - Target: Windows 10/11 x64.
@@ -12,7 +12,7 @@ Last reviewed: 2026-11-24
 - Work is being developed on `feature/eight-tab-island`; the branch is proposed through PR #4 and has not been merged into `main`.
 - The Windows build workflow runs on pull-request updates targeting `main` and supports manual dispatch. It runs Rust library tests, builds both installer formats, verifies the output files and uploads a `WinIsland-Windows-x64` artifact.
 - Windows CI run #190 **passed** on commit `b1c7f08` (2026-11-24) for version 0.2.4. Rust library tests, frontend installation/build, NSIS EXE and WiX MSI packaging, installer-output verification and artifact upload all completed successfully.
-- A new 0.2.5 follow-up replaces the legacy W mark in the interface, browser icon and Windows ICO, and removes the old icon generator from `src-tauri/build.rs`. Run #205 confirmed Rust tests and npm installation but exposed a Vite resolution failure for an unexported ONNX package subpath. The current correction removes that import and restores validated copying of the two CPU runtime files before dev/build.
+- Version 0.2.5 Windows CI #208 passed Rust tests, frontend build, EXE/MSI creation, output verification and artifact upload. The user then reported Unexpected token '<' from Qwen. Version 0.2.6 now uses explicit absolute URLs for both ONNX CPU .wasm and .mjs files and checks HTTP status, content type and file signatures before initializing the model. This runtime correction still needs a Windows device test.
 - A successful CI build confirms compilation and packaging, not installation or runtime behavior on a user's PC.
 
 ## Work completed
@@ -22,7 +22,7 @@ Last reviewed: 2026-11-24
 - The compact island uses current track artwork when available; compact mode shows track title, artist/source, a larger clock, and a pixel-cat companion.
 - Added an animated pixel-cat companion with adjustable color; its animation responds to playback, notebook and timer activity.
 - Added eight navigation pages, including local Qwen chat and AudD-based music recognition.
-- Qwen3 0.6B Instruct ONNX text generation runs locally through Transformers.js on the WASM CPU backend. WinIsland supplies the Qwen3 chat template explicitly because the model repository stores it in a separate `chat_template.jinja` file. The first Q4 model download is about 1 GB; no account or cloud inference API is required for chat.
+- Qwen3 0.6B Instruct ONNX text generation is integrated through Transformers.js on the WASM CPU backend. WinIsland supplies the Qwen3 chat template explicitly because the model repository stores it in a separate chat_template.jinja file. The first Q4 model download is about 1 GB. Runtime loading and inference remain unverified on a live Windows device; the 0.2.6 URL preflight is designed to expose the exact HTTP/MIME failure instead of the previous generic Unexpected token '<'.
 - Music recognition records a nine-second microphone clip only after the user presses the button or F8, converts it to mono 16 kHz WAV, and sends it to AudD. The user supplies an AudD API token; the token is kept in memory only. The main WebView has a scoped Tauri permission handler for microphone requests; Windows privacy settings still control whether desktop apps may access a microphone.
 - Notes and Timer remain together in one side-by-side Notebook tab.
 - Added Dark, Light, Winter, Autumn, Christmas and Custom Palette themes; configurable rain, autumn leaves, snow and sakura effects; optional full-screen weather effects; liquid-glass mode; adjustable island scale; and an animated pixel-cat companion.
@@ -127,8 +127,8 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 ## Timer sound and notification settings (2026-11-24)
 
 - Added a dedicated timer settings foldout in the Notebook tab.
-- Added user-selected MP3, WAV, OGG, WEBM, M4A and AAC completion sounds (up to 4 MB), stored locally in IndexedDB rather than embedding audio in localStorage.
-- Added an independent 0–100% timer sound volume control and a preview button; the built-in tone is used when no custom sound is selected.
+- Added user-selected MP3, WAV, OGG, WEBM, M4A and AAC timer sounds (up to 4 MB), stored locally in IndexedDB rather than embedding audio in localStorage. Timer alarms now repeat continuously until the user presses «Отключить звук» or resets/starts the timer again.
+- Added an independent 0–100% timer sound volume control, a preview button and a manual alarm-stop control; the built-in tone repeats when no custom sound is selected.
 - Added Windows toast notifications for timer completion, a notification enable/disable switch and a test-notification action. Permission is requested only after the user enables notifications or starts the timer.
 - Added the Tauri notification plugin and the required default capability.
 - Pending Windows CI and runtime verification; native Windows toast notifications require an installed application package.
@@ -151,3 +151,13 @@ WinIsland is still a development preview. Do not treat the current branch as rel
 - Remove the obsolete manual WASM copy script and predev copy hook; the asset is now part of Vite's dependency graph.
 - Replace all in-app and splash-screen logo references with the supplied silver four-point star artwork. Replace the Windows application/tray/installer ICO with the same mark.
 - A fresh Windows CI run and real Windows smoke test are required before Qwen is considered fixed or the new installer is considered verified.
+
+
+## Public-repository preparation and 0.2.6 work
+
+- Version candidate: 0.2.6. The Qwen loader sets explicit absolute ONNX Runtime URLs for both the CPU .wasm and its matching .mjs module, then preflights the HTTP responses before calling Transformers.js. This is intended to identify an HTML fallback/404 that previously appeared as Unexpected token '<'; device verification is still pending.
+- The compact island's fallback star logo now fills the entire 46×46 artwork tile.
+- Timer completion uses a repeating custom audio loop or a repeating built-in tone, with an explicit «Отключить звук» button. Reset, restart, replacing/removing the custom sound and application exit stop the alarm.
+- Added committed npm and Cargo dependency lockfiles for reproducible public builds; the lockfiles are based on the successful Windows CI #208 dependency resolution and updated to package version 0.2.6.
+- Added contributor/security/public-release documentation and issue templates. No license was selected on the maintainer's behalf; choosing and adding a LICENSE remains a publication blocker.
+- Repository is still private. The current PR #4 feature branch is not yet merged into the default main branch. Do not change visibility until CI, device testing, license selection and history/security review are complete.
