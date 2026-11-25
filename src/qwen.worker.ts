@@ -23,6 +23,38 @@ const send = (message: Record<string, unknown>) => {
 const messageFromError = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+// The bundled ONNX Runtime binary is the SIMD build. Test the feature in
+// this actual Worker/WebView before downloading the model, so unsupported
+// WebView2 runtimes produce an actionable message instead of a generic
+// "no available backend found" error.
+const WASM_SIMD_PROBE = Uint8Array.from([
+  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+  0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7b,
+  0x03, 0x02, 0x01, 0x00,
+  0x0a, 0x16, 0x01, 0x14, 0x00, 0xfd, 0x0c,
+  ...Array(16).fill(0),
+  0x0b
+]);
+
+function assertWasmSimdSupport() {
+  if (typeof WebAssembly === "undefined" || !WebAssembly.validate(WASM_SIMD_PROBE)) {
+    throw new Error(
+      "Эта версия WebView2 не поддерживает WebAssembly SIMD, необходимый локальному ONNX Runtime. " +
+      "Обнови Microsoft Edge WebView2 Runtime и перезапусти WinIsland."
+    );
+  }
+}
+
+function describeWorkerError(error: unknown) {
+  const message = messageFromError(error);
+  if (!/no available backend found|\\[wasm\\]/i.test(message)) return message;
+  const simdSupported = typeof WebAssembly !== "undefined" && WebAssembly.validate(WASM_SIMD_PROBE);
+  return message + " · WebView: WebAssembly " +
+    (typeof WebAssembly === "undefined" ? "недоступен" : "доступен") +
+    ", SIMD " + (simdSupported ? "поддерживается" : "не поддерживается") +
+    ", потоков ONNX: 1";
+}
+
 async function checkRuntimeAsset(url: string, kind: "wasm" | "mjs") {
   let response: Response;
   try {
@@ -88,6 +120,7 @@ async function checkRuntimeAsset(url: string, kind: "wasm" | "mjs") {
 async function getGenerator(requestId: number) {
   if (!generatorPromise) {
     generatorPromise = (async () => {
+      assertWasmSimdSupport();
       const wasmRuntime = env.backends.onnx.wasm as unknown as QwenWorkerEnvironment;
       // The worker is served from the same Tauri origin as the app. Resolve
       // both runtime assets from the origin root, not relative to the worker
@@ -241,7 +274,7 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
 
     send({ type: "complete", id: request.id, answer });
   } catch (error) {
-    send({ type: "error", id: request.id, error: messageFromError(error) });
+    send({ type: "error", id: request.id, error: describeWorkerError(error) });
   }
 }
 
