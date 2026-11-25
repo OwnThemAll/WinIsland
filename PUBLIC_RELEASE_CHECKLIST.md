@@ -56,7 +56,7 @@ The private field in package.json only prevents accidental npm publishing. It do
 - Do not merge or publish on the basis of these checks. Re-run CI after runner availability is restored, then complete real Windows smoke tests for Qwen and the other release-critical features.
 
 
-## Latest follow-up — 2026-11-25 18:xx Europe/Warsaw
+## Latest follow-up — 2026-11-25 (Qwen cancellation and CI status)
 
 - Qwen generation Stop now uses Transformers.js `InterruptableStoppingCriteria` inside the existing Worker. The UI posts an interrupt message for the active generation; the worker ends that generation and reports a cancellation without being terminated. The loaded pipeline/model remains in memory for the next prompt. Manually cancelling the initial model download still terminates that loading Worker.
 - The package lock pins `@huggingface/transformers@3.8.1`; the 3.8.1 distribution includes `InterruptableStoppingCriteria`. The model's streaming path still uses `TextStreamer` and the worker continues to keep inference off the React UI thread.
@@ -65,3 +65,13 @@ The private field in package.json only prevents accidental npm publishing. It do
 - Windows build run #260 and secret-history scan run #66 both failed before executing any workflow step. The jobs report `runner_id: 0`, an empty `steps` array, and an empty `runner_name`; this is a pre-runner dispatch failure, not a compiler diagnostic. The exact GitHub-side rejection message is not available through the connected GitHub API.
 - GitHub documents that private-repository standard hosted-runner costs draw from the account's included monthly compute usage, and additional usage may be blocked by account budgets. This is a plausible cause to check, not a confirmed diagnosis. Review the repository owner's Billing/Usage/Budgets and Actions settings before retrying CI.
 - No installer has been generated from this latest head. The existing 0.2.7 installers belong to an earlier commit and do not include these follow-up source changes. Do not merge or release until a green Windows build, secret scan, and actual Windows runtime tests are available.
+
+
+### Qwen and CI follow-up — latest source head
+
+- Qwen Stop during generation now uses `InterruptableStoppingCriteria` in the existing Web Worker. The worker sends a `cancelled` response and stays alive with the loaded model, so a later prompt does not need to download the model again.
+- The model row exposes **Отменить загрузку** while the model is loading, including when a chat request is waiting for it. The composer Stop button remains disabled until the model is ready. Chat history now distinguishes model-load cancellation from generation interruption.
+- The secret-history workflow now scans pushes to `main` and PRs targeting `main`; it no longer starts an additional duplicate scan for every push to `feature/eight-tab-island`.
+- Current head at this note: `e6caf7d8eff8d75e1e293c69eea21ce005cf54e5`; PR #4 remains open and is reported mergeable.
+- Windows build run #262 and secret scan #68 both ended before the first step, with `runner_id: 0`, empty `runner_name`, and `steps: []`. This indicates GitHub did not assign a runner; it is not a TypeScript/Rust build diagnostic. The underlying platform rejection reason is not exposed in the available job records.
+- No updated installer was produced. The existing 0.2.7 installers come from an earlier successful commit and do not contain these latest Qwen changes. Do not merge or tag a release until CI produces a current installer and Windows runtime smoke tests pass.
