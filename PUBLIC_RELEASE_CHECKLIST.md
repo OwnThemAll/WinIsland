@@ -6,7 +6,7 @@ This checklist records the state of the repository before its visibility is chan
 
 - Repository visibility: **private**.
 - Default branch: **main**.
-- Current application work: **feature/eight-tab-island**, proposed through PR #4.
+- Current application work: **feature/eight-tab-island**, proposed through PR #4 (0.2.7); screenshot/QR follow-up changes are tracked in PR #6.
 - The feature branch is not yet merged into main.
 - README.md, DEVELOPMENT_STATUS.md, CONTRIBUTING.md and SECURITY.md are present on the feature branch.
 - The current tracked file tree contains no .env file, private-key file, signing certificate or local user-data export. A path/name scan across all 10 branches found none of these patterns. This is not a substitute for reviewing commit contents and personal information.
