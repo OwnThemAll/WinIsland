@@ -95,3 +95,14 @@ The private field in package.json only prevents accidental npm publishing. It do
 - The official GitHub Status page showed all systems operational when checked; no broad Actions outage was indicated. Account/repository-level limits or Actions settings remain possible causes, but neither can be confirmed from the available GitHub API data.
 - Private-repository hosted-runner costs draw from the repository owner's included compute usage; budgets can block additional usage. Verify the repository owner's Billing and Plans → Usage/Budgets and repository Settings → Actions → General.
 - No current installer exists for the latest code. The 0.2.7 artifact from #252 predates the Qwen cooperative cancellation/UI changes and the latest artwork styling. Keep release blocked until current Windows CI, secret scan and actual Windows smoke tests pass.
+
+
+## Latest follow-up — 2026-11-25 (Qwen regression guard)
+
+- Functional source commit: `1c072cfac128e65d580ec121cc98ae0758b49894` adds `scripts/verify-qwen-stopping.mjs` and invokes it from `npm run build` before TypeScript and Vite. It checks the installed Transformers.js API in sequence: continue, interrupt, reset.
+- The current `package-lock.json` pins `@huggingface/transformers@3.8.1`. The versioned Transformers.js 3.8.1 API reference lists both `InterruptableStoppingCriteria` and `StoppingCriteriaList`, including `interrupt()`, `reset()`, `push()`, and `extend()`: https://huggingface.co/docs/transformers.js/v3.8.1/api/generation/stopping_criteria.
+- The Qwen Worker now passes the interrupt criterion through a `StoppingCriteriaList`. The main UI sends a cooperative interrupt, retains the Worker/model after generation Stop, and waits for the terminal response before allowing another Stop click. Model-download cancellation remains separate.
+- The feature branch was advanced with a no-change synchronization commit `3cf0cbe83c91fb339dcd31993921b96d7ef0fcf0` so PR #4's synthetic head ref reflects the branch's latest Qwen build-test commit.
+- On PR head `3cf0cbe`, Windows build run #270 and secret scan #76 both failed before any workflow step: `runner_id: 0`, empty runner name, and `steps: []`. No TypeScript, Rust, or test output exists. Logs are unavailable because the jobs never entered a runner.
+- The new regression test has **not** been executed in this environment: the local container has no npm registry network access, and GitHub Actions has not assigned a runner. The presence of the test and its build integration are verified from the repository; runtime success is not yet verified.
+- The only available Windows installers remain the older 0.2.7 artifacts from successful CI run #252. They predate the Qwen cancellation changes and the regression test. Do not represent them as installers for this branch.
