@@ -75,3 +75,14 @@ The private field in package.json only prevents accidental npm publishing. It do
 - Current head at this note: `27ccd90502df84a64abfb5e385fd5a3c22f48f2b`; PR #4 remains open and is reported mergeable.
 - Latest Windows build run #263 and secret scan #69 both ended before the first step, with `runner_id: 0`, empty `runner_name`, and `steps: []`. This indicates GitHub did not assign a runner; it is not a TypeScript/Rust build diagnostic. The underlying platform rejection reason is not exposed in the available job records.
 - No updated installer was produced. The existing 0.2.7 installers come from an earlier successful commit and do not contain these latest Qwen changes. Do not merge or tag a release until CI produces a current installer and Windows runtime smoke tests pass.
+
+
+## Latest follow-up — 2026-11-25 (latest source verification)
+
+- Latest source head: `4a470bb9ae55ecfa5a7c006fb44dca9285d9d60a` (PR #4, `feature/eight-tab-island`). GitHub comparison reports **378 commits ahead, 0 behind** relative to `main`; PR is open and reported mergeable.
+- Qwen generation cancellation now uses Transformers.js `InterruptableStoppingCriteria` in the existing Worker. The worker returns a `cancelled` message without terminating the worker/model. The UI shows **Останавливаю…** while the worker finishes the current inference step, and prevents repeated Stop clicks until the terminal response arrives.
+- Model download cancellation remains a separate action (**Отменить загрузку**). The chat composer Stop is disabled until the model is ready; cancellation messages distinguish model download from generated text.
+- The secret-history workflow was checked in the current branch: it runs on pull requests targeting `main`, pushes to `main`, and manual dispatch; feature-branch pushes do not start duplicate scans.
+- Latest Windows build run #265 and secret-history scan run #71 both failed before any workflow step. Both job records have `runner_id: 0`, empty `runner_name`, and `steps: []`; no compiler or test output exists. The official GitHub Status page showed **All Systems Operational** at the time of the check, so a broad public Actions outage was not indicated.
+- Private repository Actions usage is charged against the repository owner's included compute usage; account budgets can block additional usage. This is a plausible account/repository-level cause, not a confirmed diagnosis. Review **Settings → Billing and plans → Usage / Budgets** and **Repository Settings → Actions → General**. See https://docs.github.com/en/actions/concepts/billing-and-usage and https://docs.github.com/en/billing/concepts/product-billing/github-actions.
+- No installer has been produced from this latest source head. The older 0.2.7 installers do not contain these changes. A green Windows build and Windows 10/11 runtime smoke test are still release blockers.
