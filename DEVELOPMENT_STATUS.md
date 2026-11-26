@@ -251,3 +251,12 @@ Last reviewed: 2026-11-25
 
 - Follow-up: the load/generation watchdog now measures inactivity instead of total elapsed time. Each download progress event and each streamed generation token renews its deadline; a genuinely stalled load still errors after 15 minutes without progress, and stalled generation after 5 minutes without a token.
 - Extended `scripts/verify-qwen-wasm-simd.mjs` to guard the resettable watchdog and its load/generation inactivity messages.
+
+## Current-head verification and Actions dispatch — 2026-11-26
+
+- Audited the Qwen Worker, React request/timeout bridge, ONNX asset-copy script, Vite output verification and Tauri CSP on the current source head. The request watchdog renews only on actual progress/token messages; the worker's local ONNX module import and remote Qwen metadata preflight run before pipeline creation.
+- Re-ran the source-level regression review against the current files: 22/22 targeted invariants passed. Separately validated the embedded WebAssembly SIMD probe with Node's `WebAssembly.validate`; it is a valid 43-byte SIMD module. These checks do not replace `npm run build`, Rust tests or a Windows WebView2 smoke test.
+- Current PR #4 head: `f7a5ab4a47bba9ed06b7c74571b4400773f40ce7`. The branch is 483 commits ahead / 0 behind `main`; GitHub currently reports the PR open and mergeable.
+- Windows build run #350 and Secret history scan #156 both completed as failures before their first step. Their job records have no runner assignment, no steps and no source diagnostics. This is an Actions dispatch/infrastructure failure, not evidence that the current source compiled or failed compilation.
+- No installer has been produced from this head. The previously successful 0.2.7 installers are from an older commit and must not be used to validate the current Qwen, timer, screenshot, Shazam or multi-monitor changes.
+- Release gates remain: restore a working Actions runner, obtain a green current-head Windows build and secret-history scan, then test installation and the changed features on Windows 10/11. Do not merge or publish the repository before those checks and the outstanding manual history/privacy review.
