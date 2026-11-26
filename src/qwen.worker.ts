@@ -115,6 +115,18 @@ async function checkRuntimeAsset(url: string, kind: "wasm" | "mjs") {
     );
   }
   if (!preview) throw new Error("Файл ONNX Runtime JavaScript пуст: " + url);
+
+  // Fetching bytes alone does not prove WebView2 can parse this module as
+  // JavaScript. Import it once before Transformers.js initializes ONNX so an
+  // HTML fallback or module-loader failure gets a direct, actionable error.
+  try {
+    await import(/* @vite-ignore */ url);
+  } catch (error) {
+    throw new Error(
+      "Не удалось импортировать локальный модуль ONNX Runtime: " + url +
+      " · " + messageFromError(error)
+    );
+  }
 }
 
 async function checkRemoteModelConfig(modelId: string) {
