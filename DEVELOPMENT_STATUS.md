@@ -171,3 +171,11 @@ Last reviewed: 2026-11-25
 - Screenshot capture now treats failures to query either window's visibility as errors instead of assuming that window is hidden. This prevents an uncertain visibility state from silently allowing WinIsland or the effects overlay into a capture.
 - If hiding the effects overlay fails after the main window was hidden, the rollback now reports a failure to restore the main window instead of discarding that error.
 - Source review only; current-head Rust and Windows runtime validation remain outstanding.
+
+## Timer sound change safety — 2026-11-26
+
+- Source commits: `16133d04eb29f2a442aa911bc98488fb00d61b36`, `d85376ce27fa55454d574398a8890cbcc4ab92af`, and `f3f93af9819aa4dc4023d94dbf2cd21994cf27c4`.
+- Choosing an unsupported, oversized or unsaved timer sound no longer silences an alarm that is already active. The alarm stops only after the replacement asset has been saved successfully.
+- Removing a saved sound now stops the alarm only after persistent deletion succeeds; a storage failure leaves the current alarm running.
+- Added `scripts/verify-timer-audio-lifecycle.mjs` to assert both ordering guarantees, and included it in the production `npm run build` chain.
+- The source and build wiring have been reviewed on GitHub. The regression script, full frontend build and Windows installer have not yet been executed on this updated head.
