@@ -305,3 +305,13 @@ Last reviewed: 2026-11-26
 - The latest timer-audio regression guard is part of `npm run build`. Source checks assert that custom audio loops, the built-in tone repeats, and stopping the alarm clears the interval and resets audio. This is source-level coverage only; it has not been executed on the current head in Windows CI because no runner was assigned.
 - No installer has been produced from this head. Do not treat artifacts from the earlier successful 0.2.7 build as containing these changes.
 - Avoid further blind retries until GitHub Actions runner availability and account billing/usage are checked.
+
+## CI and branch refresh — 2026-11-26
+
+- Current PR #4 / `feature/eight-tab-island` head observed through GitHub: `4958754ecfd68c70ec0e7bf897ad09e477796d9e`.
+- Current comparison against `main`: **497 commits ahead / 0 behind**. PR #4 is still open and GitHub reports it mergeable; it has not been merged.
+- Latest PR-triggered Windows build is run **#362** (run ID `45856970078`); latest Secret history scan is run **#168** (run ID `45856970108`). Both completed with failure.
+- The corresponding jobs (IDs `140037792742` and `140037793176`) returned no step details, and GitHub's job-log download returned `BlobNotFound`. Therefore there is no compiler, test, or secret-scan output to diagnose. The precise platform-side failure remains unknown.
+- This is not evidence that the current source fails to compile. It also does not establish that the current source builds successfully.
+- The last verified installer remains the older 0.2.7 build #252; it does not represent the current head.
+- Next gate: resolve GitHub Actions runner/billing/policy availability, then obtain a successful current-head Windows build and secret scan. Do not merge or publish until those checks and the Windows 10/11 runtime checks are complete.
