@@ -260,3 +260,10 @@ Last reviewed: 2026-11-25
 - Windows build run #350 and Secret history scan #156 both completed as failures before their first step. Their job records have no runner assignment, no steps and no source diagnostics. This is an Actions dispatch/infrastructure failure, not evidence that the current source compiled or failed compilation.
 - No installer has been produced from this head. The previously successful 0.2.7 installers are from an older commit and must not be used to validate the current Qwen, timer, screenshot, Shazam or multi-monitor changes.
 - Release gates remain: restore a working Actions runner, obtain a green current-head Windows build and secret-history scan, then test installation and the changed features on Windows 10/11. Do not merge or publish the repository before those checks and the outstanding manual history/privacy review.
+
+## Qwen Worker protocol hardening — 2026-11-26
+
+- The React bridge now explicitly rejects an unknown terminal message type from the Qwen Worker. Previously, an unexpected protocol message could clear a request's watchdog and remove its pending entry without resolving or rejecting the Promise, leaving the chat request waiting indefinitely.
+- Extended `scripts/verify-qwen-stopping.mjs` to guard this failure path. The script is already part of the production `npm run build` chain.
+- Source changes: `a2f7150d97c166a139bd90d5ffb6cac1face1ab5` and `62aa66389e9bbd43f501b637202c45521a1fd675`.
+- This is a defensive protocol fix verified by source inspection. The dependency-backed regression script and full Windows build still require a working GitHub Actions runner; no installer is claimed for this head.
