@@ -207,6 +207,12 @@ async function checkRemoteModelConfig(modelId: string) {
 async function getGenerator(requestId: number) {
   if (!generatorPromise) {
     generatorPromise = (async () => {
+      send({
+        type: "progress",
+        id: requestId,
+        status: "runtime-check",
+        progress: 0
+      });
       assertWasmSimdSupport();
       const wasmRuntime = env.backends.onnx.wasm as unknown as QwenWorkerEnvironment;
       // The worker is served from the same Tauri origin as the app. Resolve
@@ -237,7 +243,7 @@ async function getGenerator(requestId: number) {
       env.allowRemoteModels = true;
 
       const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
-      const modelConfigUrl = await checkRemoteModelConfig(modelId);
+      await checkRemoteModelConfig(modelId);
       send({
         type: "progress",
         id: requestId,
@@ -247,11 +253,12 @@ async function getGenerator(requestId: number) {
       return await pipeline("text-generation", modelId, {
         device: "wasm",
         dtype: "q4",
-        progress_callback: (info: { status: string; progress?: number }) => {
+        progress_callback: (info: { status: string; progress?: number; file?: string }) => {
           send({
             type: "progress",
             id: requestId,
             status: info.status,
+            file: info.file,
             progress: info.progress
           });
         }
