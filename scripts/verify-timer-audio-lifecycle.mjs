@@ -33,4 +33,25 @@ assert.ok(remove >= 0 && stopAfterRemove > remove,
 assert.equal(clearHandler.indexOf("stopTimerAlarm()"), stopAfterRemove,
   "Failed sound removal must leave the active alarm running.");
 
-console.log("Verified timer alarm remains active when a sound change or removal fails.");
+
+const alarmStart = source.indexOf("const startTimerAlarm =");
+const notificationStart = source.indexOf("const ensureTimerNotificationPermission", alarmStart);
+const alarmStop = source.slice(stopStart, source.indexOf("const playBuiltInTimerTone", stopStart));
+const alarmStartSource = source.slice(alarmStart, notificationStart);
+
+assert.ok(alarmStart >= 0 && notificationStart > alarmStart,
+  "Timer alarm start must remain separate from notification permission handling.");
+assert.ok(alarmStartSource.includes("audio.loop = true") &&
+  alarmStartSource.includes("audio.currentTime = 0") &&
+  alarmStartSource.includes("audio.play()"),
+  "A selected custom timer sound must restart from the beginning and loop until stopped.");
+assert.ok(alarmStartSource.includes("timerToneIntervalRef.current = window.setInterval") &&
+  alarmStartSource.includes("playBuiltInTimerTone(timerSoundSettingsRef.current.volume)"),
+  "The built-in timer tone must repeat while the alarm remains active.");
+assert.ok(alarmStop.includes("window.clearInterval(timerToneIntervalRef.current)") &&
+  alarmStop.includes("audio.pause()") &&
+  alarmStop.includes("audio.loop = false") &&
+  alarmStop.includes("audio.currentTime = 0"),
+  "Stopping the timer alarm must clear the built-in repeat and stop/reset custom audio.");
+
+console.log("Verified timer sound replacement/removal safety, repeat-until-stopped behavior and alarm cleanup.");
