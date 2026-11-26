@@ -284,3 +284,13 @@ Last reviewed: 2026-11-25
 - Clarifies that WebView2 is provisioned by the Windows installer bootstrapper when required, while local development still needs the runtime.
 - No license was selected and no repository visibility or merge settings were changed.
 - Documentation commit: `0e7a8f8873b14fc56330d9c9281a1dd41e318740`.
+
+
+## Timer alarm regression coverage — 2026-11-26
+
+- Extended `scripts/verify-timer-audio-lifecycle.mjs`, which is already included in `npm run build`.
+- The check now guards both repeating alarm paths: custom audio must restart at the beginning and loop; the built-in tone must be rescheduled while active.
+- It also checks that stopping the alarm clears the built-in repeat interval and pauses/resets custom audio.
+- Existing checks continue to ensure failed sound replacement/removal does not silence an alarm already in progress.
+- This is regression-test coverage for the existing timer implementation; it does not claim a new Windows runtime test.
+- Commit: `7eb4fdb058336f53145d4c01c5e7d0910f902014`.
