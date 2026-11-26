@@ -20,6 +20,11 @@ assert.ok(
   "Qwen UI must reject unknown terminal worker messages instead of deleting the pending request and leaving its Promise unresolved."
 );
 
+assert.ok(
+  workerSource.includes('if (generationState.interrupted) {\n          send({ type: "cancelled", id: request.id });\n          return;'),
+  "Qwen Worker must report cancellation when generation rejects after the user interrupts it."
+);
+
 const interrupt = new InterruptableStoppingCriteria();
 const criteria = new StoppingCriteriaList();
 criteria.push(interrupt);
