@@ -219,3 +219,12 @@ Last reviewed: 2026-11-25
 - If Windows grants microphone access after the user has cancelled, WinIsland immediately stops every track from that late-arriving stream instead of leaving the microphone active.
 - Cancelling before recording completes prevents the audio fragment from being prepared or submitted to AudD. Once audio processing and the AudD request begin, the cancel control is intentionally hidden because the current Tauri invoke flow does not expose a cancellable HTTP request.
 - Added `scripts/verify-shazam-cancellation.mjs` to the production build checks. The source and build-chain wiring have been reviewed; this regression script, dependency-backed frontend build, and Windows microphone/F8 smoke test still need to run in a working Windows CI environment.
+
+## Multi-monitor screenshot and weather overlay routing — 2026-11-26
+
+- Screenshot capture now resolves the monitor containing the main WinIsland window before hiding the app and captures that monitor instead of always capturing the primary display. When the window's monitor cannot be read, the previous primary-monitor fallback remains available.
+- Added monitor hit-testing that uses physical display coordinates and handles monitors to the left/above the primary display (negative coordinates), with right/bottom edges treated as exclusive boundaries.
+- The transparent weather-particle window now uses the active WinIsland monitor's physical position and dimensions. It no longer relies on an implicit fullscreen placement that could put it on the primary display.
+- While weather effects are active, moving WinIsland between monitors triggers a debounced overlay reposition. The timer and native move listener are cleaned up when the React window unmounts.
+- Added Rust unit tests for negative monitor coordinates and screen-boundary handling, plus `scripts/verify-multi-monitor-routing.mjs` in the frontend production build chain.
+- Source/API checks confirm the code uses Tauri's current-monitor position and physical size and xcap 0.9.10 monitor geometry. The Rust tests, full Tauri build, Windows mixed-DPI multi-monitor runtime test and screenshot/overlay visual checks have not yet run because the current GitHub Actions jobs continue to fail before runner assignment.
