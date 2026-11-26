@@ -23,14 +23,14 @@ for (const marker of [
 ]) {
   assert.ok(resolver.includes(marker), "Missing media activity mapping: " + marker);
 }
-const youtubeMetadata = /\\byoutube(?:\\.com|\\s+music)?\\b|\\byoutu\\.be\\b/i;
+const youtubeMetadata = /\byoutube(?:\.com|\s+music)?\b|\byoutu\.be\b/i;
 for (const sample of ["YouTube", "YouTube - Track title", "YouTube Music", "youtube.com/watch?v=123", "youtu.be/abc"]) {
   assert.ok(youtubeMetadata.test(sample), "Expected YouTube metadata to be recognized: " + sample);
 }
 for (const sample of ["Spotify", "Chrome", "a generic video"]) {
   assert.equal(youtubeMetadata.test(sample), false, "Unrelated metadata must not be labeled as YouTube: " + sample);
 }
-assert.ok(resolver.includes(String.raw`/\\byoutube(?:\\.com|\\s+music)?\\b|\\byoutu\\.be\\b/`),
+assert.ok(resolver.includes(String.raw`/\byoutube(?:\.com|\s+music)?\b|\byoutu\.be\b/`),
   "The resolver must use the tested YouTube matcher.");
 assert.ok(source.includes("resolveActivityName(media.available, media.appId, media.title, media.artist, media.album)"),
   "The media UI must use the shared activity resolver.");
