@@ -1475,6 +1475,8 @@ export default function App() {
          <div className="screenshot-preview-stage">
            <div className="screenshot-preview-frame"
              onPointerDown={event => {
+               if (!event.isPrimary || event.button !== 0) return;
+               event.preventDefault();
                const bounds = event.currentTarget.getBoundingClientRect();
                const point = { x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)), y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)) };
                selectionStartRef.current = point;
@@ -1482,6 +1484,7 @@ export default function App() {
                event.currentTarget.setPointerCapture(event.pointerId);
              }}
              onPointerMove={event => {
+               if (!event.isPrimary) return;
                const start = selectionStartRef.current;
                if (!start) return;
                const bounds = event.currentTarget.getBoundingClientRect();
@@ -1490,6 +1493,7 @@ export default function App() {
                setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
              }}
              onPointerUp={event => {
+               if (!event.isPrimary) return;
                const start = selectionStartRef.current;
                if (!start) return;
                const bounds = event.currentTarget.getBoundingClientRect();
@@ -1498,7 +1502,10 @@ export default function App() {
                setCaptureSelection({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
                selectionStartRef.current = null;
              }}
-             onPointerCancel={() => { selectionStartRef.current = null; }}>
+             onPointerCancel={() => {
+               selectionStartRef.current = null;
+               setCaptureSelection(null);
+             }}>
              <img ref={screenshotImageRef} src={screenshot.dataUrl} alt="Рабочий стол для выделения области" draggable={false}/>
              {captureSelection && <div className="screenshot-region-selection" style={{ left: captureSelection.x, top: captureSelection.y, width: captureSelection.width, height: captureSelection.height }}/>}
            </div>
