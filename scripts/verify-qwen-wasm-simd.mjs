@@ -47,6 +47,8 @@ const mjsCheckIndex = generatorSource.indexOf('checkRuntimeAsset(mjsUrl, "mjs")'
 const pathsIndex = generatorSource.indexOf("wasmRuntime.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };");
 const threadsIndex = generatorSource.indexOf("wasmRuntime.numThreads = 1;");
 const proxyIndex = generatorSource.indexOf("wasmRuntime.proxy = false;");
+const localModelPolicyIndex = generatorSource.indexOf("env.allowLocalModels = false;");
+const remoteModelPolicyIndex = generatorSource.indexOf("env.allowRemoteModels = true;");
 const pipelineIndex = generatorSource.indexOf('pipeline("text-generation"');
 
 for (const [name, index] of [
@@ -56,6 +58,8 @@ for (const [name, index] of [
   ["explicit WASM/MJS paths", pathsIndex],
   ["single-threaded ONNX setting", threadsIndex],
   ["disabled ONNX proxy", proxyIndex],
+  ["local model lookup disabled for Tauri Web Worker", localModelPolicyIndex],
+  ["remote Hugging Face model loading enabled", remoteModelPolicyIndex],
   ["text-generation pipeline", pipelineIndex]
 ]) {
   assert.ok(index >= 0, "Qwen Worker is missing its " + name + " setup.");
@@ -66,8 +70,10 @@ assert.ok(
   mjsCheckIndex < pathsIndex &&
   pathsIndex < threadsIndex &&
   threadsIndex < proxyIndex &&
-  proxyIndex < pipelineIndex,
-  "Qwen Worker must preflight SIMD and both local runtime assets, then configure ONNX before pipeline creation."
+  proxyIndex < localModelPolicyIndex &&
+  localModelPolicyIndex < remoteModelPolicyIndex &&
+  remoteModelPolicyIndex < pipelineIndex,
+  "Qwen Worker must preflight SIMD and both local runtime assets, configure ONNX and explicitly select remote-only model loading before pipeline creation."
 );
 assert.ok(
   generatorSource.includes("ort-wasm-simd-threaded.wasm") &&
