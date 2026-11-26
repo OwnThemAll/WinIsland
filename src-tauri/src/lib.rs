@@ -4,7 +4,7 @@ use serde_json::Value;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager, WebviewUrl,
+    Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
     webview::WebviewWindowBuilder,
 };
 
@@ -158,6 +158,40 @@ struct EffectsOverlayConfig {
     wind: f64,
 }
 
+fn align_effects_overlay_to_main_monitor(
+    app: &tauri::AppHandle,
+    overlay: &tauri::WebviewWindow,
+) -> Result<(), String> {
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    let monitor = main.current_monitor()
+        .map_err(|error| format!("Не удалось определить монитор WinIsland: {error}"))?
+        .or(main.primary_monitor()
+            .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
+        .ok_or_else(|| "Не найден монитор для слоя погодных эффектов.".to_string())?;
+
+    let position = monitor.position();
+    let size = monitor.size();
+    overlay.set_fullscreen(false)
+        .map_err(|error| format!("Не удалось отключить системный fullscreen слоя эффектов: {error}"))?;
+    overlay.set_position(PhysicalPosition::new(position.x, position.y))
+        .map_err(|error| format!("Не удалось переместить слой эффектов на монитор WinIsland: {error}"))?;
+    overlay.set_size(PhysicalSize::new(size.width, size.height))
+        .map_err(|error| format!("Не удалось растянуть слой эффектов на монитор WinIsland: {error}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn reposition_effects_overlay(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(overlay) = app.get_webview_window("effects-overlay") {
+        align_effects_overlay_to_main_monitor(&app, &overlay)?;
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.set_always_on_top(true);
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn set_effects_overlay(
     app: tauri::AppHandle,
@@ -188,6 +222,7 @@ async fn set_effects_overlay(
     if let Some(window) = app.get_webview_window("effects-overlay") {
         window.emit("winisland-effects-update", &config)
             .map_err(|error| format!("Не удалось обновить эффект: {error}"))?;
+        align_effects_overlay_to_main_monitor(&app, &window)?;
         window.show().map_err(|error| format!("Не удалось показать эффект: {error}"))?;
         window.set_ignore_cursor_events(true)
             .map_err(|error| format!("Не удалось включить сквозные клики: {error}"))?;
@@ -206,7 +241,7 @@ async fn set_effects_overlay(
         .transparent(true)
         .no_redirection_bitmap(true)
         .shadow(false)
-        .fullscreen(true)
+        .fullscreen(false)
         .always_on_top(true)
         .resizable(false)
         .skip_taskbar(true)
@@ -221,6 +256,7 @@ async fn set_effects_overlay(
             .map_err(|error| format!("Не удалось отключить тень слоя эффектов: {error}"))?;
         window.set_ignore_cursor_events(true)
             .map_err(|error| format!("Не удалось включить сквозные клики: {error}"))?;
+        align_effects_overlay_to_main_monitor(&app, &window)?;
 
         // Keep the control island above the transparent particle window.
         if let Some(main) = app.get_webview_window("main") {
@@ -240,17 +276,47 @@ struct ScreenCapture {
     height: u32,
 }
 
-fn capture_primary_monitor() -> Result<ScreenCapture, String> {
+fn monitor_contains_point(
+    point_x: i32,
+    point_y: i32,
+    monitor_x: i32,
+    monitor_y: i32,
+    monitor_width: u32,
+    monitor_height: u32,
+) -> bool {
+    let point_x = i64::from(point_x);
+    let point_y = i64::from(point_y);
+    let left = i64::from(monitor_x);
+    let top = i64::from(monitor_y);
+    point_x >= left
+        && point_y >= top
+        && point_x < left + i64::from(monitor_width)
+        && point_y < top + i64::from(monitor_height)
+}
+
+fn capture_monitor_at(target_position: Option<(i32, i32)>) -> Result<ScreenCapture, String> {
     let monitors = xcap::Monitor::all()
         .map_err(|error| format!("Не удалось получить список мониторов: {error}"))?;
     if monitors.is_empty() {
         return Err("Не найден монитор для создания скриншота.".to_string());
     }
 
-    let primary_index = monitors.iter()
-        .position(|monitor| monitor.is_primary().unwrap_or(false))
-        .unwrap_or(0);
-    let monitor = &monitors[primary_index];
+    let monitor = if let Some((target_x, target_y)) = target_position {
+        monitors.iter()
+            .find(|monitor| {
+                match (monitor.x(), monitor.y(), monitor.width(), monitor.height()) {
+                    (Ok(x), Ok(y), Ok(width), Ok(height)) =>
+                        monitor_contains_point(target_x, target_y, x, y, width, height),
+                    _ => false,
+                }
+            })
+            .ok_or_else(|| "Не удалось найти монитор, на котором находится WinIsland.".to_string())?
+    } else {
+        let primary_index = monitors.iter()
+            .position(|monitor| monitor.is_primary().unwrap_or(false))
+            .unwrap_or(0);
+        &monitors[primary_index]
+    };
     let image = monitor.capture_image()
         .map_err(|error| format!("Не удалось захватить экран: {error}"))?;
     let width = image.width();
@@ -290,6 +356,17 @@ fn set_capture_overlay(window: tauri::WebviewWindow, enabled: bool) -> Result<()
 async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> {
     let main = app.get_webview_window("main");
     let overlay = app.get_webview_window("effects-overlay");
+    // Resolve the display before hiding the island; the capture must target
+    // the same monitor that hosts the window, not always the primary display.
+    let target_position = match main.as_ref() {
+        Some(window) => window.current_monitor()
+            .map_err(|error| format!("Не удалось определить монитор WinIsland: {error}"))?
+            .map(|monitor| {
+                let position = monitor.position();
+                (position.x, position.y)
+            }),
+        None => None,
+    };
     let main_was_visible = match main.as_ref() {
         Some(window) => window.is_visible()
             .map_err(|error| format!("Не удалось проверить состояние окна WinIsland: {error}"))?,
@@ -334,7 +411,7 @@ async fn capture_screen(app: tauri::AppHandle) -> Result<ScreenCapture, String> 
 
     let capture_result = match tokio::time::timeout(
         std::time::Duration::from_secs(20),
-        tauri::async_runtime::spawn_blocking(capture_primary_monitor),
+        tauri::async_runtime::spawn_blocking(move || capture_monitor_at(target_position)),
     ).await {
         Ok(Ok(result)) => result,
         Ok(Err(error)) => Err(format!("Задача создания скриншота завершилась с ошибкой: {error}")),
@@ -592,15 +669,30 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
 
 #[cfg(test)]
 mod input_validation_tests {
-    use super::{decode_wav_audio, BASE64, MAX_RECOGNITION_AUDIO_BASE64_LEN};
+    use super::{decode_wav_audio, monitor_contains_point, BASE64, MAX_RECOGNITION_AUDIO_BASE64_LEN};
     use base64::Engine as _;
+
+    #[test]
+    fn monitor_hit_testing_supports_negative_coordinates() {
+        assert!(monitor_contains_point(-1280, 0, -1280, 0, 1280, 1024));
+        assert!(monitor_contains_point(-1, 100, -1280, 0, 1280, 1024));
+        assert!(!monitor_contains_point(0, 100, -1280, 0, 1280, 1024));
+        assert!(!monitor_contains_point(-1281, 100, -1280, 0, 1280, 1024));
+    }
+
+    #[test]
+    fn monitor_hit_testing_excludes_right_and_bottom_edges() {
+        assert!(monitor_contains_point(1919, 1079, 0, 0, 1920, 1080));
+        assert!(!monitor_contains_point(1920, 1079, 0, 0, 1920, 1080));
+        assert!(!monitor_contains_point(1919, 1080, 0, 0, 1920, 1080));
+    }
 
     #[test]
     fn rejects_oversized_audio_before_base64_decode() {
