@@ -140,6 +140,15 @@ async function getGenerator(requestId: number) {
       wasmRuntime.numThreads = 1;
       wasmRuntime.proxy = false;
 
+      // Transformers.js treats Web Workers as a separate environment from
+      // Window-backed browsers. Its default allowLocalModels can therefore
+      // probe /models/ first; Tauri's SPA fallback may answer that missing
+      // path with index.html (HTML), which later fails as a model/config file.
+      // WinIsland ships no local model directory, so load from the Hub and
+      // keep the library's browser Cache API enabled for subsequent launches.
+      env.allowLocalModels = false;
+      env.allowRemoteModels = true;
+
       const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
       return await pipeline("text-generation", modelId, {
         device: "wasm",
