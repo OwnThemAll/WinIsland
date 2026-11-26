@@ -228,3 +228,10 @@ Last reviewed: 2026-11-25
 - While weather effects are active, moving WinIsland between monitors triggers a debounced overlay reposition. The timer and native move listener are cleaned up when the React window unmounts.
 - Added Rust unit tests for negative monitor coordinates and screen-boundary handling, plus `scripts/verify-multi-monitor-routing.mjs` in the frontend production build chain.
 - Source/API checks confirm the code uses Tauri's current-monitor position and physical size and xcap 0.9.10 monitor geometry. The Rust tests, full Tauri build, Windows mixed-DPI multi-monitor runtime test and screenshot/overlay visual checks have not yet run because the current GitHub Actions jobs continue to fail before runner assignment.
+
+## Qwen model source routing — 2026-11-26
+
+- The Qwen Worker now explicitly sets `env.allowLocalModels = false` and `env.allowRemoteModels = true` before creating the Transformers.js pipeline. WinIsland does not bundle a model directory. In a Web Worker, Transformers.js documents a different environment default from a Window-backed browser; leaving local lookup enabled can probe the default `/models/` path first. A missing path served by a desktop app's SPA fallback can return `index.html` (HTML) where a model/config file is expected, producing an `Unexpected token '<'` parse error.
+- Remote Hugging Face loading remains enabled and Transformers.js browser caching is not disabled, so already cached assets can still be reused. The official Qwen ONNX model card demonstrates the same Transformers.js text-generation pipeline; its `model_q4.onnx` artifact is listed at about 997 MB.
+- Extended `scripts/verify-qwen-wasm-simd.mjs` to assert that local model lookup is disabled and remote loading is enabled before pipeline creation. This guard is already part of `npm run build`.
+- This is a source-level fix for a plausible HTML-fallback failure path, not yet a confirmed root-cause diagnosis from a Windows WebView network trace. The regression guard, full frontend/Tauri build, clean model download, cached restart and Windows Qwen inference smoke test still need to run.
