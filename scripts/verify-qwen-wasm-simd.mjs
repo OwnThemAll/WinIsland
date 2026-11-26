@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerPath = path.join(root, "src", "qwen.worker.ts");
+const appPath = path.join(root, "src", "App.tsx");
 const workerSource = await readFile(workerPath, "utf8");
+const appSource = await readFile(appPath, "utf8");
 
 const probeMatch = workerSource.match(
   /const WASM_SIMD_PROBE = Uint8Array\.from\(\[([\s\S]*?)\]\);/
@@ -116,4 +118,16 @@ assert.ok(
   "Qwen Worker should append runtime diagnostics to ONNX WASM backend errors."
 );
 
-console.log("Verified Qwen Worker SIMD support, ONNX asset preflight/order, runtime configuration and backend diagnostics.");
+assert.ok(workerSource.includes('status: "runtime-check"') &&
+  workerSource.includes('status: "model-config-ready"') &&
+  workerSource.includes("file: info.file"),
+  "Qwen Worker must emit explicit runtime, metadata and file-download progress stages.");
+assert.ok(appSource.includes("const [qwenProgressLabel, setQwenProgressLabel]") &&
+  appSource.includes('message.status === "runtime-check"') &&
+  appSource.includes('message.status === "model-config-ready"') &&
+  appSource.includes('message.status === "progress"'),
+  "The Qwen chat UI must display meaningful model download phases.");
+assert.ok(appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
+  "The Qwen model row must render its current phase and percentage.");
+
+console.log("Verified Qwen SIMD, local ONNX assets, remote model preflight, Hugging Face CSP, UI progress stages and backend diagnostics.");
