@@ -381,18 +381,29 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
 
     let result: any;
     try {
-      result = await generator(prompt, {
-        max_new_tokens: 128,
-        do_sample: true,
-        temperature: 0.7,
-        top_p: 0.8,
-        top_k: 20,
-        repetition_penalty: 1.05,
-        add_special_tokens: false,
-        return_full_text: false,
-        streamer,
-        stopping_criteria: stoppingCriteriaList
-      });
+      try {
+        result = await generator(prompt, {
+          max_new_tokens: 128,
+          do_sample: true,
+          temperature: 0.7,
+          top_p: 0.8,
+          top_k: 20,
+          repetition_penalty: 1.05,
+          add_special_tokens: false,
+          return_full_text: false,
+          streamer,
+          stopping_criteria: stoppingCriteriaList
+        });
+      } catch (error) {
+        // Some backend/runtime failures surface while the stopping criterion
+        // is being applied. If the user already requested a stop, report a
+        // cancellation rather than showing a misleading generation error.
+        if (generationState.interrupted) {
+          send({ type: "cancelled", id: request.id });
+          return;
+        }
+        throw error;
+      }
     } finally {
       if (activeGeneration?.requestId === request.id) activeGeneration = null;
     }
