@@ -18,6 +18,6 @@ const auddInvoke = source.indexOf('invoke<RecognizedTrack>("recognize_song"', re
 assert.ok(recognitionStart >= 0 && processingStart > recognitionStart && auddInvoke > processingStart, "The processing phase must start only after microphone capture and before AudD submission");
 
 assert.match(source, /recognitionAbortRef\.current\?\.abort\(\)/, "Unmount must release an in-progress permission prompt or recording");
-assert.match(source, /className="identify-cancel-button"[^>]*onClick=\{cancelTrackRecognition\}/, "The Shazam panel must expose a cancel button during permission and recording phases");
+assert.match(source, /className="secondary-button identify-cancel-button"[^>]*onClick=\{cancelTrackRecognition\}/, "The Shazam panel must expose a cancel button during permission and recording phases");
 
 console.log("Verified Shazam permission and recording cancellation lifecycle.");
