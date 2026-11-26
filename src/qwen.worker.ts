@@ -47,6 +47,13 @@ function assertWasmSimdSupport() {
 
 function describeWorkerError(error: unknown) {
   const message = messageFromError(error);
+  if (/Unexpected token ['"]?</i.test(message) && message.includes("<")) {
+    return (
+      "Сервер вернул HTML вместо JSON или JavaScript-файла модели Qwen/ONNX. " +
+      "Проверь доступ к Hugging Face и его CDN из WebView2. Подробности: " +
+      message.slice(0, 170)
+    );
+  }
   if (!/no available backend found|\[wasm\]/i.test(message)) return message;
   const simdSupported = typeof WebAssembly !== "undefined" && WebAssembly.validate(WASM_SIMD_PROBE);
   return message + " · WebView: WebAssembly " +
