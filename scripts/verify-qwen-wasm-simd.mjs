@@ -126,6 +126,9 @@ assert.ok(
   diagnosticMatcherLine.includes("wasm"),
   "Qwen Worker should append runtime diagnostics to ONNX WASM backend errors."
 );
+assert.ok(workerSource.includes('if (/Unexpected token [\'"]?</i.test(message) && message.includes("<"))') &&
+  workerSource.includes("Сервер вернул HTML вместо JSON или JavaScript-файла модели Qwen/ONNX"),
+  "Unexpected HTML responses during model/tokenizer downloads must have an actionable explanation.");
 
 assert.ok(workerSource.includes('status: "runtime-check"') &&
   workerSource.includes('status: "model-config-ready"') &&
