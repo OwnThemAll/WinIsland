@@ -6,6 +6,7 @@ import {
 } from "@huggingface/transformers";
 
 const workerSource = await readFile(new URL("../src/qwen.worker.ts", import.meta.url), "utf8");
+const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
 const loadReturn = workerSource.indexOf('if (request.type === "load")');
 const overlapGuard = workerSource.indexOf("if (activeGeneration) {", loadReturn);
 const generationSetup = workerSource.indexOf("const messages = Array.isArray(request.messages)", loadReturn);
@@ -13,6 +14,11 @@ const generationSetup = workerSource.indexOf("const messages = Array.isArray(req
 assert.ok(loadReturn >= 0, "Qwen Worker must keep model loading separate from generation.");
 assert.ok(overlapGuard > loadReturn, "Qwen Worker must reject a second generation after model loading.");
 assert.ok(generationSetup > overlapGuard, "The overlap guard must run before a new generation is prepared.");
+
+assert.ok(
+  appSource.includes('pending.reject(new Error("Фоновый поток Qwen вернул неподдерживаемый тип ответа."));'),
+  "Qwen UI must reject unknown terminal worker messages instead of deleting the pending request and leaving its Promise unresolved."
+);
 
 const interrupt = new InterruptableStoppingCriteria();
 const criteria = new StoppingCriteriaList();
