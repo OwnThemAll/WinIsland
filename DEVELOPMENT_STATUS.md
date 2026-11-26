@@ -267,3 +267,11 @@ Last reviewed: 2026-11-25
 - Extended `scripts/verify-qwen-stopping.mjs` to guard this failure path. The script is already part of the production `npm run build` chain.
 - Source changes: `a2f7150d97c166a139bd90d5ffb6cac1face1ab5` and `62aa66389e9bbd43f501b637202c45521a1fd675`.
 - This is a defensive protocol fix verified by source inspection. The dependency-backed regression script and full Windows build still require a working GitHub Actions runner; no installer is claimed for this head.
+
+
+## Qwen cancellation error-path hardening — 2026-11-26
+
+- The Worker now treats a generation rejection as a cancellation when an interrupt was already requested. This avoids surfacing a backend interruption as an ordinary Qwen error and ensures the UI receives the expected terminal `cancelled` message.
+- Extended `scripts/verify-qwen-stopping.mjs` to guard the rejection-after-interrupt path; the existing stopping-criteria behavior checks remain intact.
+- Commits: `ec31825972241129d34828bc0716057234aaac65` and `2690d17c9f10dec3836b99bd75ce1ff4a81ccfcd`.
+- Validation is source-level only here; the dependency-backed script and Windows build still need a working Actions runner.
