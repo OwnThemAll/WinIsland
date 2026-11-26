@@ -120,12 +120,15 @@ assert.ok(
 
 assert.ok(workerSource.includes('status: "runtime-check"') &&
   workerSource.includes('status: "model-config-ready"') &&
-  workerSource.includes("file: info.file"),
+  workerSource.includes("file: info.file") &&
+  workerSource.includes("progress_callback: (info: { status: string; progress?: number; file?: string; name?: string })"),
   "Qwen Worker must emit explicit runtime, metadata and file-download progress stages.");
 assert.ok(appSource.includes("const [qwenProgressLabel, setQwenProgressLabel]") &&
   appSource.includes('message.status === "runtime-check"') &&
   appSource.includes('message.status === "model-config-ready"') &&
-  appSource.includes('message.status === "progress"'),
+  appSource.includes('message.status === "progress"') &&
+  appSource.includes('message.status === "progress_total"') &&
+  appSource.includes('message.status === "ready"'),
   "The Qwen chat UI must display meaningful model download phases.");
 assert.ok(appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
   "The Qwen model row must render its current phase and percentage.");
