@@ -36,6 +36,23 @@ assert.ok(
 // Keep the runtime setup before pipeline creation. A broken/missing local
 // ONNX asset should fail with a useful preflight error, not an Emscripten
 // SyntaxError after the model loader has already started.
+const metadataStart = workerSource.indexOf("async function checkRemoteModelConfig(");
+const metadataEnd = workerSource.indexOf("\nasync function getGenerator", metadataStart);
+assert.ok(metadataStart >= 0 && metadataEnd > metadataStart, "Qwen Worker must validate remote model metadata before pipeline initialization.");
+const metadataSource = workerSource.slice(metadataStart, metadataEnd);
+assert.ok(metadataSource.includes('fetch(configUrl, { cache: "no-store", redirect: "follow" })'),
+  "Qwen model metadata preflight must follow Hugging Face redirects.");
+assert.ok(metadataSource.includes('contentType.toLowerCase().includes("text/html")') &&
+  metadataSource.includes('preview.startsWith("<")'),
+  "Qwen model metadata preflight must reject HTML responses.");
+assert.ok(metadataSource.includes('JSON.parse(preview)') &&
+  metadataSource.includes('model_type?: unknown') &&
+  metadataSource.includes('"qwen3"') &&
+  metadataSource.includes('"Qwen3ForCausalLM"'),
+  "Qwen model metadata preflight must validate the expected architecture.");
+assert.ok(metadataSource.includes("256 * 1024"),
+  "Qwen metadata preflight must bound the response size.");
+
 const generatorStart = workerSource.indexOf("async function getGenerator(");
 const generatorEnd = workerSource.indexOf("\nfunction applyQwenChatTemplate", generatorStart);
 assert.ok(generatorStart >= 0 && generatorEnd > generatorStart, "Qwen Worker must define getGenerator().");
@@ -49,6 +66,7 @@ const threadsIndex = generatorSource.indexOf("wasmRuntime.numThreads = 1;");
 const proxyIndex = generatorSource.indexOf("wasmRuntime.proxy = false;");
 const localModelPolicyIndex = generatorSource.indexOf("env.allowLocalModels = false;");
 const remoteModelPolicyIndex = generatorSource.indexOf("env.allowRemoteModels = true;");
+const metadataIndex = generatorSource.indexOf("await checkRemoteModelConfig(modelId)");
 const pipelineIndex = generatorSource.indexOf('pipeline("text-generation"');
 
 for (const [name, index] of [
@@ -60,6 +78,7 @@ for (const [name, index] of [
   ["disabled ONNX proxy", proxyIndex],
   ["local model lookup disabled for Tauri Web Worker", localModelPolicyIndex],
   ["remote Hugging Face model loading enabled", remoteModelPolicyIndex],
+  ["remote Qwen model metadata preflight", metadataIndex],
   ["text-generation pipeline", pipelineIndex]
 ]) {
   assert.ok(index >= 0, "Qwen Worker is missing its " + name + " setup.");
@@ -72,14 +91,22 @@ assert.ok(
   threadsIndex < proxyIndex &&
   proxyIndex < localModelPolicyIndex &&
   localModelPolicyIndex < remoteModelPolicyIndex &&
-  remoteModelPolicyIndex < pipelineIndex,
-  "Qwen Worker must preflight SIMD and both local runtime assets, configure ONNX and explicitly select remote-only model loading before pipeline creation."
+  remoteModelPolicyIndex < metadataIndex &&
+  metadataIndex < pipelineIndex,
+  "Qwen Worker must preflight SIMD and ONNX assets, select remote-only model loading and validate the remote Qwen config before pipeline creation."
 );
 assert.ok(
   generatorSource.includes("ort-wasm-simd-threaded.wasm") &&
   generatorSource.includes("ort-wasm-simd-threaded.mjs"),
   "Qwen Worker must load the matching pinned ONNX Runtime WASM/MJS asset pair."
 );
+
+const tauriConfig = JSON.parse(await readFile(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"));
+const connectSrc = String(tauriConfig.app?.security?.csp || "");
+assert.ok(connectSrc.includes("https://huggingface.co") &&
+  connectSrc.includes("https://*.huggingface.co") &&
+  connectSrc.includes("https://*.hf.co"),
+  "Tauri CSP must allow the Hugging Face Hub and its model storage/CDN subdomains.");
 
 const diagnosticMatcherLine = workerSource.split("\n")
   .find(line => line.includes("test(message)"));
