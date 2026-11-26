@@ -212,3 +212,10 @@ Last reviewed: 2026-11-25
 - Corrected browser metadata matching so a title containing the standalone word "YouTube" is recognized, in addition to youtube.com, YouTube Music and youtu.be.
 - Expanded the activity-label regression guard with positive cases for those metadata formats and negative cases for unrelated player/browser names.
 - This is a source-level verification update; real Windows browser-session metadata still needs a device smoke test.
+
+## Shazam microphone cancellation — 2026-11-26
+
+- Shazam can now be cancelled while the Windows microphone permission prompt is open or during the nine-second recording. The countdown wait is abortable, and the UI shows an explicit **«Отменить»** control only during those phases.
+- If Windows grants microphone access after the user has cancelled, WinIsland immediately stops every track from that late-arriving stream instead of leaving the microphone active.
+- Cancelling before recording completes prevents the audio fragment from being prepared or submitted to AudD. Once audio processing and the AudD request begin, the cancel control is intentionally hidden because the current Tauri invoke flow does not expose a cancellable HTTP request.
+- Added `scripts/verify-shazam-cancellation.mjs` to the production build checks. The source and build-chain wiring have been reviewed; this regression script, dependency-backed frontend build, and Windows microphone/F8 smoke test still need to run in a working Windows CI environment.
