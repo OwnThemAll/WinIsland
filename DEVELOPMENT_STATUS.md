@@ -205,3 +205,10 @@ Last reviewed: 2026-11-25
 - Only the primary pointer and left mouse button may start or update a selection; pointer capture keeps an accepted drag attached to the screenshot surface.
 - Added `scripts/verify-screenshot-selection-lifecycle.mjs` to guard pointer start, completion and cancellation behavior in the production build.
 - Source-level checks have been added. A dependency-backed build and Windows high-DPI / multi-monitor runtime test are still required.
+
+
+### YouTube metadata matcher follow-up — 2026-11-26
+
+- Corrected browser metadata matching so a title containing the standalone word "YouTube" is recognized, in addition to youtube.com, YouTube Music and youtu.be.
+- Expanded the activity-label regression guard with positive cases for those metadata formats and negative cases for unrelated player/browser names.
+- This is a source-level verification update; real Windows browser-session metadata still needs a device smoke test.
