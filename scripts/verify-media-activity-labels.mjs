@@ -19,7 +19,7 @@ for (const marker of [
   'id.includes("firefox")',
   'id.includes("vlc")',
   'id.includes("music")',
-  'return "Медиаплеер"'
+  ': "Медиаплеер"'
 ]) {
   assert.ok(resolver.includes(marker), "Missing media activity mapping: " + marker);
 }
