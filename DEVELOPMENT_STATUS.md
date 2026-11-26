@@ -197,3 +197,11 @@ Last reviewed: 2026-11-25
 - Spotify, VLC and the Windows music app retain dedicated labels. Missing media sessions continue to show "Нет активности".
 - Added `scripts/verify-media-activity-labels.mjs` to the production build chain to guard the source-to-label mapping.
 - This is a source-level correction. The current branch still requires a dependency-backed frontend build and Windows media-session smoke test to confirm the labels against real player metadata.
+
+
+## Screenshot selection cancellation — 2026-11-26
+
+- Pointer cancellation now clears both the active drag origin and the visible selection rectangle. A partial region left behind by a cancelled gesture can no longer be saved accidentally.
+- Only the primary pointer and left mouse button may start or update a selection; pointer capture keeps an accepted drag attached to the screenshot surface.
+- Added `scripts/verify-screenshot-selection-lifecycle.mjs` to guard pointer start, completion and cancellation behavior in the production build.
+- Source-level checks have been added. A dependency-backed build and Windows high-DPI / multi-monitor runtime test are still required.
