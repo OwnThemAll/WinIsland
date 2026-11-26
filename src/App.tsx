@@ -981,6 +981,7 @@ export default function App() {
       throwIfAborted();
       if (recorderInstance.state === "recording") recorderInstance.stop();
       const recordedAudio = await recording;
+      throwIfAborted();
       if (recordedAudio.size === 0) throw new Error("Микрофон не записал звук");
 
       setRecognitionCountdown(0);
