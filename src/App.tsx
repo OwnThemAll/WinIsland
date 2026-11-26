@@ -290,7 +290,13 @@ export default function App() {
   const qwenAutoLoadPausedRef = useRef(false);
   const qwenWorkerRequestIdRef = useRef(0);
   const qwenGeneratingRequestIdRef = useRef<number | null>(null);
-  const qwenWorkerPendingRef = useRef(new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void; timeoutId: number }>());
+  const qwenWorkerPendingRef = useRef(new Map<number, {
+    resolve: (value: any) => void;
+    reject: (error: Error) => void;
+    timeoutId: number;
+    timeoutMs: number;
+    onTimeout: () => void;
+  }>());
   const qwenLoadPromiseRef = useRef<Promise<void> | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const [auddToken, setAuddToken] = useState("");
@@ -612,7 +618,14 @@ export default function App() {
     worker.onmessage = (event: MessageEvent) => {
       const message = event.data as { type?: string; id?: number; status?: string; file?: string; progress?: number; answer?: string; text?: string; error?: string };
       if (!message || typeof message.id !== "number") return;
+      const refreshPendingTimeout = () => {
+        const pending = qwenWorkerPendingRef.current.get(message.id!);
+        if (!pending) return;
+        window.clearTimeout(pending.timeoutId);
+        pending.timeoutId = window.setTimeout(pending.onTimeout, pending.timeoutMs);
+      };
       if (message.type === "progress") {
+        refreshPendingTimeout();
         if (typeof message.progress === "number" && Number.isFinite(message.progress)) {
           setQwenProgress(Math.max(0, Math.min(100, Math.round(message.progress))));
         }
@@ -632,6 +645,7 @@ export default function App() {
       const pending = qwenWorkerPendingRef.current.get(message.id);
       if (!pending) return;
       if (message.type === "token") {
+        refreshPendingTimeout();
         if (typeof message.text === "string" && message.text) {
           setChatMessages(current => {
             const next = [...current];
@@ -699,11 +713,11 @@ export default function App() {
     const id = ++qwenWorkerRequestIdRef.current;
     return new Promise<any>((resolve, reject) => {
       if (type === "generate") qwenGeneratingRequestIdRef.current = id;
-      const timeoutId = window.setTimeout(() => {
+      const onTimeout = () => {
         if (!qwenWorkerPendingRef.current.has(id)) return;
         const reason = type === "load"
-          ? "Qwen не завершил загрузку за 15 минут. Проверь подключение и свободную память, затем попробуй ещё раз."
-          : "Qwen не завершил ответ за 5 минут. Попробуй более короткий запрос или повтори после освобождения памяти.";
+          ? "Qwen не сообщал о прогрессе загрузки в течение 15 минут. Проверь подключение и свободную память, затем попробуй ещё раз."
+          : "Qwen не отправлял новые токены в течение 5 минут. Попробуй более короткий запрос или повтори после освобождения памяти.";
         const error = new Error(reason);
         worker.terminate();
         if (qwenWorkerRef.current === worker) qwenWorkerRef.current = null;
@@ -717,10 +731,12 @@ export default function App() {
         }
         qwenWorkerPendingRef.current.clear();
         setQwenStatus("error");
+        setQwenProgressLabel("Задача Qwen превысила лимит бездействия");
         setQwenError(reason);
         setChatBusy(false);
-      }, timeoutMs);
-      qwenWorkerPendingRef.current.set(id, { resolve, reject, timeoutId });
+      };
+      const timeoutId = window.setTimeout(onTimeout, timeoutMs);
+      qwenWorkerPendingRef.current.set(id, { resolve, reject, timeoutId, timeoutMs, onTimeout });
       try {
         worker.postMessage({ type, id, ...payload });
       } catch (error) {
