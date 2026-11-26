@@ -401,6 +401,7 @@ export default function App() {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let active = true;
+    let overlayRepositionTimer: number | null = null;
     const windowHandle = getCurrentWindow();
     const restorePosition = async () => {
       try {
@@ -419,12 +420,20 @@ export default function App() {
           y: event.payload.y
         }));
       } catch { /* Position persistence is optional. */ }
+      if (effectsFullscreenRef.current) {
+        if (overlayRepositionTimer !== null) window.clearTimeout(overlayRepositionTimer);
+        overlayRepositionTimer = window.setTimeout(() => {
+          overlayRepositionTimer = null;
+          void invoke("reposition_effects_overlay").catch(() => {});
+        }, 110);
+      }
     }).then(stop => {
       if (active) unlisten = stop;
       else stop();
     }).catch(() => { /* Window movement still works without persistence. */ });
     return () => {
       active = false;
+      if (overlayRepositionTimer !== null) window.clearTimeout(overlayRepositionTimer);
       unlisten?.();
     };
   }, []);
