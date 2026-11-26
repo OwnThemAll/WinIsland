@@ -179,3 +179,12 @@ Last reviewed: 2026-11-25
 - Removing a saved sound now stops the alarm only after persistent deletion succeeds; a storage failure leaves the current alarm running.
 - Added `scripts/verify-timer-audio-lifecycle.mjs` to assert both ordering guarantees, and included it in the production `npm run build` chain.
 - The source and build wiring have been reviewed on GitHub. The regression script, full frontend build and Windows installer have not yet been executed on this updated head.
+
+
+## Timer preview audio lifecycle — 2026-11-26
+
+- Added a dedicated audio reference for custom sound previews. Repeated preview requests stop and release the previous preview instead of allowing multiple samples to overlap.
+- Preview audio now follows the timer volume slider, releases its media source when playback ends, and is stopped when the selected sound changes, an alarm starts, or the React window unmounts.
+- The shared built-in tone now stops an earlier oscillator before starting a new one, preventing rapid previews from leaving overlapping Web Audio contexts.
+- The preview control is disabled while the repeating timer alarm is active, so it cannot interrupt the alarm.
+- Added `scripts/verify-timer-preview-lifecycle.mjs` to the production build checks. The source-level guard is wired into `npm run build`; a dependency-backed frontend build and Windows runtime test have not yet been run on this head.
