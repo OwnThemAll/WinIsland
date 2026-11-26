@@ -10,6 +10,7 @@ assert.match(source, /const mediaRequest = navigator\.mediaDevices\.getUserMedia
 assert.match(source, /grantedStream\.getTracks\(\)\.forEach\(track => track\.stop\(\)\)/, "A stream granted after cancellation must be stopped immediately");
 assert.match(source, /controller\.signal\.addEventListener\("abort", onAbort, \{ once: true \}\)/, "The permission prompt must race cancellation");
 assert.match(source, /await waitForRecordingSecond\(\)/, "The nine-second recording countdown must be abortable");
+assert.match(source, /const recordedAudio = await recording;\s*throwIfAborted\(\);/, "Cancellation during the recorder stop event must still prevent submission");
 assert.match(source, /Запись отменена\. Аудиофрагмент не отправлялся в AudD\./, "Cancellation must explain that the captured audio was not submitted");
 
 const recognitionStart = source.indexOf("const identifyTrack = async () =>");
