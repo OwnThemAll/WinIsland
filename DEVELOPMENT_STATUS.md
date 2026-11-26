@@ -244,3 +244,5 @@ Last reviewed: 2026-11-25
 - Expanded `scripts/verify-qwen-wasm-simd.mjs` to validate the remote config guard, expected Qwen architecture, Hugging Face CSP allowlist and the UI progress wiring. The check remains in `npm run build`.
 - Source inspection confirms the Q4 model file exists in the official ONNX repository, and its model card demonstrates the Transformers.js text-generation pipeline. Official Transformers.js 3.8.1 docs confirm remote model loading defaults to enabled, local lookup defaults to enabled outside a normal browser Window, and Cache API use defaults to enabled when supported.
 - No Windows WebView2 request trace or successful build is available yet. This diagnostic path is intended to make the next Windows run report the failing stage clearly; it is not proof that the entire model download/inference path now works.
+
+- Follow-up: the Qwen progress bridge also handles Transformers.js `progress_total` aggregate events and the `ready` event, so the percent can represent the overall model download and the label switches to ONNX initialization after files are loaded. The production guard checks these UI event mappings.
