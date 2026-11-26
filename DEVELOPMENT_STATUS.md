@@ -275,3 +275,12 @@ Last reviewed: 2026-11-25
 - Extended `scripts/verify-qwen-stopping.mjs` to guard the rejection-after-interrupt path; the existing stopping-criteria behavior checks remain intact.
 - Commits: `ec31825972241129d34828bc0716057234aaac65` and `2690d17c9f10dec3836b99bd75ce1ff4a81ccfcd`.
 - Validation is source-level only here; the dependency-backed script and Windows build still need a working Actions runner.
+
+
+## Documentation update — 2026-11-26
+
+- Expanded `README.md` with the current preview status, verified feature inventory, Windows/developer requirements, setup/build commands, Qwen model-download and local-inference notes, CI limitations, and security/licensing guidance.
+- Explicitly states that the current feature-branch head has no verified installer and that the previous CI artifacts must not be treated as current.
+- Clarifies that WebView2 is provisioned by the Windows installer bootstrapper when required, while local development still needs the runtime.
+- No license was selected and no repository visibility or merge settings were changed.
+- Documentation commit: `0e7a8f8873b14fc56330d9c9281a1dd41e318740`.
