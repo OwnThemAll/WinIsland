@@ -483,3 +483,7 @@
 
 .chat-compose .qwen-stop-button{width:auto;min-width:70px;padding:0 11px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,132,132,.3);color:#ffc4c4;background:rgba(190,55,55,.12)}
 .theme-light .chat-compose .qwen-stop-button,.theme-winter .chat-compose .qwen-stop-button{color:#8f2f34;background:rgba(190,55,55,.08)}
+
+/* Shazam recording controls */
+.identify-action-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%}
+.identify-cancel-button{min-width:104px}
