@@ -99,6 +99,25 @@ function readPrefs(): Preferences {
     return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false, weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48, weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1, weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35, trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false };
   } catch { return DEFAULT_PREFS; }
 }
+function resolveActivityName(available: boolean, appId: string, title: string, artist: string, album: string): string {
+  if (!available) return "Нет активности";
+
+  const id = appId.toLowerCase();
+  const metadata = [title, artist, album].join(" ").toLowerCase();
+
+  if (id.includes("spotify")) return "Spotify";
+  if (id.includes("youtube") || /youtube(?:\\.com| music)|youtu\\.be/.test(metadata)) return "YouTube";
+  if (id.includes("brave")) return "Brave";
+  if (id.includes("msedge") || id.includes("microsoftedge")) return "Microsoft Edge";
+  if (id.includes("chrome")) return "Chrome";
+  if (id.includes("firefox")) return "Firefox";
+  if (id.includes("vlc")) return "VLC";
+  if (id.includes("music")) return "Музыка";
+
+  const sourceName = appId.split(/[\\\\/!]/).pop()?.replace(/\\.exe$/i, "").trim();
+  return sourceName && sourceName.length <= 28 ? sourceName : "Медиаплеер";
+}
+
 function readTimerSeconds(): number {
   const stored = Number(readStored("winisland.timerSeconds"));
   return Number.isInteger(stored) && stored >= 60 && stored <= 10_800 ? stored : 300;
@@ -1312,15 +1331,7 @@ export default function App() {
     ? Math.min(media.durationSeconds > 0 ? media.durationSeconds : Number.POSITIVE_INFINITY,
         media.positionSeconds + Math.max(0, (Date.now() - (media.positionUpdatedAtUnixMs > 0 ? media.positionUpdatedAtUnixMs : mediaUpdatedAt)) / 1000))
     : media.positionSeconds;
-  const activityName = (() => {
-    const id = media.appId.toLowerCase();
-    if (id.includes("spotify")) return "Spotify";
-    if (id.includes("brave") || id.includes("chrome") || id.includes("msedge") || id.includes("firefox")) return "Браузер";
-    if (id.includes("vlc")) return "VLC";
-    if (id.includes("music")) return "Музыка";
-    const sourceName = media.appId.split(/[\\/!]/).pop()?.replace(/\.exe$/i, "").trim();
-    return media.available ? (sourceName && sourceName.length <= 28 ? sourceName : "Медиаплеер") : "Нет активности";
-  })();
+  const activityName = resolveActivityName(media.available, media.appId, media.title, media.artist, media.album);
   const readShortcutAvatar = (file: File | undefined, onReady: (avatar: string) => void) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
