@@ -145,4 +145,13 @@ assert.ok(appSource.includes("const [qwenProgressLabel, setQwenProgressLabel]") 
 assert.ok(appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
   "The Qwen model row must render its current phase and percentage.");
 
+assert.ok(appSource.includes("timeoutMs: number;") &&
+  appSource.includes("onTimeout: () => void;") &&
+  appSource.includes("pending.timeoutId = window.setTimeout(pending.onTimeout, pending.timeoutMs)"),
+  "Qwen requests must keep a resettable inactivity watchdog.");
+assert.ok(appSource.includes("refreshPendingTimeout();") &&
+  appSource.includes("Qwen не сообщал о прогрессе загрузки в течение 15 минут") &&
+  appSource.includes("Qwen не отправлял новые токены в течение 5 минут"),
+  "The inactivity watchdog must renew on download progress and generated tokens, and report inactivity rather than total elapsed time.");
+
 console.log("Verified Qwen SIMD, local ONNX assets, remote model preflight, Hugging Face CSP, UI progress stages and backend diagnostics.");
