@@ -106,7 +106,7 @@ function resolveActivityName(available: boolean, appId: string, title: string, a
   const metadata = [title, artist, album].join(" ").toLowerCase();
 
   if (id.includes("spotify")) return "Spotify";
-  if (id.includes("youtube") || /youtube(?:\.com| music)|youtu\.be/.test(metadata)) return "YouTube";
+  if (id.includes("youtube") || /\byoutube(?:\.com|\s+music)?\b|\byoutu\.be\b/.test(metadata)) return "YouTube";
   if (id.includes("brave")) return "Brave";
   if (id.includes("msedge") || id.includes("microsoftedge")) return "Microsoft Edge";
   if (id.includes("chrome")) return "Chrome";
