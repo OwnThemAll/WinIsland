@@ -294,8 +294,10 @@ export default function App() {
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const [auddToken, setAuddToken] = useState("");
   const [recognitionBusy, setRecognitionBusy] = useState(false);
+  const [recognitionPhase, setRecognitionPhase] = useState<"idle" | "permission" | "recording" | "processing">("idle");
   const [recognitionCountdown, setRecognitionCountdown] = useState(0);
   const [recognitionStatus, setRecognitionStatus] = useState("Вставь токен AudD, затем нажми кнопку распознавания.");
+  const recognitionAbortRef = useRef<AbortController | null>(null);
   const [recognizedTrack, setRecognizedTrack] = useState<RecognizedTrack | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     try {
@@ -870,6 +872,12 @@ export default function App() {
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatMessages, chatBusy]);
 
+  const cancelTrackRecognition = () => {
+    if (recognitionPhase === "permission" || recognitionPhase === "recording") {
+      recognitionAbortRef.current?.abort();
+    }
+  };
+
   const identifyTrack = async () => {
     const token = auddToken.trim();
     if (!token) {
@@ -877,23 +885,63 @@ export default function App() {
       setToast("Для распознавания через F8 сначала нужен токен AudD");
       return;
     }
-    if (recognitionBusy) return;
+    if (recognitionAbortRef.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setRecognitionStatus("Запись с микрофона недоступна в этой среде Windows.");
       return;
     }
 
+    const controller = new AbortController();
+    recognitionAbortRef.current = controller;
+    const createAbortError = () => new DOMException("Распознавание отменено пользователем.", "AbortError");
+    const throwIfAborted = () => {
+      if (controller.signal.aborted) throw createAbortError();
+    };
     let stream: MediaStream | null = null;
     let recorder: MediaRecorder | null = null;
     let audioContext: AudioContext | null = null;
     setRecognitionBusy(true);
+    setRecognitionPhase("permission");
     setRecognizedTrack(null);
     setRecognitionStatus("Запрашиваю доступ к микрофону…");
 
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const mediaRequest = navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
+      // Race the Windows permission prompt against cancellation. If permission
+      // arrives after cancellation, immediately release the late media stream.
+      stream = await new Promise<MediaStream>((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => controller.signal.removeEventListener("abort", onAbort);
+        const onAbort = () => {
+          if (settled) return;
+          settled = true;
+          reject(createAbortError());
+        };
+        controller.signal.addEventListener("abort", onAbort, { once: true });
+        mediaRequest.then(grantedStream => {
+          if (settled || controller.signal.aborted) {
+            grantedStream.getTracks().forEach(track => track.stop());
+            if (!settled) {
+              settled = true;
+              cleanup();
+              reject(createAbortError());
+            }
+            return;
+          }
+          settled = true;
+          cleanup();
+          resolve(grantedStream);
+        }).catch(error => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(error);
+        });
+      });
+      throwIfAborted();
+
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
         : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "";
@@ -905,18 +953,38 @@ export default function App() {
         recorderInstance.onerror = () => reject(new Error("Ошибка записи с микрофона"));
         recorderInstance.onstop = () => resolve(new Blob(parts, { type: recorderInstance.mimeType || "audio/webm" }));
       });
+      // A recorder error can arrive while the abortable countdown is active.
+      void recording.catch(() => {});
 
       recorderInstance.start();
+      setRecognitionPhase("recording");
       setRecognitionStatus("Слушаю музыку рядом с компьютером. Не говори прямо в микрофон.");
+      const waitForRecordingSecond = () => new Promise<void>((resolve, reject) => {
+        let timeout = 0;
+        const cleanup = () => controller.signal.removeEventListener("abort", onAbort);
+        const onAbort = () => {
+          window.clearTimeout(timeout);
+          cleanup();
+          reject(createAbortError());
+        };
+        timeout = window.setTimeout(() => {
+          cleanup();
+          resolve();
+        }, 1000);
+        controller.signal.addEventListener("abort", onAbort, { once: true });
+      });
       for (let left = 9; left > 0; left--) {
+        throwIfAborted();
         setRecognitionCountdown(left);
-        await new Promise(resolve => window.setTimeout(resolve, 1000));
+        await waitForRecordingSecond();
       }
+      throwIfAborted();
       if (recorderInstance.state === "recording") recorderInstance.stop();
       const recordedAudio = await recording;
       if (recordedAudio.size === 0) throw new Error("Микрофон не записал звук");
 
       setRecognitionCountdown(0);
+      setRecognitionPhase("processing");
       setRecognitionStatus("Подготавливаю аудиофрагмент…");
       audioContext = new AudioContext();
       const decoded = await audioContext.decodeAudioData(await recordedAudio.arrayBuffer());
@@ -936,7 +1004,9 @@ export default function App() {
       const errorName = error && typeof error === "object" && "name" in error
         ? String((error as { name?: unknown }).name || "")
         : "";
-      if (
+      if (errorName === "AbortError") {
+        setRecognitionStatus("Запись отменена. Аудиофрагмент не отправлялся в AudD.");
+      } else if (
         errorName === "NotAllowedError" ||
         errorName === "SecurityError" ||
         /permission|denied|notallowed/i.test(message)
@@ -951,12 +1021,18 @@ export default function App() {
       if (recorder?.state === "recording") recorder.stop();
       stream?.getTracks().forEach(track => track.stop());
       if (audioContext && audioContext.state !== "closed") await audioContext.close().catch(() => {});
+      if (recognitionAbortRef.current === controller) recognitionAbortRef.current = null;
       setRecognitionCountdown(0);
+      setRecognitionPhase("idle");
       setRecognitionBusy(false);
     }
   };
   identifyTrackRef.current = identifyTrack;
-  useEffect(() => () => { weatherRequest.current?.abort(); weatherRequest.current = null; }, []);
+  useEffect(() => () => {
+    recognitionAbortRef.current?.abort();
+    weatherRequest.current?.abort();
+    weatherRequest.current = null;
+  }, []);
   const loadWeather = async () => {
     const query = weatherPlace.trim();
     if (!query) { setWeather("Сначала введи город или населённый пункт."); return; }
@@ -1407,7 +1483,7 @@ export default function App() {
           </section>}
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
           {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · вычисления в отдельном потоке</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? "Модель готова · локально, " + (qwenBackend || "CPU") : qwenStatus === "loading" ? "Загрузка модели в фоне: " + qwenProgress + "%" : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (около 1 ГБ)"}</span></div><button className="secondary-button" type="button" onClick={() => { if (qwenStatus === "loading") cancelQwenTask(); else { qwenAutoLoadPausedRef.current = false; void loadQwen().catch(() => {}); } }} disabled={qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Отменить загрузку" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div>{qwenError && <p className="qwen-error">{qwenError}</p>}<div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/>{chatBusy ? <button className="secondary-button qwen-stop-button" type="button" onClick={cancelQwenTask} disabled={qwenStatus !== "ready" || qwenStopPending}><X size={14}/> {qwenStatus === "loading" ? "Загрузка модели…" : qwenStopPending ? "Останавливаю…" : qwenStatus === "ready" ? "Прервать" : "Подождите…"}</button> : <button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button>}</form><p className="muted qwen-privacy-note">{chatBusy ? "Qwen считает в фоновом потоке — островок остаётся доступен." : "Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально."}</p></section>}
-          {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionBusy ? "Слушаю фрагмент…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionBusy && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? "Запись…" : "Распознать песню · F8"}</button></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается кнопкой или клавишей F8. Глобальная F8 открывает WinIsland, даже когда активно другое окно; если клавиша занята другой программой, можно воспользоваться кнопкой. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
+          {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionPhase === "permission" ? "Подключаю микрофон…" : recognitionPhase === "recording" ? "Слушаю фрагмент…" : recognitionPhase === "processing" ? "Распознаю трек…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionPhase === "recording" && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><div className="identify-action-buttons"><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? recognitionPhase === "processing" ? "Распознаю…" : "Запись…" : "Распознать песню · F8"}</button>{recognitionBusy && (recognitionPhase === "permission" || recognitionPhase === "recording") && <button className="secondary-button identify-cancel-button" type="button" onClick={cancelTrackRecognition}>Отменить</button>}</div></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается кнопкой или клавишей F8. Глобальная F8 открывает WinIsland, даже когда активно другое окно; если клавиша занята другой программой, можно воспользоваться кнопкой. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { stopTimerAlarm(); setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; stopTimerAlarm(); setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { stopTimerAlarm(); const value = remaining === 0 ? seconds : remaining; setRemaining(value); if (timerNotificationEnabled) void ensureTimerNotificationPermission(); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { stopTimerAlarm(); setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div>{timerAlarmActive && <button className="secondary-button timer-alarm-stop" type="button" onClick={stopTimerAlarm}>Отключить звук</button>}<details className="timer-sound-settings"><summary><Volume2 size={14}/> Звук и уведомления <ChevronDown size={13}/></summary><div className="timer-sound-controls"><div className="timer-sound-file-row"><label className="upload-button"><Music2 size={14}/><span>{timerSoundName || "Выбрать свой звук"}</span><input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac" onChange={event => { void chooseTimerSound(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/></label>{timerSoundName && <button className="icon-button" type="button" onClick={() => void clearTimerSound()} aria-label="Удалить свой звук" title="Удалить свой звук"><Trash2 size={13}/></button>}<button className="icon-button" type="button" onClick={() => void playTimerCompletionSound()} disabled={timerAlarmActive} aria-label="Прослушать звук таймера" title="Прослушать звук таймера"><Play size={13}/></button></div><div className="timer-volume-setting"><label htmlFor="timer-sound-volume">Громкость звука</label><input id="timer-sound-volume" type="range" min="0" max="100" value={timerSoundVolume} onChange={event => setTimerSoundVolume(Number(event.target.value))}/><b>{timerSoundVolume}%</b></div><div className="timer-notification-setting"><div><strong>Уведомление Windows</strong><small>{timerNotificationEnabled ? "Показывать при завершении таймера" : "Выключено"}</small></div><button className={"setting-switch " + (timerNotificationEnabled ? "on" : "")} type="button" onClick={toggleTimerNotifications} aria-label="Уведомление Windows" aria-pressed={timerNotificationEnabled}><i/></button></div><button className="secondary-button timer-notification-test" type="button" onClick={() => void testTimerNotification()}><Bell size={13}/> Проверить уведомление</button><p>Свой звук: MP3, WAV, OGG, WEBM, M4A или AAC до 4 МБ. Без выбранного файла используется стандартный сигнал.</p></div></details></aside></section>}
           
           {tab === "weather" && <section className="tool-page weather-page"><div className="section-title"><div><h2>Погода</h2><p>Выбери город или населённый пункт</p></div></div><form className="weather-search" onSubmit={event => { event.preventDefault(); void loadWeather(); }}><input aria-label="Город или населённый пункт" value={weatherPlace} onChange={event => setWeatherPlace(event.target.value)} placeholder="Например, Варшава или Гданьск"/><button className="primary-button" type="submit" disabled={weatherBusy}>{weatherBusy ? "Поиск…" : "Показать"}</button></form>{weather.startsWith("{") ? (() => { const w = JSON.parse(weather); const condition = weatherPresentation(Number(w.code)); const WeatherIcon = condition.icon; return <div className="weather-card"><div className="weather-location"><CloudSun size={14}/>{w.place}</div><WeatherIcon size={38}/><strong>{w.temperature}°C</strong><span>{condition.label} · ощущается как {w.feels}°C</span><div className="weather-stats"><span>Влажность <b>{w.humidity}%</b></span><span>Ветер <b>{w.wind} км/ч</b></span><span>Сегодня <b>{w.low}° / {w.high}°</b></span></div><button className="secondary-button weather-refresh" onClick={() => void loadWeather()} disabled={weatherBusy}><RotateCcw size={13}/> Обновить прогноз</button></div>; })() : <div className="empty-state"><CloudSun size={34}/><strong>{weather || "Укажи место для прогноза"}</strong><span>Локация сохраняется на этом устройстве. Геолокация Windows не используется.</span></div>}<p className="muted">Поиск населённых пунктов и прогноз предоставляются Open-Meteo.</p></section>}
