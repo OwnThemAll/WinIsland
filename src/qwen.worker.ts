@@ -117,6 +117,93 @@ async function checkRuntimeAsset(url: string, kind: "wasm" | "mjs") {
   if (!preview) throw new Error("Файл ONNX Runtime JavaScript пуст: " + url);
 }
 
+async function checkRemoteModelConfig(modelId: string) {
+  const configUrl = "https://huggingface.co/" + modelId + "/resolve/main/config.json";
+  let response: Response;
+  try {
+    response = await fetch(configUrl, { cache: "no-store", redirect: "follow" });
+  } catch (error) {
+    throw new Error(
+      "Не удалось проверить конфигурацию Qwen на Hugging Face. " +
+      "Проверь доступ к huggingface.co и его CDN из WebView2." +
+      (error instanceof Error ? " · " + error.message : "")
+    );
+  }
+
+  const contentType = response.headers.get("content-type") || "не указан";
+  const responseUrl = response.url || configUrl;
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(
+      "Hugging Face не отдал конфигурацию Qwen: HTTP " +
+      response.status + " · " + responseUrl + " · " + contentType
+    );
+  }
+
+  const reader = response.body?.getReader();
+  let bytes: Uint8Array;
+  if (reader) {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (total <= 256 * 1024) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        if (!chunk.value?.length) continue;
+        total += chunk.value.length;
+        if (total > 256 * 1024) {
+          throw new Error("Конфигурация модели Qwen неожиданно большая.");
+        }
+        chunks.push(chunk.value);
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+  } else {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > 256 * 1024) {
+      throw new Error("Конфигурация модели Qwen неожиданно большая.");
+    }
+    bytes = new Uint8Array(buffer);
+  }
+
+  const preview = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "").trimStart();
+  if (contentType.toLowerCase().includes("text/html") || preview.startsWith("<")) {
+    throw new Error(
+      "Hugging Face вернул HTML вместо config.json Qwen: " + responseUrl + " · " + contentType
+    );
+  }
+
+  let config: unknown;
+  try {
+    config = JSON.parse(preview);
+  } catch {
+    throw new Error(
+      "Конфигурация Qwen получена, но не является корректным JSON: " + responseUrl
+    );
+  }
+
+  if (
+    !config ||
+    typeof config !== "object" ||
+    (config as { model_type?: unknown }).model_type !== "qwen3" ||
+    !Array.isArray((config as { architectures?: unknown }).architectures) ||
+    !(config as { architectures: unknown[] }).architectures.includes("Qwen3ForCausalLM")
+  ) {
+    throw new Error(
+      "Hugging Face вернул неожиданную архитектуру модели Qwen: " + responseUrl
+    );
+  }
+
+  return responseUrl;
+}
+
 async function getGenerator(requestId: number) {
   if (!generatorPromise) {
     generatorPromise = (async () => {
@@ -150,6 +237,13 @@ async function getGenerator(requestId: number) {
       env.allowRemoteModels = true;
 
       const modelId = "onnx-community/Qwen3-0.6B-Instruct-ONNX";
+      const modelConfigUrl = await checkRemoteModelConfig(modelId);
+      send({
+        type: "progress",
+        id: requestId,
+        status: "model-config-ready",
+        progress: 0
+      });
       return await pipeline("text-generation", modelId, {
         device: "wasm",
         dtype: "q4",
