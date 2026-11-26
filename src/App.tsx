@@ -624,7 +624,9 @@ export default function App() {
         else if (message.status === "initiate") setQwenProgressLabel(fileName ? "Подготавливаю " + fileName : "Подготавливаю файл модели…");
         else if (message.status === "download") setQwenProgressLabel(fileName ? "Скачиваю " + fileName : "Скачиваю файлы модели…");
         else if (message.status === "progress") setQwenProgressLabel(fileName ? "Загружаю " + fileName : "Загружаю файлы модели…");
+        else if (message.status === "progress_total") setQwenProgressLabel("Общая загрузка модели");
         else if (message.status === "done") setQwenProgressLabel(fileName ? "Загружен " + fileName : "Файл модели загружен");
+        else if (message.status === "ready") setQwenProgressLabel("Файлы модели загружены · инициализирую ONNX…");
         return;
       }
       const pending = qwenWorkerPendingRef.current.get(message.id);
