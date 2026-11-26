@@ -38,6 +38,15 @@ assert.ok(
 // Keep the runtime setup before pipeline creation. A broken/missing local
 // ONNX asset should fail with a useful preflight error, not an Emscripten
 // SyntaxError after the model loader has already started.
+const runtimeAssetStart = workerSource.indexOf("async function checkRuntimeAsset(");
+const runtimeAssetEnd = workerSource.indexOf("\nasync function checkRemoteModelConfig", runtimeAssetStart);
+assert.ok(runtimeAssetStart >= 0 && runtimeAssetEnd > runtimeAssetStart, "Qwen Worker must preflight local ONNX Runtime assets.");
+const runtimeAssetSource = workerSource.slice(runtimeAssetStart, runtimeAssetEnd);
+assert.ok(runtimeAssetSource.includes("await import(/* @vite-ignore */ url)"),
+  "Qwen Worker must actually import the ONNX JavaScript module before pipeline startup.");
+assert.ok(runtimeAssetSource.includes("Не удалось импортировать локальный модуль ONNX Runtime"),
+  "ONNX module parse/import failures must produce a direct diagnostic.");
+
 const metadataStart = workerSource.indexOf("async function checkRemoteModelConfig(");
 const metadataEnd = workerSource.indexOf("\nasync function getGenerator", metadataStart);
 assert.ok(metadataStart >= 0 && metadataEnd > metadataStart, "Qwen Worker must validate remote model metadata before pipeline initialization.");
