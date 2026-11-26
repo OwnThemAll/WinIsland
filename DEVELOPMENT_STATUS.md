@@ -248,3 +248,6 @@ Last reviewed: 2026-11-25
 - Follow-up: the Qwen progress bridge also handles Transformers.js `progress_total` aggregate events and the `ready` event, so the percent can represent the overall model download and the label switches to ONNX initialization after files are loaded. The production guard checks these UI event mappings.
 
 - Follow-up: the ONNX preflight now imports the locally served `.mjs` module before pipeline creation, not merely checking its first bytes. This catches WebView2 JavaScript module parsing/MIME failures (including HTML returned in place of the module) before Qwen model initialization. The production regression guard asserts that this import preflight remains in place.
+
+- Follow-up: the load/generation watchdog now measures inactivity instead of total elapsed time. Each download progress event and each streamed generation token renews its deadline; a genuinely stalled load still errors after 15 minutes without progress, and stalled generation after 5 minutes without a token.
+- Extended `scripts/verify-qwen-wasm-simd.mjs` to guard the resettable watchdog and its load/generation inactivity messages.
