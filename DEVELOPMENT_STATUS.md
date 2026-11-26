@@ -188,3 +188,12 @@ Last reviewed: 2026-11-25
 - The shared built-in tone now stops an earlier oscillator before starting a new one, preventing rapid previews from leaving overlapping Web Audio contexts.
 - The preview control is disabled while the repeating timer alarm is active, so it cannot interrupt the alarm.
 - Added `scripts/verify-timer-preview-lifecycle.mjs` to the production build checks. The source-level guard is wired into `npm run build`; a dependency-backed frontend build and Windows runtime test have not yet been run on this head.
+
+
+## Media activity labels — 2026-11-26
+
+- Replaced the generic browser label with the actual publishing application name when the Windows media-session app ID identifies Brave, Chrome, Microsoft Edge or Firefox.
+- YouTube is shown only when the source app ID or the browser-published title/artist/album metadata explicitly identifies YouTube; the code does not guess a website from browser playback alone.
+- Spotify, VLC and the Windows music app retain dedicated labels. Missing media sessions continue to show "Нет активности".
+- Added `scripts/verify-media-activity-labels.mjs` to the production build chain to guard the source-to-label mapping.
+- This is a source-level correction. The current branch still requires a dependency-backed frontend build and Windows media-session smoke test to confirm the labels against real player metadata.
