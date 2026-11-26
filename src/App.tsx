@@ -1006,7 +1006,6 @@ export default function App() {
 
   const chooseTimerSound = async (file?: File) => {
     if (!file) return;
-    stopTimerAlarm();
     const supportedMimeTypes = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac"];
     const supportedExtension = /\.(mp3|wav|ogg|webm|m4a|aac)$/i.test(file.name);
     if (!supportedMimeTypes.includes(file.type) && !supportedExtension) {
@@ -1020,6 +1019,7 @@ export default function App() {
     try {
       const name = file.name.slice(0, 120);
       await saveTimerSoundAsset({ name, blob: file });
+      stopTimerAlarm();
       setTimerSoundName(name);
       setTimerSoundUrl(URL.createObjectURL(file));
       setToast("Свой звук таймера сохранён");
@@ -1028,9 +1028,9 @@ export default function App() {
     }
   };
   const clearTimerSound = async () => {
-    stopTimerAlarm();
     try {
       await deleteTimerSoundAsset();
+      stopTimerAlarm();
       setTimerSoundName("");
       setTimerSoundUrl(null);
       setToast("Для таймера снова используется стандартный сигнал");
