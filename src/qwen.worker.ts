@@ -253,7 +253,7 @@ async function getGenerator(requestId: number) {
       return await pipeline("text-generation", modelId, {
         device: "wasm",
         dtype: "q4",
-        progress_callback: (info: { status: string; progress?: number; file?: string }) => {
+        progress_callback: (info: { status: string; progress?: number; file?: string; name?: string }) => {
           send({
             type: "progress",
             id: requestId,
