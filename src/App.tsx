@@ -676,6 +676,8 @@ export default function App() {
         pending.reject(cancelled);
       } else if (message.type === "error") {
         pending.reject(new Error(message.error || "Фоновый поток Qwen вернул неизвестную ошибку."));
+      } else {
+        pending.reject(new Error("Фоновый поток Qwen вернул неподдерживаемый тип ответа."));
       }
     };
     const failWorker = (reason: string) => {
