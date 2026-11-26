@@ -246,3 +246,5 @@ Last reviewed: 2026-11-25
 - No Windows WebView2 request trace or successful build is available yet. This diagnostic path is intended to make the next Windows run report the failing stage clearly; it is not proof that the entire model download/inference path now works.
 
 - Follow-up: the Qwen progress bridge also handles Transformers.js `progress_total` aggregate events and the `ready` event, so the percent can represent the overall model download and the label switches to ONNX initialization after files are loaded. The production guard checks these UI event mappings.
+
+- Follow-up: the ONNX preflight now imports the locally served `.mjs` module before pipeline creation, not merely checking its first bytes. This catches WebView2 JavaScript module parsing/MIME failures (including HTML returned in place of the module) before Qwen model initialization. The production regression guard asserts that this import preflight remains in place.
