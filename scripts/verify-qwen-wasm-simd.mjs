@@ -120,7 +120,7 @@ assert.ok(connectSrc.includes("https://huggingface.co") &&
   "Tauri CSP must allow the Hugging Face Hub and its model storage/CDN subdomains.");
 
 const diagnosticMatcherLine = workerSource.split("\n")
-  .find(line => line.includes("test(message)"));
+  .find(line => line.includes("no available backend found") && line.includes("test(message)"));
 assert.ok(
   diagnosticMatcherLine?.includes("no available backend found") &&
   diagnosticMatcherLine.includes("wasm"),
