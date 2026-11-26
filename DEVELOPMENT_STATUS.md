@@ -1,6 +1,6 @@
 # WinIsland development status
 
-Last reviewed: 2026-11-25
+Last reviewed: 2026-11-26
 
 ## Current candidate
 
@@ -294,3 +294,14 @@ Last reviewed: 2026-11-25
 - Existing checks continue to ensure failed sound replacement/removal does not silence an alarm already in progress.
 - This is regression-test coverage for the existing timer implementation; it does not claim a new Windows runtime test.
 - Commit: `7eb4fdb058336f53145d4c01c5e7d0910f902014`.
+
+
+## CI recheck — 2026-11-26
+
+- Current PR #4 / `feature/eight-tab-island` head: `0ff19af04bee8f88cb84488267481653f5426c10`. The pull request remains open and GitHub currently reports it mergeable; it has not been merged.
+- Rechecked the PR-triggered workflows for this exact head. Windows build run **#359** (run ID `45850673537`) and Secret history scan run **#165** (run ID `45850673428`) both completed with failure.
+- Both run records contain a failed job but no step summaries. The connected GitHub integration could not retrieve either job log (the log download endpoint returned `BlobNotFound`). Therefore there is still no evidence that either workflow reached its first step, and no compiler/test output is available.
+- The Windows workflow is configured for `windows-latest`; it verifies committed npm/Cargo lockfiles, runs Rust tests, installs dependencies with `npm ci`, invokes the Tauri Windows build, verifies non-empty EXE/MSI outputs and uploads the installers.
+- The latest timer-audio regression guard is part of `npm run build`. Source checks assert that custom audio loops, the built-in tone repeats, and stopping the alarm clears the interval and resets audio. This is source-level coverage only; it has not been executed on the current head in CI because the workflow has not produced step results.
+- No installer has been produced from this head. Do not treat artifacts from the earlier successful 0.2.7 build as containing these changes.
+
