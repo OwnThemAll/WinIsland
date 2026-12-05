@@ -11,23 +11,23 @@
     "predev": "node scripts/copy-onnx-wasm.mjs"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.8.0",
-    "@huggingface/transformers": "^3.8.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@huggingface/transformers": "^4.3.2",
     "@tauri-apps/plugin-autostart": "^2.5.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.3.0",
-    "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "lucide-react": "^1.86.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@tauri-apps/plugin-opener": "^2.5.0",
-    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
+    "onnxruntime-web": "1.31.1",
     "@tauri-apps/plugin-notification": "^2.3.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.8.4",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "~5.6.2",
-    "vite": "^6.0.7"
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.1"
   }
 }
