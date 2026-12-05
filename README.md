@@ -2,7 +2,7 @@
 
 WinIsland is a Windows desktop companion built with **Tauri 2, Rust, React and TypeScript**. It provides a compact always-on-top island with media controls, quick tools and system information.
 
-> **Preview status:** WinIsland 0.2.7 is under active development. The current feature branch has not completed its Windows 10/11 device smoke tests, and its latest source revision does not yet have a verified installer. Do not treat older CI artifacts as builds of the current source.
+> **Preview status:** WinIsland 0.2.8 is under active development. The current feature branch has not completed its Windows 10/11 device smoke tests, and its latest source revision does not yet have a verified installer. Do not treat older CI artifacts as builds of the current source.
 
 ## Features
 

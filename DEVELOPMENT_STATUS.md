@@ -4,19 +4,19 @@ Last reviewed: 2026-12-05
 
 ## Current candidate
 
-- Version: **0.2.7** (Windows preview).
+- Version: **0.2.8** (Windows preview candidate).
 - Stack: Tauri 2, Rust, React and TypeScript.
 - Active development branch: `feature/eight-tab-island`.
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
 - Repository visibility remains **private**.
-- The last branch comparison reported 388 commits ahead of `main` and 0 behind. PR #4 remains open; merge and publication are blocked on a successful current-head CI run, Windows device testing, license selection and maintainer review of the full history and diff.
+- PR #4 remains open and targets `main`; merge and publication are blocked on a successful current-head CI run, Windows device testing, license selection and maintainer review of the full history and diff.
 
 ## Latest verified Windows build
 
 - The latest successful Windows CI build is run **#252**, on commit `0a5fb13678794be4b7391c9f5d7cadcefdb9d165` (WinIsland 0.2.7). Lockfile verification, Rust tests, `npm ci`, frontend production build, Qwen Worker/ONNX asset checks, NSIS EXE/MSI packaging, installer checks and artifact upload succeeded.
 - Run #252 produced `WinIsland_0.2.7_x64-setup.exe` and `WinIsland_0.2.7_x64_en-US.msi`.
 - Historical Windows CI run #234 produced the 0.2.6 EXE/MSI and ZIP whose SHA-256 digests were checked at that time. Those old digests do not describe the 0.2.7 artifacts.
-- The committed `package-lock.json` (lockfile v3) and `src-tauri/Cargo.lock` match the 0.2.7 candidate.
+- The previous verified installer was version 0.2.7. The current 0.2.8 candidate uses synchronized package, Cargo, Tauri and lockfile versions; a current 0.2.8 installer has not yet been verified.
 - Windows CI checks for committed lockfiles, uses `npm ci` and `cargo test --locked`. It fails early if either lockfile is missing.
 - CI confirms compilation and installer packaging, not runtime behavior on a user's Windows device.
 
@@ -331,4 +331,13 @@ Last reviewed: 2026-12-05
 - Short answers are excluded from approximate matching to avoid retrying common one-line responses. The retry still clears the discarded streamed draft and keeps the existing cancellation flow.
 - Added regression assertions for the near-duplicate threshold to scripts/verify-chat-quality.mjs.
 - Windows build #364 (run ID 47535553114) was still reported in progress at the time of this update, with cargo test shown as the active step and no artifacts published. The GitHub Actions run metadata had not advanced beyond its 2026-12-05 15:19:45Z update; current-head EXE/MSI are not available yet.
+
+## Windows build #365 — diagnosed build-gate mismatch and version reset — 2026-12-05
+
+- Run #365 (commit 3b1f016871e568f4ce4a54ff12d56352e06861ba) successfully assigned a Windows runner. All 16 Rust unit tests passed and npm ci installed 133 packages.
+- The production build stopped before TypeScript/Vite because scripts/verify-qwen-stopping.mjs still asserted the Worker’s former inline cancellation catch. The Qwen generation refactor now converts that rejection into an interrupted result inside the shared generator helper, then sends the terminal cancelled event from the request handler. The app code path is consistent; the regression assertion was stale.
+- Updated the cancellation regression guard to validate the current helper/result/terminal-event flow and cleanup of the active generation handle.
+- Bumped the new candidate from 0.2.7 to **0.2.8** across package.json, package-lock.json, Cargo.toml, Cargo.lock, Tauri config and the visible app footer. The older successful installer remains 0.2.7 and must not be presented as this candidate.
+- Added scripts/verify-version-sync.mjs to the production build chain so npm, Cargo, Tauri and both lockfiles cannot silently diverge.
+- No 0.2.8 installer exists yet. The updated Windows workflow must pass the full production build, package both NSIS EXE and MSI installers, verify both files and upload the artifacts.
 

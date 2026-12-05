@@ -1,11 +1,11 @@
 {
   "name": "winisland",
   "private": true,
-  "version": "0.2.7",
+  "version": "0.2.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/copy-onnx-wasm.mjs && node scripts/verify-qwen-stopping.mjs && node scripts/verify-chat-quality.mjs && node scripts/verify-media-artwork.mjs && node scripts/verify-weather-overlay.mjs && node scripts/verify-timer-audio-lifecycle.mjs && node scripts/verify-timer-preview-lifecycle.mjs && node scripts/verify-media-activity-labels.mjs && node scripts/verify-screenshot-selection-lifecycle.mjs && node scripts/verify-shazam-cancellation.mjs && node scripts/verify-multi-monitor-routing.mjs && node scripts/verify-qwen-wasm-simd.mjs && tsc && vite build && node scripts/verify-onnx-wasm.mjs",
+    "build": "node scripts/copy-onnx-wasm.mjs && node scripts/verify-version-sync.mjs && node scripts/verify-qwen-stopping.mjs && node scripts/verify-chat-quality.mjs && node scripts/verify-media-artwork.mjs && node scripts/verify-weather-overlay.mjs && node scripts/verify-timer-audio-lifecycle.mjs && node scripts/verify-timer-preview-lifecycle.mjs && node scripts/verify-media-activity-labels.mjs && node scripts/verify-screenshot-selection-lifecycle.mjs && node scripts/verify-shazam-cancellation.mjs && node scripts/verify-multi-monitor-routing.mjs && node scripts/verify-qwen-wasm-simd.mjs && tsc && vite build && node scripts/verify-onnx-wasm.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "predev": "node scripts/copy-onnx-wasm.mjs"

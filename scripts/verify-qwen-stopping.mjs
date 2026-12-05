@@ -21,8 +21,16 @@ assert.ok(
 );
 
 assert.ok(
-  workerSource.includes('if (generationState.interrupted) {\n          send({ type: "cancelled", id: request.id });\n          return;'),
-  "Qwen Worker must report cancellation when generation rejects after the user interrupts it."
+  workerSource.includes('if (generationState.interrupted) {\n        return { generatedText: "", interrupted: true };\n      }'),
+  "The shared generation helper must convert a rejection after an interrupt into an interrupted result."
+);
+assert.ok(
+  workerSource.includes('if (generation.interrupted) {\n      send({ type: "cancelled", id: request.id });\n      return;'),
+  "Qwen Worker must send a terminal cancellation event to the UI after the helper reports an interrupt."
+);
+assert.ok(
+  workerSource.includes('if (activeGeneration?.requestId === requestId) activeGeneration = null;'),
+  "The active generation handle must be released after success, failure or cancellation."
 );
 
 const interrupt = new InterruptableStoppingCriteria();
