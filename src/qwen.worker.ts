@@ -326,6 +326,66 @@ function extractAssistantText(generated: unknown) {
   return "";
 }
 
+type SamplingOptions = {
+  maxNewTokens: number;
+  temperature: number;
+  topP: number;
+  topK: number;
+  repetitionPenalty: number;
+};
+
+function normalizeForDuplicateCheck(value: string) {
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+async function generateWithStreaming(
+  generator: any,
+  prompt: string,
+  requestId: number,
+  options: SamplingOptions
+): Promise<{ generatedText: unknown; interrupted: boolean }> {
+  const streamer = new TextStreamer(generator.tokenizer, {
+    skip_prompt: true,
+    skip_special_tokens: true,
+    callback_function: (text: string) => {
+      if (text) send({ type: "token", id: requestId, text });
+    }
+  });
+  const stoppingCriteria = new InterruptableStoppingCriteria();
+  const stoppingCriteriaList = new StoppingCriteriaList();
+  stoppingCriteriaList.push(stoppingCriteria);
+  const generationState = { requestId, stoppingCriteria, interrupted: false };
+  activeGeneration = generationState;
+
+  try {
+    try {
+      const result = await generator(prompt, {
+        max_new_tokens: options.maxNewTokens,
+        do_sample: true,
+        temperature: options.temperature,
+        top_p: options.topP,
+        top_k: options.topK,
+        repetition_penalty: options.repetitionPenalty,
+        add_special_tokens: false,
+        return_full_text: false,
+        streamer,
+        stopping_criteria: stoppingCriteriaList
+      });
+      return {
+        generatedText: result?.[0]?.generated_text,
+        interrupted: generationState.interrupted
+      };
+    } catch (error) {
+      if (generationState.interrupted) {
+        return { generatedText: "", interrupted: true };
+      }
+      throw error;
+    }
+  } finally {
+    if (activeGeneration?.requestId === requestId) activeGeneration = null;
+  }
+}
+
 async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interrupt" }>) {
   if (!request || typeof request.id !== "number") return;
 
@@ -366,58 +426,77 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
       throw new Error("Не удалось подготовить формат диалога Qwen.");
     }
 
-    const streamer = new TextStreamer(generator.tokenizer, {
-      skip_prompt: true,
-      skip_special_tokens: true,
-      callback_function: (text: string) => {
-        if (text) send({ type: "token", id: request.id, text });
-      }
+    let generation = await generateWithStreaming(generator, prompt, request.id, {
+      maxNewTokens: 192,
+      temperature: 0.85,
+      topP: 0.92,
+      topK: 40,
+      repetitionPenalty: 1.12
     });
-    const stoppingCriteria = new InterruptableStoppingCriteria();
-    const stoppingCriteriaList = new StoppingCriteriaList();
-    stoppingCriteriaList.push(stoppingCriteria);
-    const generationState = { requestId: request.id, stoppingCriteria, interrupted: false };
-    activeGeneration = generationState;
-
-    let result: any;
-    try {
-      try {
-        result = await generator(prompt, {
-          max_new_tokens: 128,
-          do_sample: true,
-          temperature: 0.7,
-          top_p: 0.8,
-          top_k: 20,
-          repetition_penalty: 1.05,
-          add_special_tokens: false,
-          return_full_text: false,
-          streamer,
-          stopping_criteria: stoppingCriteriaList
-        });
-      } catch (error) {
-        // Some backend/runtime failures surface while the stopping criterion
-        // is being applied. If the user already requested a stop, report a
-        // cancellation rather than showing a misleading generation error.
-        if (generationState.interrupted) {
-          send({ type: "cancelled", id: request.id });
-          return;
-        }
-        throw error;
-      }
-    } finally {
-      if (activeGeneration?.requestId === request.id) activeGeneration = null;
-    }
-
-    if (generationState.interrupted) {
+    if (generation.interrupted) {
       send({ type: "cancelled", id: request.id });
       return;
     }
 
-    const answer = extractAssistantText(result?.[0]?.generated_text)
+    let answer = extractAssistantText(generation.generatedText)
       .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
       .replace(/<\/?think>/g, "")
       .replace(/<\|im_end\|>/g, "")
       .trim();
+
+    let previousAssistantIndex = -1;
+    for (let index = messages.length - 2; index >= 0; index -= 1) {
+      if (messages[index].role === "assistant") {
+        previousAssistantIndex = index;
+        break;
+      }
+    }
+    const previousAssistant = previousAssistantIndex >= 0 ? messages[previousAssistantIndex].content : "";
+    const previousUser = messages.slice(0, -1).reverse().find(message => message.role === "user")?.content || "";
+    const currentUser = messages[messages.length - 1]?.role === "user" ? messages[messages.length - 1].content : "";
+    const normalizedAnswer = normalizeForDuplicateCheck(answer);
+    const isRepeatedAnswer = Boolean(
+      normalizedAnswer &&
+      previousAssistantIndex >= 0 &&
+      normalizedAnswer === normalizeForDuplicateCheck(previousAssistant) &&
+      normalizeForDuplicateCheck(currentUser) !== normalizeForDuplicateCheck(previousUser)
+    );
+
+    if (isRepeatedAnswer) {
+      // The first streamed draft is discarded in the UI before the retry starts.
+      send({ type: "reset", id: request.id });
+      const retryMessages = messages
+        .filter((_, index) => index !== previousAssistantIndex)
+        .map(message => message.role === "system"
+          ? {
+              ...message,
+              content: message.content + " Предыдущая попытка повторила прошлый ответ, хотя вопрос изменился. Ответь конкретно на последнюю реплику пользователя, не используй общий шаблон."
+            }
+          : message);
+      const retryPrompt = generator.tokenizer.apply_chat_template(retryMessages, {
+        chat_template: applyQwenChatTemplate(),
+        tokenize: false,
+        add_generation_prompt: true
+      }) as string;
+
+      generation = await generateWithStreaming(generator, retryPrompt, request.id, {
+        maxNewTokens: 192,
+        temperature: 0.95,
+        topP: 0.95,
+        topK: 50,
+        repetitionPenalty: 1.15
+      });
+      if (generation.interrupted) {
+        send({ type: "cancelled", id: request.id });
+        return;
+      }
+
+      answer = extractAssistantText(generation.generatedText)
+        .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
+        .replace(/<\/?think>/g, "")
+        .replace(/<\|im_end\|>/g, "")
+        .trim();
+    }
 
     send({ type: "complete", id: request.id, answer });
   } catch (error) {

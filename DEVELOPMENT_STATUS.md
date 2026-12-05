@@ -1,6 +1,6 @@
 # WinIsland development status
 
-Last reviewed: 2026-11-26
+Last reviewed: 2026-12-05
 
 ## Current candidate
 
@@ -315,3 +315,13 @@ Last reviewed: 2026-11-26
 - This is not evidence that the current source fails to compile. It also does not establish that the current source builds successfully.
 - The last verified installer remains the older 0.2.7 build #252; it does not represent the current head.
 - Next gate: resolve GitHub Actions runner/billing/policy availability, then obtain a successful current-head Windows build and secret scan. Do not merge or publish until those checks and the Windows 10/11 runtime checks are complete.
+
+## Qwen answer relevance and chat readability — 2026-12-05
+
+- The chat system instruction now explicitly prioritizes the latest user message, discourages generic/canned replies and tells Qwen not to repeat an earlier answer unless the user asks for it.
+- Qwen generation now samples a longer response with moderately higher diversity. If a completed answer is an exact normalized repeat of the previous assistant answer while the user's question has changed, the Worker clears the discarded streamed draft and retries once with a more specific instruction and stronger sampling. The existing cooperative Stop/cancellation path is used by both attempts.
+- Chat messages now use a Windows-first Segoe UI Variable/Segoe UI font stack at 16 px with increased line spacing; the composer and status copy are also easier to read.
+- Added scripts/verify-chat-quality.mjs to the production build chain. It checks the per-turn prompt, duplicate-response retry/reset protocol and typography. This is a source-level regression guard, not a substitute for running the model on Windows.
+- Latest observed Actions runs before this update: Windows build #363 (run ID 45860900175) and Secret history scan #169 (run ID 45860900371), on the prior head 00205b17f9eb4280ec526fc82edab72b8ea3206b. Both failed before any step ran; their jobs had runner_id 0, empty runner names and no steps.
+- The most recent verified installer remains the older 0.2.7 build #252. No installer is claimed for the updated source until a current-head Windows workflow succeeds.
+

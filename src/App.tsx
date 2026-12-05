@@ -644,6 +644,18 @@ export default function App() {
       }
       const pending = qwenWorkerPendingRef.current.get(message.id);
       if (!pending) return;
+      if (message.type === "reset") {
+        refreshPendingTimeout();
+        setChatMessages(current => {
+          const next = [...current];
+          const last = next[next.length - 1];
+          if (last?.role === "assistant") {
+            next[next.length - 1] = { ...last, text: "" };
+          }
+          return next;
+        });
+        return;
+      }
       if (message.type === "token") {
         refreshPendingTimeout();
         if (typeof message.text === "string" && message.text) {
@@ -856,7 +868,7 @@ export default function App() {
     try {
       await loadQwen();
       const messages = [
-        { role: "system", content: "Ты — помощник WinIsland. Отвечай на языке пользователя, ясно и по делу. Не показывай внутренние рассуждения; сразу давай полезный ответ." },
+        { role: "system", content: "Ты — помощник WinIsland. Всегда отвечай именно на последнюю реплику пользователя, а не на предыдущий вопрос. Не используй заготовленные универсальные ответы: приводи конкретные детали, факты, шаги или примеры, относящиеся к текущему запросу. Не повторяй предыдущие ответы, если пользователь явно не просит повторить их. Используй историю только тогда, когда она помогает понять новый запрос. Отвечай на языке пользователя, ясно и по делу. Если данных недостаточно или ты не знаешь ответ, прямо скажи об этом. Не показывай внутренние рассуждения; сразу давай полезный ответ." },
         ...history,
         { role: "user", content: value.slice(0, 2000) }
       ];

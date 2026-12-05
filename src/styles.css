@@ -487,3 +487,23 @@
 /* Shazam recording controls */
 .identify-action-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%}
 .identify-cancel-button{min-width:104px}
+
+
+/* Readable Qwen chat typography */
+.chat-page .chat-message {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: .005em;
+  overflow-wrap: anywhere;
+}
+.chat-page .chat-compose input {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+}
+.chat-page .qwen-model-copy span,
+.chat-page .qwen-privacy-note {
+  font-size: 13px;
+  line-height: 1.55;
+}
