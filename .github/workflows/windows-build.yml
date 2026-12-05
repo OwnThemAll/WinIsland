@@ -112,7 +112,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-release-v0.2.8]'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -131,7 +131,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="v$(jq -r '.version' package.json)"
+          fi
           version="${tag#v}"
           package_version="$(jq -r '.version' package.json)"
           if [[ "$tag" != v* || "$version" != "$package_version" ]]; then
@@ -155,7 +159,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            target_args=(--verify-tag)
+          else
+            tag="v$(jq -r '.version' package.json)"
+            target_args=(--target "${GITHUB_SHA}")
+          fi
           version="${tag#v}"
           mapfile -t exe_files < <(find dist -type f -iname '*.exe' -print)
           mapfile -t msi_files < <(find dist -type f -iname '*.msi' -print)
@@ -163,5 +173,5 @@ jobs:
             gh release upload "$tag" "${exe_files[0]}" "${msi_files[0]}" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$tag" --title "WinIsland $version" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "${exe_files[0]}" "${msi_files[0]}" --title "WinIsland $version" --generate-notes --verify-tag --latest --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "${exe_files[0]}" "${msi_files[0]}" --title "WinIsland $version" --generate-notes "${target_args[@]}" --latest --repo "$GITHUB_REPOSITORY"
           fi
