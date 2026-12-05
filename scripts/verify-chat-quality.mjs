@@ -14,6 +14,10 @@ assert.match(worker, /function normalizeForDuplicateCheck/,
   "The Worker must normalize answers before checking for an accidental duplicate.");
 assert.match(worker, /const isRepeatedAnswer = Boolean\(/,
   "Duplicate detection must compare the response against the prior turn.");
+assert.match(worker, /function duplicateAnswerSimilarity/,
+  "The Worker must detect highly similar answers, not only byte-for-byte repeats.");
+assert.match(worker, /duplicateAnswerSimilarity\(answer, previousAssistant\) >= 0\.84/,
+  "Near-duplicate answers must trigger the same guarded retry.");
 assert.match(worker, /send\(\{ type: "reset", id: request\.id \}\)/,
   "A duplicate streamed response must be cleared before retry.");
 assert.match(worker, /maxNewTokens: 192/);

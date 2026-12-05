@@ -325,3 +325,10 @@ Last reviewed: 2026-12-05
 - Latest observed Actions runs before this update: Windows build #363 (run ID 45860900175) and Secret history scan #169 (run ID 45860900371), on the prior head 00205b17f9eb4280ec526fc82edab72b8ea3206b. Both failed before any step ran; their jobs had runner_id 0, empty runner names and no steps.
 - The most recent verified installer remains the older 0.2.7 build #252. No installer is claimed for the updated source until a current-head Windows workflow succeeds.
 
+## Qwen near-duplicate answer guard — 2026-12-05
+
+- Extended the repeated-answer guard beyond exact normalized equality. Long answers (at least 60 characters and eight meaningful words) now use token-set Jaccard similarity; a similarity of 0.84 or higher triggers one retry when the user's latest question differs from the previous question.
+- Short answers are excluded from approximate matching to avoid retrying common one-line responses. The retry still clears the discarded streamed draft and keeps the existing cancellation flow.
+- Added regression assertions for the near-duplicate threshold to scripts/verify-chat-quality.mjs.
+- Windows build #364 (run ID 47535553114) was still reported in progress at the time of this update, with cargo test shown as the active step and no artifacts published. The GitHub Actions run metadata had not advanced beyond its 2026-12-05 15:19:45Z update; current-head EXE/MSI are not available yet.
+

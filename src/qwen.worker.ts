@@ -338,6 +338,21 @@ function normalizeForDuplicateCheck(value: string) {
   return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+function duplicateAnswerSimilarity(left: string, right: string) {
+  const leftTokens = normalizeForDuplicateCheck(left).split(" ").filter(token => token.length > 2);
+  const rightTokens = normalizeForDuplicateCheck(right).split(" ").filter(token => token.length > 2);
+  if (leftTokens.length < 8 || rightTokens.length < 8) return 0;
+
+  const leftSet = new Set(leftTokens);
+  const rightSet = new Set(rightTokens);
+  let intersection = 0;
+  for (const token of leftSet) {
+    if (rightSet.has(token)) intersection += 1;
+  }
+  const union = leftSet.size + rightSet.size - intersection;
+  return union ? intersection / union : 0;
+}
+
 async function generateWithStreaming(
   generator: any,
   prompt: string,
@@ -455,10 +470,17 @@ async function handleRequest(request: Exclude<QwenWorkerRequest, { type: "interr
     const previousUser = messages.slice(0, -1).reverse().find(message => message.role === "user")?.content || "";
     const currentUser = messages[messages.length - 1]?.role === "user" ? messages[messages.length - 1].content : "";
     const normalizedAnswer = normalizeForDuplicateCheck(answer);
+    const normalizedPreviousAnswer = normalizeForDuplicateCheck(previousAssistant);
+    const sameAnswer = normalizedAnswer === normalizedPreviousAnswer;
+    const nearDuplicateAnswer = Boolean(
+      normalizedAnswer.length >= 60 &&
+      normalizedPreviousAnswer.length >= 60 &&
+      duplicateAnswerSimilarity(answer, previousAssistant) >= 0.84
+    );
     const isRepeatedAnswer = Boolean(
       normalizedAnswer &&
       previousAssistantIndex >= 0 &&
-      normalizedAnswer === normalizeForDuplicateCheck(previousAssistant) &&
+      (sameAnswer || nearDuplicateAnswer) &&
       normalizeForDuplicateCheck(currentUser) !== normalizeForDuplicateCheck(previousUser)
     );
 
