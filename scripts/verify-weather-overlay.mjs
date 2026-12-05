@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../src/WeatherEffectsOverlay.tsx", import.meta.url), "utf8");
+const source = (await readFile(new URL("../src/WeatherEffectsOverlay.tsx", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const registration = source.indexOf("const stop = await listen<Partial<EffectConfig>>");
 const show = source.indexOf("await overlayWindow.show()", registration);
 const cleanup = source.indexOf("unlisten?.()", show);

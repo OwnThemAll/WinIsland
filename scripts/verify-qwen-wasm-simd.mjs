@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerPath = path.join(root, "src", "qwen.worker.ts");
 const appPath = path.join(root, "src", "App.tsx");
-const workerSource = await readFile(workerPath, "utf8");
-const appSource = await readFile(appPath, "utf8");
+const workerSource = (await readFile(workerPath, "utf8")).replace(/\r\n/g, "\n");
+const appSource = (await readFile(appPath, "utf8")).replace(/\r\n/g, "\n");
 
 const probeMatch = workerSource.match(
   /const WASM_SIMD_PROBE = Uint8Array\.from\(\[([\s\S]*?)\]\);/

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const source = (await readFile(new URL("../src/App.tsx", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const resolverStart = source.indexOf("function resolveActivityName(");
 const resolverEnd = source.indexOf("\n}\n", resolverStart);
 assert.ok(resolverStart >= 0 && resolverEnd > resolverStart,
