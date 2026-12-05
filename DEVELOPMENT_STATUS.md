@@ -10,10 +10,9 @@ Last reviewed: **2026-12-05**
 - Pull request: [#4 — WinIsland redesign](https://github.com/OwnThemAll/WinIsland/pull/4).
 - Default branch: `main`.
 - Repository visibility: **private**.
-- Current head before documentation/license preparation: `b5bfb574482123909dd6a2c11304ef510ebd3c95`.
 - PR #4 is open, targets `main`, and has not been merged.
 
-## Current-head CI results
+## Automated validation
 
 ### Windows Build #369 — passed
 
@@ -30,9 +29,14 @@ Last reviewed: **2026-12-05**
 
 [Open Secret history scan #175](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388031)
 
-- The TruffleHog workflow completed successfully on the current candidate.
+- The TruffleHog workflow completed successfully on the application candidate.
 - No potential secret candidates were reported by this scan.
-- Scanner output is suppressed in workflow logs to avoid exposing credential values.
+
+### Documentation-preparation checks
+
+- [Secret history scan #177](https://github.com/OwnThemAll/WinIsland/actions/runs/47544677360) passed on the first documentation-preparation PR head with no potential secret candidates reported.
+- Windows Build #371 was still packaging the installers when it was last inspected; Rust tests and frontend checks had passed, but installer verification and upload had not yet completed.
+- The subsequent documentation corrections trigger another PR validation. Check the newest run on PR #4 before merging; do not treat Build #369 as validation of later commits.
 
 These checks validate source compilation, automated tests and installer packaging. They do **not** prove that every feature works on a user's Windows device.
 
@@ -61,9 +65,9 @@ These checks validate source compilation, automated tests and installer packagin
 ## Publication and release gates
 
 1. [x] **Windows runtime testing:** the maintainer confirms that the 0.2.8 build was tested on Windows 10 and Windows 11 and worked without errors. No detailed per-feature test log was added to the repository.
-2. **Commit identity review:** a personal non-GitHub email domain appears in author/committer metadata on `main` and the feature branch. Do not publish until the owner decides whether to rewrite history across all refs. A rewrite changes commit SHAs and affects every open PR and branch.
-3. **License:** MIT has been selected and added to `LICENSE` on this feature branch. Confirm that the project owner has rights to license the code/assets before merging or publishing; third-party dependencies/assets keep their own terms.
-4. **Branch rules:** `main` was listed as unprotected in the last branch listing. See [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md); enforcement must be enabled in GitHub Settings.
+2. **Commit identity review:** a personal non-GitHub email domain appears in author/committer metadata on `main` and the feature branch. Do not publish until the owner decides whether to rewrite history across all refs. A rewrite changes commit SHAs and affects every open PR and branch. No history rewrite has been performed.
+3. [x] **License selected:** MIT has been selected by the repository owner and added to `LICENSE` on this feature branch. Before publication, confirm that all project-owned files and assets are eligible for MIT licensing; third-party dependencies/assets keep their own terms.
+4. **Branch rules configured:** the owner saved the `Main Branch Protection` ruleset with status **Active**, target set to the default branch `main`, an empty bypass list, and these options enabled: **Restrict deletions**, **Require a pull request before merging**, and **Block force pushes**. GitHub displays a warning that rulesets will not be enforced on this private repository until it is moved to a GitHub Team organization account. Required status checks are not currently enabled. See [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md).
 5. [x] **Older pull requests:** PRs #1, #2, #3 and #6 were reviewed against the current candidate and closed as superseded. Their source branches remain intact as historical references; no branch was deleted.
 6. **Final public review:** manually inspect all refs, commit history, release assets, issue templates, privacy text, documentation and repository settings.
 7. **Release:** merge only the reviewed candidate, rerun current-main checks, and create a tagged release only from the commit that passed CI and device testing.
