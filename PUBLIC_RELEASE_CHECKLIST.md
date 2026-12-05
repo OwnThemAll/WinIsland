@@ -53,16 +53,10 @@ MIT does not require purchasing or registering a license. It grants broad permis
 
 ### 3. Windows device testing
 
-- [ ] Install the 0.2.8 EXE on Windows 10 and verify clean startup and uninstall.
-- [ ] Install the 0.2.8 MSI on Windows 11 and verify clean startup and uninstall.
-- [ ] Test Qwen model download, generation, streaming, tab switching, cancel/retry and UI responsiveness.
-- [ ] Test media-session discovery, correct source label, artwork, progress and playback controls.
-- [ ] Test F8 and button-triggered microphone permission, cancellation and AudD recognition.
-- [ ] Test timer sound repeat, custom sound, volume adjustment, stop and notification.
-- [ ] Test weather forecast, each effects mode, overlay visibility and monitor behavior.
-- [ ] Test full-screen screenshot, region screenshot, QR selection and multi-monitor coordinates.
-- [ ] Verify app logo on launch, shortcut and installer.
-- [ ] Record Windows versions, test results and known limitations before tagging a release.
+- [x] The maintainer confirms that WinIsland 0.2.8 was tested on Windows 10 and Windows 11 and worked without errors.
+- [ ] Add a concise test record before the stable release, including exact OS builds, installer formats and any known limitations.
+
+The Windows testing item is marked complete based on the maintainer's report; CI packaging and the user's device testing are separate kinds of evidence.
 
 ### 4. Branch protection and repository security
 
@@ -78,12 +72,11 @@ MIT does not require purchasing or registering a license. It grants broad permis
 
 ### 5. Pull requests and branches
 
-- [ ] Review open PR #1 (Windows media session integration).
-- [ ] Review open PR #2 (startup settings).
-- [ ] Review open PR #3 (visual polish).
-- [ ] Review draft PR #6 (screenshot/QR overlay); do not merge its older divergent source without checking it against PR #4.
-- [ ] Confirm all desired changes are represented in the final candidate.
-- [ ] Only then close superseded PRs and delete obsolete branches. Preserve any branch needed for history or rollback.
+- [x] Reviewed PR #1 (Windows media session integration), PR #2 (startup settings) and PR #3 (visual polish). Their branch tips are ancestors of `feature/eight-tab-island`; the changes are already included in the current candidate.
+- [x] Reviewed draft PR #6 (screenshot/QR overlay). Its older divergent implementation is superseded by the current shared selection flow and regression checks in PR #4.
+- [x] Closed PRs #1, #2, #3 and #6 with explanations. Their branches are intentionally retained as historical references.
+- [x] Kept PR #4 as the sole open implementation PR targeting `main`.
+- [ ] Delete obsolete branches only after the history/privacy review is complete and a rollback plan is agreed.
 
 ### 6. Public-facing documentation and release
 
@@ -103,7 +96,7 @@ MIT does not require purchasing or registering a license. It grants broad permis
 - [ ] Main contains the reviewed and tested candidate.
 - [ ] Branch protection and security settings are enabled and verified.
 - [ ] Current-main Windows CI and secret-history scan pass.
-- [ ] Windows 10 and Windows 11 runtime tests are complete.
+- [x] The maintainer reports that Windows 10 and Windows 11 runtime tests are complete and the app worked without errors.
 - [ ] Maintainer explicitly confirms that the repository is ready to become public.
 - [ ] Only then change repository visibility in GitHub Settings → General → Danger Zone → Change visibility.
 

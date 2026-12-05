@@ -60,11 +60,11 @@ These checks validate source compilation, automated tests and installer packagin
 
 ## Publication and release gates
 
-1. **Windows runtime smoke tests:** install EXE and MSI on Windows 10 and Windows 11; verify launch, update/upgrade behavior, uninstall, media, Qwen download/generation/cancel/retry, F8 microphone permissions, timer alarm, weather overlay, screenshots, QR and clean shutdown.
+1. [x] **Windows runtime testing:** the maintainer confirms that the 0.2.8 build was tested on Windows 10 and Windows 11 and worked without errors. No detailed per-feature test log was added to the repository.
 2. **Commit identity review:** a personal non-GitHub email domain appears in author/committer metadata on `main` and the feature branch. Do not publish until the owner decides whether to rewrite history across all refs. A rewrite changes commit SHAs and affects every open PR and branch.
 3. **License:** MIT has been selected and added to `LICENSE` on this feature branch. Confirm that the project owner has rights to license the code/assets before merging or publishing; third-party dependencies/assets keep their own terms.
 4. **Branch rules:** `main` was listed as unprotected in the last branch listing. See [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md); enforcement must be enabled in GitHub Settings.
-5. **Old pull requests:** review PRs #1, #2, #3 and draft #6. Confirm their useful changes are accounted for before closing PRs or deleting branches.
+5. [x] **Older pull requests:** PRs #1, #2, #3 and #6 were reviewed against the current candidate and closed as superseded. Their source branches remain intact as historical references; no branch was deleted.
 6. **Final public review:** manually inspect all refs, commit history, release assets, issue templates, privacy text, documentation and repository settings.
 7. **Release:** merge only the reviewed candidate, rerun current-main checks, and create a tagged release only from the commit that passed CI and device testing.
 
