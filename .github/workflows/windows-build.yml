@@ -109,3 +109,59 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
           retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v7
+
+      - name: Download Windows installers
+        uses: actions/download-artifact@v8
+        with:
+          name: WinIsland-Windows-x64
+          path: dist
+
+      - name: Verify release assets and tag version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          package_version="$(jq -r '.version' package.json)"
+          if [[ "$tag" != v* || "$version" != "$package_version" ]]; then
+            echo "::error::Release tag $tag does not match package version $package_version."
+            exit 1
+          fi
+          mapfile -t exe_files < <(find dist -type f -iname '*.exe' -print)
+          mapfile -t msi_files < <(find dist -type f -iname '*.msi' -print)
+          if [[ "${#exe_files[@]}" -ne 1 || "${#msi_files[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one EXE and one MSI installer."
+            find dist -type f -print
+            exit 1
+          fi
+          echo "Verified release tag: $tag"
+          echo "EXE: ${exe_files[0]}"
+          echo "MSI: ${msi_files[0]}"
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          mapfile -t exe_files < <(find dist -type f -iname '*.exe' -print)
+          mapfile -t msi_files < <(find dist -type f -iname '*.msi' -print)
+          if release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq '.id' 2>/dev/null)"; then
+            gh release upload "$tag" "${exe_files[0]}" "${msi_files[0]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "WinIsland $version" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "${exe_files[0]}" "${msi_files[0]}" --title "WinIsland $version" --generate-notes --verify-tag --latest --repo "$GITHUB_REPOSITORY"
+          fi
