@@ -42,7 +42,7 @@ Do not enable auto-capture on a device where sensitive clipboard content should 
 - WinIsland requests microphone access, captures approximately nine seconds, then sends the audio sample and the user's AudD API token to the AudD recognition API (`https://api.audd.io/`).
 - The token is held in application memory and is not saved by the reviewed code.
 - If recording is cancelled during microphone permission or capture, the app stops the media tracks; the UI states that the audio sample was not sent.
-- AudD processes the sample under its own service terms and privacy policy.
+- AudD processes the sample under its own [Terms of Service](https://audd.io/legal/terms/) and privacy policy. Its terms place responsibility for the necessary rights, licenses, permissions, notices, consents and lawful basis for submitted audio on the customer. Use recognition only for audio you are authorized to submit.
 
 ## Weather (Open-Meteo)
 
@@ -50,6 +50,8 @@ Do not enable auto-capture on a device where sensitive clipboard content should 
 - The place name is sent to Open-Meteo's geocoding service.
 - The coordinates returned by geocoding are sent to Open-Meteo's forecast service.
 - The reviewed implementation does not request the device's precise Windows location.
+- Weather data is provided under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The weather panel credits and links to Open-Meteo and the CC BY 4.0 license.
+- Open-Meteo's free API is for non-commercial use; commercial use requires an appropriate Open-Meteo plan. See the [Open-Meteo terms](https://open-meteo.com/en/terms).
 
 ## Windows media and system features
 

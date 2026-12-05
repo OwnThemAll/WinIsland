@@ -76,6 +76,13 @@ The Windows testing item is marked complete based on the maintainer's report; CI
 
 The saved ruleset is documented in [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md). Its Active UI status must not be confused with effective enforcement while GitHub shows the private-repository warning.
 
+### 5. Third-party service terms and attribution
+
+- [x] Add visible Open-Meteo attribution in the weather panel with links to the provider and the CC BY 4.0 data license.
+- [x] Document that Open-Meteo's free API is limited to non-commercial use; use an appropriate plan for commercial use.
+- [x] Link AudD's Terms of Service and explain that the customer is responsible for rights, permissions and consent covering submitted audio.
+- [ ] Before any commercial distribution or monetization, re-check Open-Meteo's current plan requirements and AudD's applicable API terms.
+
 ### 5. Pull requests and branches
 
 - [x] Reviewed PR #1 (Windows media session integration), PR #2 (startup settings) and PR #3 (visual polish). Their branch tips are ancestors of `feature/eight-tab-island`; the changes are already included in the current candidate.
