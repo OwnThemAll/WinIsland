@@ -91,7 +91,7 @@ jobs:
           $msi | ForEach-Object { if ($_.Length -le 0) { throw "Empty installer: $($_.FullName)" }; Write-Host "MSI: $($_.FullName) ($($_.Length) bytes)" }
 
       - name: Upload dependency lockfiles
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: WinIsland-dependency-lockfiles
           path: |
@@ -101,7 +101,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Windows installers
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: WinIsland-Windows-x64
           path: |
