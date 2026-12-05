@@ -17,17 +17,19 @@ This checklist is a release gate. It does not change repository visibility.
 
 ## Current automated validation
 
-- [x] Windows Build #369 passed on commit `b5bfb574482123909dd6a2c11304ef510ebd3c95`.
+- [x] Windows Build #369 passed on application commit `b5bfb574482123909dd6a2c11304ef510ebd3c95`.
 - [x] All 16 Rust unit tests passed in that run.
 - [x] Frontend production checks and TypeScript/Vite build passed.
 - [x] NSIS EXE and MSI installers were created, checked for non-empty output and uploaded.
-- [x] Secret history scan #175 completed successfully on the current candidate; no potential secret candidates were reported.
+- [x] Secret history scan #175 completed successfully on the application candidate; no potential secret candidates were reported.
+- [x] Secret history scan #177 completed successfully on the documentation-preparation PR head.
+- [ ] Confirm the newest Windows build triggered by the latest PR changes is successful before merging.
 - [ ] Run a new full-history secret scan after any history rewrite and immediately before publication.
 - [ ] Complete manual review of every ref and commit. Automated secret scans do not identify every personal-data or copyright concern.
 
-Build links: [Windows Build #369](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388001) · [Secret scan #175](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388031)
+Build links: [Windows Build #369](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388001) · [Secret scan #175](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388031) · [Secret scan #177](https://github.com/OwnThemAll/WinIsland/actions/runs/47544677360)
 
-The uploaded installer artifact expires on **2026-12-19**. It is not a permanent GitHub Release.
+The uploaded installer artifact from Build #369 expires on **2026-12-19**. It is not a permanent GitHub Release.
 
 ## Blocking items
 
@@ -39,14 +41,14 @@ The uploaded installer artifact expires on **2026-12-19**. It is not a permanent
 - [ ] Rerun the full-history secret scan after the rewrite.
 - [ ] Do not publish the current history until this decision is complete. The address itself is not repeated in this file.
 
-A history rewrite changes commit IDs, so it must not be started casually or while another person is pushing to the repository.
+A history rewrite changes commit IDs, so it must not be started casually or while another person is pushing to the repository. No history rewrite has been performed.
 
 ### 2. License — selected
 
 - [x] MIT License selected by the repository owner.
 - [x] Standard MIT text added in `LICENSE` on the feature branch.
-- [ ] Confirm the owner has the rights to license all code and project-owned assets under MIT.
-- [ ] Confirm any third-party code/assets and bundled fonts/icons retain any separate licenses/notices they require.
+- [ ] Confirm the owner has the rights to license all project-owned code and assets under MIT.
+- [ ] Confirm third-party code/assets and bundled fonts/icons retain any separate licenses/notices they require.
 - [ ] Merge the candidate so the license is present on `main` before public visibility is enabled.
 
 MIT does not require purchasing or registering a license. It grants broad permission to use, modify, distribute, sublicense and sell copies, subject to preserving the copyright and permission notice. It includes a warranty/liability disclaimer.
@@ -60,15 +62,19 @@ The Windows testing item is marked complete based on the maintainer's report; CI
 
 ### 4. Branch protection and repository security
 
-- [ ] Activate the `protect-main` ruleset using [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md).
-- [ ] Require pull requests before merging.
-- [ ] Require the Windows build and secret-history checks to pass.
-- [ ] Block force pushes and branch deletion on `main`.
+- [x] The owner saved the `Main Branch Protection` ruleset with status **Active** and target set to the default branch, `main`.
+- [x] The ruleset bypass list is empty.
+- [x] **Restrict deletions**, **Require a pull request before merging**, and **Block force pushes** are enabled in the ruleset.
+- [ ] Confirm effective enforcement after changing to an eligible plan or making the repository public. GitHub currently warns that the saved ruleset will not be enforced on this private repository under the present plan.
+- [ ] Consider enabling **Require status checks to pass** for `Build WinIsland (Windows x64)` and `Scan all Git refs and history` after confirming the latest checks are available and passing.
+- [ ] Verify that GitHub blocks direct pushes, force pushes and deletion of `main` once enforcement is available.
 - [ ] Enable Dependabot alerts and security updates.
 - [ ] Enable private vulnerability reporting, then verify the link in `SECURITY.md`.
 - [ ] Review Actions permissions, secrets and workflow permissions.
 - [ ] Check that no unintended collaborator has write or admin access.
 - [ ] Keep `main` as the only intended stable/default branch.
+
+The saved ruleset is documented in [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md). Its Active UI status must not be confused with effective enforcement while GitHub shows the private-repository warning.
 
 ### 5. Pull requests and branches
 
@@ -80,10 +86,10 @@ The Windows testing item is marked complete based on the maintainer's report; CI
 
 ### 6. Public-facing documentation and release
 
-- [x] Update README to version 0.2.8 and link the current CI run.
+- [x] Update README to version 0.2.8 and link a verified CI build.
 - [x] Document external services and local data flows in PRIVACY.md.
 - [x] Document contribution and security reporting expectations.
-- [x] Document branch-protection settings.
+- [x] Document the actual saved main-branch ruleset and its enforcement limitation.
 - [ ] Verify documentation against the final tested build.
 - [ ] Add screenshots only after checking them for private information.
 - [ ] Create release notes and attach stable EXE/MSI assets to a tagged GitHub Release.
@@ -94,7 +100,7 @@ The Windows testing item is marked complete based on the maintainer's report; CI
 - [ ] Commit metadata/privacy review is complete.
 - [x] MIT license is selected on the feature branch.
 - [ ] Main contains the reviewed and tested candidate.
-- [ ] Branch protection and security settings are enabled and verified.
+- [ ] Branch protection is effectively enforced and verified.
 - [ ] Current-main Windows CI and secret-history scan pass.
 - [x] The maintainer reports that Windows 10 and Windows 11 runtime tests are complete and the app worked without errors.
 - [ ] Maintainer explicitly confirms that the repository is ready to become public.
