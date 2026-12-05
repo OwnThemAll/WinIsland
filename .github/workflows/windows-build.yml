@@ -59,8 +59,10 @@ jobs:
           if (-not (Test-Path 'src-tauri/Cargo.lock')) { throw 'src-tauri/Cargo.lock is required; run cargo generate-lockfile and commit it.' }
 
       - name: Run Rust unit tests
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+        timeout-minutes: 20
+        run: cargo test --verbose --locked --manifest-path src-tauri/Cargo.toml --lib
         env:
+          CARGO_TERM_COLOR: always
           CARGO_NET_RETRY: 5
           CARGO_HTTP_TIMEOUT: 120
 

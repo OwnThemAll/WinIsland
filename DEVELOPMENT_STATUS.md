@@ -10,6 +10,7 @@ Last reviewed: 2026-12-05
 - Pull request: [#4](https://github.com/OwnThemAll/WinIsland/pull/4), targeting `main`.
 - Repository visibility remains **private**.
 - PR #4 remains open and targets `main`; merge and publication are blocked on a successful current-head CI run, Windows device testing, license selection and maintainer review of the full history and diff.
+- Windows build run #366 on commit `f053d6e95404fb9fef5f4c6b4605831d7184c3b8` received a runner but remained active on `cargo test` without producing logs or artifacts. The next attempt adds a 20-minute step timeout and verbose Cargo output so a stalled test step is bounded and easier to diagnose.
 
 ## Latest verified Windows build
 
