@@ -5,8 +5,8 @@ import {
   StoppingCriteriaList
 } from "@huggingface/transformers";
 
-const workerSource = await readFile(new URL("../src/qwen.worker.ts", import.meta.url), "utf8");
-const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const workerSource = (await readFile(new URL("../src/qwen.worker.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+const appSource = (await readFile(new URL("../src/App.tsx", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const loadReturn = workerSource.indexOf('if (request.type === "load")');
 const overlapGuard = workerSource.indexOf("if (activeGeneration) {", loadReturn);
 const generationSetup = workerSource.indexOf("const messages = Array.isArray(request.messages)", loadReturn);

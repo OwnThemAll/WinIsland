@@ -11,6 +11,7 @@ Last reviewed: 2026-12-05
 - Repository visibility remains **private**.
 - PR #4 remains open and targets `main`; merge and publication are blocked on a successful current-head CI run, Windows device testing, license selection and maintainer review of the full history and diff.
 - Windows build run #366 on commit `f053d6e95404fb9fef5f4c6b4605831d7184c3b8` received a runner but remained active on `cargo test` without producing logs or artifacts. The next attempt adds a 20-minute step timeout and verbose Cargo output so a stalled test step is bounded and easier to diagnose.
+- Windows build #367 on commit `08fa1cd0fdc9a2938e6912b30b09bdbde026d333` passed all 16 Rust unit tests and `npm ci`; production build then stopped at `verify-qwen-stopping.mjs`. The multiline source assertion assumed LF-only checkout files, while the Windows worktree can use CRLF. The verifier now normalizes line endings before checking source structure.
 
 ## Latest verified Windows build
 
