@@ -17,31 +17,31 @@ This checklist is a release gate. It does not change repository visibility.
 
 ## Current automated validation
 
-- [x] Windows Build #369 passed on application commit `b5bfb574482123909dd6a2c11304ef510ebd3c95`.
+- [x] Windows Build #374 passed on PR commit `f43f116f21cc2d34b1cf962ef069448da4ff0fc9`.
 - [x] All 16 Rust unit tests passed in that run.
 - [x] Frontend production checks and TypeScript/Vite build passed.
 - [x] NSIS EXE and MSI installers were created, checked for non-empty output and uploaded.
-- [x] Secret history scan #175 completed successfully on the application candidate; no potential secret candidates were reported.
-- [x] Secret history scan #177 completed successfully on the documentation-preparation PR head.
-- [ ] Confirm the newest Windows build triggered by the latest PR changes is successful before merging.
+- [x] Secret history scan #181 completed successfully on the subsequent PR head; its log reported no potential secret candidates.
+- [ ] Confirm the newest Windows build and secret-history scan on the current PR head pass before merging.
 - [ ] Run a new full-history secret scan after any history rewrite and immediately before publication.
 - [ ] Complete manual review of every ref and commit. Automated secret scans do not identify every personal-data or copyright concern.
+- [x] Update GitHub Actions to Node 24-compatible action versions and use Node.js 24 for frontend CI.
 
-Build links: [Windows Build #369](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388001) · [Secret scan #175](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388031) · [Secret scan #177](https://github.com/OwnThemAll/WinIsland/actions/runs/47544677360)
+Build links: [Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930) · [Secret scan #181](https://github.com/OwnThemAll/WinIsland/actions/runs/47548451340)
 
-The uploaded installer artifact from Build #369 expires on **2026-12-19**. It is not a permanent GitHub Release.
+The uploaded installer artifact from Build #374 expires on **2026-12-19**. It is the last fully verified package before the small weather-attribution change. It is not a permanent GitHub Release.
 
 ## Blocking items
 
 ### 1. Commit metadata and history
 
-- [ ] Decide whether to remove the personal non-GitHub email address present in author/committer metadata on `main` and the feature branch.
+- [ ] Decide whether to remove personal non-GitHub email metadata found across the histories of all 10 active branch refs checked.
 - [ ] If rewriting, plan a coordinated rewrite of all affected refs (branches and tags), preserving intended source and confirming contributor consent where applicable.
 - [ ] Notify collaborators before force-updating refs; update open PRs and local clones after the rewrite.
 - [ ] Rerun the full-history secret scan after the rewrite.
-- [ ] Do not publish the current history until this decision is complete. The address itself is not repeated in this file.
+- [ ] Do not publish the current history until this decision is complete. Individual addresses are intentionally not repeated in this file.
 
-A history rewrite changes commit IDs, so it must not be started casually or while another person is pushing to the repository. No history rewrite has been performed.
+A history rewrite changes commit IDs, so it must not be started casually or while another person is pushing to the repository. No history rewrite has been performed. The successful secret-history scan does not remove or conceal email metadata.
 
 ### 2. License — selected
 

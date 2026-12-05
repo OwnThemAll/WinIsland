@@ -22,15 +22,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
+          package-manager-cache: false
 
       - name: Cache npm package data
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -43,7 +44,7 @@ jobs:
           toolchain: stable-x86_64-pc-windows-msvc
 
       - name: Cache Cargo registry data
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -90,7 +91,7 @@ jobs:
           $msi | ForEach-Object { if ($_.Length -le 0) { throw "Empty installer: $($_.FullName)" }; Write-Host "MSI: $($_.FullName) ($($_.Length) bytes)" }
 
       - name: Upload dependency lockfiles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: WinIsland-dependency-lockfiles
           path: |
@@ -100,7 +101,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Windows installers
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: WinIsland-Windows-x64
           path: |

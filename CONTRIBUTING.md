@@ -17,7 +17,7 @@ Do not post AudD tokens, access tokens, private keys, model cache contents or un
 
 Requirements:
 - Windows 10 or Windows 11 x64.
-- Node.js 20+ and npm.
+- Node.js 24+ and npm.
 - Stable Rust with the MSVC toolchain.
 - WebView2 Runtime.
 

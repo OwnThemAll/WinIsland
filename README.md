@@ -20,7 +20,7 @@ Feature availability depends on Windows permissions, connected services and devi
 
 ## Download the preview
 
-The latest verified Windows x64 build is [Windows Build #369](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388001). Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. The ZIP contains:
+The latest completed, fully verified Windows x64 build is [Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930). Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. This build passed all 16 Rust unit tests, frontend production checks, installer verification and artifact upload. The artifact is the last fully verified installer package; a later weather-attribution change is being revalidated on the current PR head. Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. The ZIP contains:
 
 - `WinIsland_0.2.8_x64-setup.exe` — NSIS installer.
 - `WinIsland_0.2.8_x64_en-US.msi` — MSI installer.
@@ -38,7 +38,7 @@ Users do **not** need Node.js or Rust installed to run the packaged application.
 
 ### Developing locally
 
-- Node.js 20 or newer and npm.
+- Node.js 24 or newer and npm.
 - Rust stable with the MSVC toolchain and Windows C++ build tools.
 - WebView2 Runtime.
 
@@ -82,9 +82,9 @@ Some features contact third-party services: the user-started track-recognition a
 
 ## CI and release status
 
-[Windows Build #369](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388001) passed on the current 0.2.8 candidate. The workflow ran all 16 Rust unit tests, installed locked frontend dependencies, built the production app, packaged the NSIS EXE and MSI, verified both outputs and uploaded the artifact.
+[Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930) passed on the preceding 0.2.8 candidate (16 Rust unit tests, frontend production checks, Tauri packaging, EXE/MSI verification and artifact upload). The workflow ran all 16 Rust unit tests, installed locked frontend dependencies, built the production app, packaged the NSIS EXE and MSI, verified both outputs and uploaded the artifact.
 
-[Secret history scan #175](https://github.com/OwnThemAll/WinIsland/actions/runs/47538388031) also passed. CI and automated secret scanning do not replace manual review of commit metadata, privacy-sensitive content or Windows runtime behavior. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [PUBLIC_RELEASE_CHECKLIST.md](PUBLIC_RELEASE_CHECKLIST.md).
+[Secret history scan #181](https://github.com/OwnThemAll/WinIsland/actions/runs/47548451340) also passed on the subsequent PR head with no potential secret candidates reported. CI and automated secret scanning do not replace manual review of commit metadata, privacy-sensitive content or Windows runtime behavior. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [PUBLIC_RELEASE_CHECKLIST.md](PUBLIC_RELEASE_CHECKLIST.md).
 
 ## Project structure
 
