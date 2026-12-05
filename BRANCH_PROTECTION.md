@@ -1,45 +1,50 @@
 # Protecting the main branch
 
-Configure protection for **`main`** before merging the candidate or changing repository visibility. Feature branches should remain available for pull requests; the primary release gate belongs on `main`.
+This document records the repository owner's current GitHub Ruleset configuration and the remaining verification steps.
 
-## Recommended GitHub ruleset
+## Current configuration
 
-In GitHub, open:
+On **2026-12-05**, the repository owner saved the following ruleset in **Settings → Rules → Rulesets**:
 
-**Repository → Settings → Rules → Rulesets → New ruleset → New branch ruleset**
+| Setting | Current value |
+| --- | --- |
+| Ruleset name | `Main Branch Protection` |
+| Enforcement status | Active |
+| Target | Default branch (`main`) |
+| Bypass list | Empty |
+| Restrict deletions | Enabled |
+| Require a pull request before merging | Enabled |
+| Block force pushes | Enabled |
+| Required status checks | Not enabled |
+| Other advanced rules | Not enabled |
 
-Use these settings:
+The ruleset page confirmed that it applies to one target, `main`. The current configuration does not require signed commits, linear history, deployment success, code scanning, code quality or code coverage.
 
-1. **Ruleset name:** `protect-main`.
-2. **Enforcement status:** Active.
-3. **Target branches:** include the default branch `main`.
-4. **Bypass list:** leave empty unless a specific automation requirement is documented. Avoid adding the repository owner as a bypass actor if the rule should apply to routine owner pushes too.
-5. Enable **Require a pull request before merging**. For a solo-maintained repository, start with zero required approvals so the owner is not blocked from merging their own PR. Consider one approval when another trusted maintainer is available.
-6. Enable **Require status checks to pass** and select these checks after GitHub has detected them on a recent PR:
-   - `Build WinIsland (Windows x64)`
-   - `Scan all Git refs and history`
-7. Enable **Require conversation resolution**.
-8. Enable **Block force pushes** and **Restrict deletions**.
-9. Do not require signed commits or linear history unless the project deliberately adopts those workflows.
+## Important private-repository limitation
 
-If using classic branch protection instead, open **Settings → Branches → Add branch protection rule**, set the pattern to `main`, then configure equivalent pull-request, status-check, conversation-resolution and force-push/deletion options.
+When the ruleset was saved, GitHub displayed this warning:
 
-## Why these checks
+> Your rulesets won't be enforced on this private repository until you move to GitHub Team organization account.
 
-- The Windows build runs Rust unit tests, locked npm install, frontend production checks and creates/verifies the x64 EXE and MSI.
-- The secret-history scan checks repository history for potential secret candidates.
-- Both checks matter: successful compilation does not replace secret scanning, and secret scanning does not replace a real Windows build.
+The GitHub API also refused to read the private repository's ruleset configuration with a plan-related 403 response. Therefore, **Active means the ruleset is saved and switched on in the UI; it does not mean GitHub is currently enforcing it on this private repository under the present plan**.
 
-The current workflow job names are the check names to look for. GitHub may display a workflow/job combination; choose the corresponding required checks shown on a recent PR.
+Do not rely on this ruleset to block direct pushes, force pushes or deletion while that warning remains. Enforcement must be verified after moving to an eligible plan or making the repository public.
 
-## Verification after saving
+## Recommended next step: require CI checks
 
-- Open a test PR targeting `main` and confirm both status checks appear.
-- Confirm GitHub blocks merging while a required check is failing or pending.
-- Confirm direct pushes and force pushes to `main` are rejected.
-- Confirm the repository owner can still administer the repository and recover from a misconfiguration.
-- Record the active ruleset in the release checklist.
+The current Windows build job is named **Build WinIsland (Windows x64)**, and the secret-history scan job is named **Scan all Git refs and history**.
 
-## Current status
+After these jobs have passed on the candidate PR and GitHub offers them in the status-check selector, consider editing the ruleset and enabling **Require status checks to pass** for both jobs. Do not select similarly named stale checks. The current ruleset does not require either check yet.
 
-The connected GitHub integration can inspect repository branches but does not expose a branch-protection/ruleset creation action. The branch listing last checked showed no protected branches. This document is the exact setup guide; the enforcement itself still needs to be activated in the repository Settings UI by an administrator.
+For a solo-maintained repository, zero required approvals is a practical starting point: pull requests remain required, but the owner is not blocked waiting for a second reviewer. Add an approval requirement later if another trusted maintainer becomes available.
+
+## Verification after enforcement becomes available
+
+1. Confirm the ruleset still targets only the default branch, `main`.
+2. Confirm the status is Active and the bypass list remains empty.
+3. Open a test pull request and verify that the expected Windows build and secret-history checks appear.
+4. Verify that a failing or pending required check blocks merging once those checks have been configured.
+5. Verify that direct pushes, force pushes and deletion of `main` are rejected by GitHub.
+6. Re-check the ruleset after any repository visibility or plan change.
+
+Keep `main` as the default/release branch. Continue doing development in feature branches and merging reviewed pull requests into `main`.
