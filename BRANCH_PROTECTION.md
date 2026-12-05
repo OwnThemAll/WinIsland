@@ -1,12 +1,12 @@
 # Protecting the main branch
 
-This document records the repository owner's current GitHub Ruleset configuration and the remaining verification steps.
+This document records the repository owner's saved GitHub Ruleset and the settings that must be checked after publication.
 
-## Current configuration
+## Saved configuration
 
 On **2026-12-05**, the repository owner saved the following ruleset in **Settings → Rules → Rulesets**:
 
-| Setting | Current value |
+| Setting | Saved value |
 | --- | --- |
 | Ruleset name | `Main Branch Protection` |
 | Enforcement status | Active |
@@ -16,35 +16,34 @@ On **2026-12-05**, the repository owner saved the following ruleset in **Setting
 | Require a pull request before merging | Enabled |
 | Block force pushes | Enabled |
 | Required status checks | Not enabled |
-| Other advanced rules | Not enabled |
 
-The ruleset page confirmed that it applies to one target, `main`. The current configuration does not require signed commits, linear history, deployment success, code scanning, code quality or code coverage.
+The ruleset page confirmed that it applies to one target, `main`.
 
-## Important private-repository limitation
+## Current limitations
 
-When the ruleset was saved, GitHub displayed this warning:
+When the ruleset was saved, GitHub warned:
 
 > Your rulesets won't be enforced on this private repository until you move to GitHub Team organization account.
 
-The GitHub API also refused to read the private repository's ruleset configuration with a plan-related 403 response. Therefore, **Active means the ruleset is saved and switched on in the UI; it does not mean GitHub is currently enforcing it on this private repository under the present plan**.
+The GitHub API also refused to read the private repository's ruleset configuration with a plan-related 403 response. **Active in the UI therefore did not mean the ruleset was enforced on this private repository.**
 
-Do not rely on this ruleset to block direct pushes, force pushes or deletion while that warning remains. Enforcement must be verified after moving to an eligible plan or making the repository public.
+GitHub's repository-visibility documentation states that changing a repository from private to public disables all push rulesets. After changing visibility, inspect **Settings → Rules → Rulesets** and re-enable `Main Branch Protection` if it is disabled.
 
-## Recommended next step: require CI checks
+## Compatibility with Pull Requests being disabled
 
-The current Windows build job is named **Build WinIsland (Windows x64)**, and the secret-history scan job is named **Scan all Git refs and history**.
+The repository owner has disabled the GitHub **Pull Requests** feature. GitHub hides existing pull requests and prevents new ones while this feature is disabled; if it is enabled again, previous pull requests become visible again.
 
-After these jobs have passed on the candidate PR and GitHub offers them in the status-check selector, consider editing the ruleset and enabling **Require status checks to pass** for both jobs. Do not select similarly named stale checks. The current ruleset does not require either check yet.
+Because Pull Requests are disabled, the saved rule **Require a pull request before merging** is not compatible with normal direct updates to `main`. If keeping Pull Requests disabled, turn off that one requirement before enforcing the ruleset. Keep **Restrict deletions** and **Block force pushes** enabled, and consider adding required status checks after they pass on `main`.
 
-For a solo-maintained repository, zero required approvals is a practical starting point: pull requests remain required, but the owner is not blocked waiting for a second reviewer. Add an approval requirement later if another trusted maintainer becomes available.
+If the repository owner later re-enables Pull Requests, previous PRs will reappear. Only then consider restoring **Require a pull request before merging**.
 
-## Verification after enforcement becomes available
+## Verification after public visibility is enabled
 
-1. Confirm the ruleset still targets only the default branch, `main`.
-2. Confirm the status is Active and the bypass list remains empty.
-3. Open a test pull request and verify that the expected Windows build and secret-history checks appear.
-4. Verify that a failing or pending required check blocks merging once those checks have been configured.
-5. Verify that direct pushes, force pushes and deletion of `main` are rejected by GitHub.
+1. Confirm `Main Branch Protection` is enabled and targets only `main`.
+2. Confirm the bypass list remains empty.
+3. Confirm deletion and force-push restrictions are active.
+4. Confirm status checks refer to the current Windows build and full-history scan workflows.
+5. Do not require PR-based merging while the Pull Requests feature remains disabled.
 6. Re-check the ruleset after any repository visibility or plan change.
 
-Keep `main` as the default/release branch. Continue doing development in feature branches and merging reviewed pull requests into `main`.
+Keep `main` as the default/release branch. All branch refs will be visible when the repository is public, so review the remaining branches before publishing.

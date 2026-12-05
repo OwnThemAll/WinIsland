@@ -2,7 +2,7 @@
 
 WinIsland is a Windows desktop companion built with **Tauri 2, Rust, React and TypeScript**. It provides a compact, always-on-top island with media controls, quick tools and system information.
 
-> **Preview build: 0.2.8.** The current source was packaged successfully by Windows CI on December 5, 2026. The maintainer reports that the 0.2.8 build was tested on Windows 10 and Windows 11 and worked without errors. This is still a preview rather than a stable release.
+> **Preview build: 0.2.8.** The current source was packaged successfully by Windows CI. The maintainer reports that the 0.2.8 build was tested on Windows 10 and Windows 11 and worked without errors. This is still a preview rather than a stable release.
 
 ## Features
 
@@ -20,12 +20,14 @@ Feature availability depends on Windows permissions, connected services and devi
 
 ## Download the preview
 
-The latest completed, fully verified Windows x64 build is [Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930). Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. This build passed all 16 Rust unit tests, frontend production checks, installer verification and artifact upload. The artifact is the last fully verified installer package; a later weather-attribution change is being revalidated on the current PR head. Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. The ZIP contains:
+The latest fully verified Windows x64 package is available from [Windows Build #376](https://github.com/OwnThemAll/WinIsland/actions/runs/47548804741). Open the run, scroll to **Artifacts**, and download **WinIsland-Windows-x64**. It contains:
 
 - `WinIsland_0.2.8_x64-setup.exe` — NSIS installer.
 - `WinIsland_0.2.8_x64_en-US.msi` — MSI installer.
 
-GitHub Actions artifacts expire, so this workflow artifact is temporary rather than a permanent release download. A tagged GitHub Release will be created only after the remaining publication and Windows runtime checks are complete.
+Build #376 passed all 16 Rust unit tests, frontend production checks, installer verification and artifact upload. It used the same source tree as the rewritten candidate. [Windows Build #379](https://github.com/OwnThemAll/WinIsland/actions/runs/47554590066) is the post-rewrite packaging run; check its final result for a newer artifact.
+
+GitHub Actions artifacts expire, so this workflow artifact is temporary rather than a permanent release download. A tagged GitHub Release will be created only after the remaining publication and runtime checks are complete.
 
 ## Requirements
 
@@ -80,21 +82,8 @@ WinIsland has no project-operated account or cloud sync. Notes, chat history, pr
 
 Some features contact third-party services: the user-started track-recognition audio sample is sent to AudD; weather place searches and forecast coordinates are sent to Open-Meteo; model assets are downloaded from Hugging Face. See [PRIVACY.md](PRIVACY.md) for the implementation-level data-flow summary.
 
-## CI and release status
+## Contribution channel, security and licensing
 
-[Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930) passed on the preceding 0.2.8 candidate (16 Rust unit tests, frontend production checks, Tauri packaging, EXE/MSI verification and artifact upload). The workflow ran all 16 Rust unit tests, installed locked frontend dependencies, built the production app, packaged the NSIS EXE and MSI, verified both outputs and uploaded the artifact.
-
-[Secret history scan #181](https://github.com/OwnThemAll/WinIsland/actions/runs/47548451340) also passed on the subsequent PR head with no potential secret candidates reported. CI and automated secret scanning do not replace manual review of commit metadata, privacy-sensitive content or Windows runtime behavior. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [PUBLIC_RELEASE_CHECKLIST.md](PUBLIC_RELEASE_CHECKLIST.md).
-
-## Project structure
-
-- `src/` — React interface and Qwen Worker.
-- `src-tauri/` — Tauri configuration, Rust commands and Windows integrations.
-- `scripts/` — production regression checks and asset verification.
-- `.github/workflows/` — Windows build and secret-history scan.
-
-## Contributing, security and licensing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull-request guidance, [SECURITY.md](SECURITY.md) for vulnerability reporting and [PRIVACY.md](PRIVACY.md) for data flows.
+The GitHub Issues feature is enabled for bug reports and feature requests. The Pull Requests feature is currently disabled in repository settings, so pull requests cannot be viewed or opened while it remains disabled. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance, [SECURITY.md](SECURITY.md) for vulnerability reporting and [PRIVACY.md](PRIVACY.md) for data flows.
 
 WinIsland is licensed under the **MIT License**. See [LICENSE](LICENSE). The license applies to the project code and project-owned materials; third-party dependencies and assets remain subject to their own licenses and terms.

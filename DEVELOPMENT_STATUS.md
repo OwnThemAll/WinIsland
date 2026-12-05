@@ -6,38 +6,37 @@ Last reviewed: **2026-12-05**
 
 - Application version: **0.2.8** (Windows x64 preview).
 - Stack: Tauri 2, Rust, React and TypeScript.
-- Source branch: `feature/eight-tab-island`.
-- Pull request: [#4 — WinIsland redesign](https://github.com/OwnThemAll/WinIsland/pull/4).
-- Default branch: `main`.
-- Repository visibility: **private**.
-- PR #4 is open, targets `main`, and has not been merged.
+- Verified release-candidate branch: `feature/eight-tab-island`.
+- Candidate commit after metadata cleanup: `eff4959b680c5c8b668519ed5e1295af3108b35c`.
+- Default/release branch: `main`. Fast-forward it to the verified candidate before changing repository visibility to Public.
+- Repository visibility: **private** at the time of this review.
+- GitHub Pull Requests feature: **disabled**. GitHub hides all existing pull requests and prevents new ones while this feature is disabled. Re-enabling it makes the previous pull requests visible again. The Issues feature remains enabled.
 
 ## Automated validation
 
-### Windows Build #374 — passed
+### Windows Build #376 — passed
 
-[Open Windows Build #374](https://github.com/OwnThemAll/WinIsland/actions/runs/47545936930)
+[Open Windows Build #376](https://github.com/OwnThemAll/WinIsland/actions/runs/47548804741)
 
 - All **16 Rust unit tests** passed.
 - Locked frontend dependencies installed with `npm ci`.
 - Production frontend build and source-level regression checks passed.
 - Tauri produced both Windows x64 installers: NSIS EXE and MSI.
 - The workflow verified both installer outputs and uploaded `WinIsland-Windows-x64`.
-- The uploaded workflow artifact expires on **2026-12-19**.
+- This run used the same Git tree as the rewritten candidate commit `eff4959b680c5c8b668519ed5e1295af3108b35c`; the later change was to Git metadata, not application files.
 
-### Secret history scan #181 — passed
+### Windows Build #379 — post-rewrite verification
 
-[Open Secret history scan #181](https://github.com/OwnThemAll/WinIsland/actions/runs/47548451340)
+[Open Windows Build #379](https://github.com/OwnThemAll/WinIsland/actions/runs/47554590066)
 
-- The TruffleHog workflow completed successfully on the PR head before the current CI action-version update.
-- The workflow log explicitly reported no potential secret candidates in the scanned Git history and refs.
-- This scan does not identify personal email addresses in Git commit metadata; those are tracked separately in the publication gates below.
+- The run is on the rewritten candidate commit.
+- Rust unit tests completed successfully.
+- Locked dependency checks and frontend dependency installation completed successfully.
+- The Windows EXE/MSI packaging step was still running at the last inspection. Verify the final run conclusion and both installer uploads before treating this as a completed package.
 
-### Current-head validation
+### Secret history scan
 
-The current branch adds Open-Meteo attribution links and clarifies external-service terms. CI is being refreshed to use Node 24-compatible GitHub Actions and Node.js 24 for the frontend build. The newest Windows build and full-history scan on the resulting branch head must both pass before PR #4 is merged.
-
-The last completed Windows package is Build #374; it predates the small weather-attribution update and should be treated as the last verified installer, not as a package containing that UI change.
+The successful scan #182 ran before the history rewrite. Run a fresh full-history scan after the candidate is advanced to `main`; the earlier automatic scan on the rewritten PR ref required approval because the branch history had been rewritten.
 
 These checks validate source compilation, automated tests and installer packaging. They do **not** prove that every feature works on a user's Windows device.
 
@@ -66,12 +65,13 @@ These checks validate source compilation, automated tests and installer packagin
 ## Publication and release gates
 
 1. [x] **Windows runtime testing:** the maintainer confirms that the 0.2.8 build was tested on Windows 10 and Windows 11 and worked without errors. No detailed per-feature test log was added to the repository.
-2. **Commit identity review:** personal non-GitHub email metadata appears throughout the histories on all 10 active branch refs checked. This is separate from the secret scan, which does not report ordinary email metadata as a secret. Do not publish until the owner decides whether to rewrite all affected refs. A rewrite changes commit SHAs and affects every open PR and branch. No history rewrite has been performed.
-3. [x] **License selected:** MIT has been selected by the repository owner and added to `LICENSE` on this feature branch. Before publication, confirm that all project-owned files and assets are eligible for MIT licensing; third-party dependencies/assets keep their own terms.
-4. **Branch rules configured:** the owner saved the `Main Branch Protection` ruleset with status **Active**, target set to the default branch `main`, an empty bypass list, and these options enabled: **Restrict deletions**, **Require a pull request before merging**, and **Block force pushes**. GitHub displays a warning that rulesets will not be enforced on this private repository until it is moved to a GitHub Team organization account. Required status checks are not currently enabled. See [BRANCH_PROTECTION.md](BRANCH_PROTECTION.md).
-5. [x] **Older pull requests:** PRs #1, #2, #3 and #6 were reviewed against the current candidate and closed as superseded. Their source branches remain intact as historical references; no branch was deleted.
-6. **CI maintenance:** workflows have been updated to Node 24-compatible action versions and Node.js 24 for project builds. Confirm the new current-head CI run passes.
-7. **Final public review:** manually inspect all refs, commit history, release assets, issue templates, privacy text, documentation and repository settings.
-8. **Release:** merge only the reviewed candidate, rerun current-main checks, and create a tagged release only from the commit that passed CI and device testing.
+2. [x] **Commit identity review:** all ten active branch refs were rewritten atomically. The 1,143 owner-authored/committed Proton-domain metadata entries were changed to `314487577+OwnThemAll@users.noreply.github.com`; GitHub-generated identities were preserved. The post-rewrite check found no remaining Proton-domain author/committer emails. Branch trees were checked for unexpected changes.
+3. [x] **License selected:** MIT has been selected by the repository owner and added to `LICENSE`. Before publication, confirm that all project-owned files and assets are eligible for MIT licensing; third-party dependencies/assets keep their own terms.
+4. **Pull request visibility:** Pull Requests are disabled at repository level to hide all PRs while the repository is made public. Keep this setting disabled if old PRs must remain hidden; enabling it restores the prior PRs.
+5. **Branch rules:** the owner saved the `Main Branch Protection` ruleset. GitHub warned that it was not enforced on the private repository under the current plan. GitHub also documents that changing a repository from private to public disables all push rulesets. Check and re-enable the ruleset after the visibility change. With Pull Requests disabled, do not enable a rule that requires PRs unless the feature is intentionally re-enabled.
+6. **Main branch:** fast-forward `main` to the verified candidate before public visibility is changed.
+7. **Post-rewrite CI:** run Windows build and full-history secret scan on the updated `main`.
+8. **Public branch review:** all ten branch refs become visible when the repository is public. Review their contents and delete obsolete branches only after deciding they are no longer needed.
+9. **Release:** create a tagged stable release only after final CI, device testing, third-party notices and license-rights review.
 
-No merge, tag or visibility change has been performed as part of this review.
+No repository visibility change or stable release tag has been performed by this review.
