@@ -7,8 +7,8 @@ Last reviewed: **2026-12-05**
 - Application version: **0.2.8** (Windows x64 preview).
 - Stack: Tauri 2, Rust, React and TypeScript.
 - Verified release-candidate branch: `feature/eight-tab-island`.
-- Candidate commit after metadata cleanup: `eff4959b680c5c8b668519ed5e1295af3108b35c`.
-- Default/release branch: `main`. Fast-forward it to the verified candidate before changing repository visibility to Public.
+- Candidate commit after metadata cleanup and fast-forward to `main`: the current tip of `main` and `feature/eight-tab-island`.
+- Default/release branch: `main`. It has been fast-forwarded to the verified candidate; the candidate is now on the default branch.
 - Repository visibility: **private** at the time of this review.
 - GitHub Pull Requests feature: **disabled**. GitHub hides all existing pull requests and prevents new ones while this feature is disabled. Re-enabling it makes the previous pull requests visible again. The Issues feature remains enabled.
 
@@ -34,9 +34,13 @@ Last reviewed: **2026-12-05**
 - Locked dependency checks and frontend dependency installation completed successfully.
 - The Windows EXE/MSI packaging step was still running at the last inspection. Verify the final run conclusion and both installer uploads before treating this as a completed package.
 
-### Secret history scan
+### Secret history scan #187 — passed after the history rewrite
 
-The successful scan #182 ran before the history rewrite. Run a fresh full-history scan after the candidate is advanced to `main`; the earlier automatic scan on the rewritten PR ref required approval because the branch history had been rewritten.
+[Open Secret history scan #187](https://github.com/OwnThemAll/WinIsland/actions/runs/47555968905)
+
+- The scan ran on the fast-forwarded `main` commit after the metadata rewrite.
+- The workflow log explicitly reported no potential secret candidates in the scanned Git history and refs.
+- Repeat the scan on the final `main` commit after any later history or source changes.
 
 These checks validate source compilation, automated tests and installer packaging. They do **not** prove that every feature works on a user's Windows device.
 
@@ -69,8 +73,8 @@ These checks validate source compilation, automated tests and installer packagin
 3. [x] **License selected:** MIT has been selected by the repository owner and added to `LICENSE`. Before publication, confirm that all project-owned files and assets are eligible for MIT licensing; third-party dependencies/assets keep their own terms.
 4. **Pull request visibility:** Pull Requests are disabled at repository level to hide all PRs while the repository is made public. Keep this setting disabled if old PRs must remain hidden; enabling it restores the prior PRs.
 5. **Branch rules:** the owner saved the `Main Branch Protection` ruleset. GitHub warned that it was not enforced on the private repository under the current plan. GitHub also documents that changing a repository from private to public disables all push rulesets. Check and re-enable the ruleset after the visibility change. With Pull Requests disabled, do not enable a rule that requires PRs unless the feature is intentionally re-enabled.
-6. **Main branch:** fast-forward `main` to the verified candidate before public visibility is changed.
-7. **Post-rewrite CI:** run Windows build and full-history secret scan on the updated `main`.
+6. [x] **Main branch:** `main` has been fast-forwarded to the reviewed candidate.
+7. **Post-rewrite CI:** the full-history scan passed on `main`; the current Windows build must finish successfully on the final `main` commit.
 8. **Public branch review:** all ten branch refs become visible when the repository is public. Review their contents and delete obsolete branches only after deciding they are no longer needed.
 9. **Release:** create a tagged stable release only after final CI, device testing, third-party notices and license-rights review.
 

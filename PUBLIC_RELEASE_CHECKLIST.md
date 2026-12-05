@@ -12,7 +12,7 @@ This checklist records the publication gates. It does not itself change reposito
 - [x] Release candidate is WinIsland 0.2.8 on `feature/eight-tab-island` at commit `eff4959b680c5c8b668519ed5e1295af3108b35c`.
 - [x] The GitHub Pull Requests feature has been disabled. While disabled, GitHub hides existing PRs and prevents new ones; re-enabling the feature makes previous PRs visible again.
 - [x] GitHub Issues remain enabled.
-- [ ] Fast-forward `main` to the verified candidate before public visibility is changed.
+- [x] `main` has been fast-forwarded to the reviewed 0.2.8 candidate.
 - [x] README, contributing guidance, security policy, issue templates and Dependabot configuration exist on the candidate branch.
 - [x] npm and Cargo lockfiles are committed and CI uses locked dependency installation.
 
@@ -21,11 +21,11 @@ This checklist records the publication gates. It does not itself change reposito
 - [x] Windows Build #376 passed on the same Git tree as the rewritten candidate. All 16 Rust tests, frontend production checks, installer packaging, installer verification and artifact upload succeeded.
 - [ ] Windows Build #379 on rewritten candidate commit `eff4959b680c5c8b668519ed5e1295af3108b35c` must complete successfully and upload both installers.
 - [x] Secret history scan #182 passed before the metadata rewrite.
-- [ ] Run a fresh full-history secret scan on the final `main` commit after the fast-forward.
-- [ ] Confirm the current-main Windows build and secret-history scan pass before changing visibility.
+- [x] Secret history scan #187 passed on the rewritten, fast-forwarded `main` commit with no potential secret candidates.
+- [ ] Confirm the current-main Windows build passes on the final documentation/source commit before changing visibility.
 - [ ] Complete manual review of all ten branch refs, Actions history/logs, issue templates, third-party notices and repository settings.
 
-Build links: [Windows Build #376](https://github.com/OwnThemAll/WinIsland/actions/runs/47548804741) · [Windows Build #379](https://github.com/OwnThemAll/WinIsland/actions/runs/47554590066) · [Secret scan #182](https://github.com/OwnThemAll/WinIsland/actions/runs/47548804800)
+Build links: [Windows Build #376](https://github.com/OwnThemAll/WinIsland/actions/runs/47548804741) · [Secret history scan #187](https://github.com/OwnThemAll/WinIsland/actions/runs/47555968905)
 
 The temporary installer artifact from Build #374 expires on **2026-12-19**. Build #376 is the last fully verified installer package for the latest source tree before the metadata-only rewrite. Build #379 re-tests the rewritten candidate.
 
@@ -92,12 +92,13 @@ The Windows testing item is marked complete based on the maintainer's report; CI
 
 - [x] Active branch commit metadata cleaned.
 - [x] Pull Requests feature disabled.
-- [ ] Main contains the reviewed and tested candidate.
-- [ ] Current-main Windows CI and full-history secret scan pass.
+- [x] Main contains the reviewed 0.2.8 candidate.
+- [x] Full-history secret scan #187 passed on current main.
+- [ ] Current-main Windows build completes successfully on the final commit.
 - [ ] MIT rights review is complete.
 - [ ] Branch protection is re-enabled and verified with settings compatible with Pull Requests being disabled.
 - [ ] All ten branches and Actions history/logs have been reviewed for publication.
-- [ ] Maintainer explicitly confirms that the repository is ready to become public.
+- [ ] Review the last ten active branches and Actions history/logs; then the maintainer can change visibility in GitHub Settings.
 - [ ] Only then change repository visibility in GitHub Settings → General → Danger Zone → Change visibility.
 
 **Do not make the repository public while any release gate above remains unresolved.**
