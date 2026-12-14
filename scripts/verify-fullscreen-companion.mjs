@@ -15,10 +15,17 @@ assert.match(native, /fn set_companion_overlay/);
 assert.match(native, /"companion-overlay"/);
 assert.match(native, /set_companion_overlay/);
 assert.match(native, /fn get_companion_monitor_bounds/);
+assert.match(native, /PhysicalSize::new\(monitor_size\.width, monitor_size\.height\)/, "the pet visual window must cover the whole monitor");
+assert.match(native, /overlay\.set_ignore_cursor_events\(true\)/, "the full-screen visual layer must pass desktop clicks through");
+assert.match(native, /"companion-control"/, "a separate compact window must capture drag input");
+assert.match(app, /function FullscreenCatControl\(\)/);
+assert.match(app, /emitTo\("companion-overlay", "winisland-companion-position"/);
+assert.match(app, /emitTo\("companion-control", "winisland-companion-position"/);
 assert.match(app, /invoke<CompanionMonitorBounds>\("get_companion_monitor_bounds"\)/);
 assert.doesNotMatch(app, /windowHandle\.currentMonitor\(\)/, "monitor discovery must use the typed native command");
 assert.match(css, /\.companion-overlay-shell/);
 assert.match(css, /@keyframes companion-tail-sway/);
-assert.ok(capability.windows.includes("companion-overlay"), "the companion window must have its own Tauri capability");
+assert.ok(capability.windows.includes("companion-overlay"), "the full-screen visual window must have its own Tauri capability");
+assert.ok(capability.windows.includes("companion-control"), "the drag surface must have its own Tauri capability");
 
 console.log("Fullscreen desktop companion wiring verified.");
