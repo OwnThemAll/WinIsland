@@ -415,6 +415,10 @@ fn set_companion_overlay(
         .map_err(|error| format!("Не удалось передать настройки области котика: {error}"))?;
     control.show().map_err(|error| format!("Не удалось показать область перемещения котика: {error}"))?;
 
+    // The drag surface is shown after the island; raise the island again so
+    // neither transparent pet window can sit in front of its controls.
+    let _ = main.set_always_on_top(true);
+
     Ok(())
 }
 
