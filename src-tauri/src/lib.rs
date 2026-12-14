@@ -369,6 +369,36 @@ fn set_companion_overlay(
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct CompanionMonitorBounds {
+    left: i64,
+    top: i64,
+    right: i64,
+    bottom: i64,
+    scale_factor: f64,
+}
+
+#[tauri::command]
+fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonitorBounds, String> {
+    let window = app.get_webview_window("companion-overlay")
+        .ok_or_else(|| "Окно большого котика ещё не создано.".to_string())?;
+    let monitor = window.current_monitor()
+        .map_err(|error| format!("Не удалось определить монитор котика: {error}"))?
+        .or(window.primary_monitor()
+            .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
+        .ok_or_else(|| "Не найден монитор для котика.".to_string())?;
+    let position = monitor.position();
+    let size = monitor.size();
+    Ok(CompanionMonitorBounds {
+        left: i64::from(position.x),
+        top: i64::from(position.y),
+        right: i64::from(position.x) + i64::from(size.width),
+        bottom: i64::from(position.y) + i64::from(size.height),
+        scale_factor: monitor.scale_factor(),
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ScreenCapture {
     data_url: String,
     width: u32,
@@ -768,7 +798,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, get_companion_monitor_bounds, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
