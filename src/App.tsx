@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
@@ -235,10 +235,10 @@ function FullscreenCatOverlay() {
   const [color, setColor] = useState(/^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : "#d88b4f");
   const [mood, setMood] = useState<"walk" | "idle" | "drag">("idle");
   const [direction, setDirection] = useState(1);
-  const windowHandle = useMemo(() => getCurrentWindow(), []);
+  const [petPosition, setPetPosition] = useState({ x: 0, y: 0 });
   const positionRef = useRef({ x: 0, y: 0 });
   const boundsRef = useRef({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, scale: 1 });
-  const dragStartRef = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null);
+  const targetRef = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef(false);
   const directionRef = useRef(1);
 
@@ -246,109 +246,150 @@ function FullscreenCatOverlay() {
     let active = true;
     let animationFrame = 0;
     let lastFrame = 0;
-    let lastNativeMove = 0;
-    let lastPersist = 0;
+    let lastUiUpdate = 0;
+    let lastControlSync = 0;
     let pauseUntil = 0;
-    let movePending = false;
     const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
-    const storePosition = () => {
-      try {
-        writeStored("winisland.companionPosition", JSON.stringify({
-          x: Math.round(positionRef.current.x),
-          y: Math.round(positionRef.current.y)
-        }));
-      } catch { /* Position persistence is optional. */ }
-    };
-    const refreshBounds = async () => {
+    const catWidth = size;
+    const catHeight = size * (140 / 180);
+
+    const readBounds = async () => {
       const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
       const scale = monitor.scaleFactor || 1;
-      const logicalWidth = Math.ceil(size * 1.28 + 34);
-      const logicalHeight = Math.ceil(size * 1.08 + 34);
       boundsRef.current = {
         left: monitor.left,
         top: monitor.top,
         right: monitor.right,
         bottom: monitor.bottom,
-        width: logicalWidth * scale,
-        height: logicalHeight * scale,
+        width: (monitor.right - monitor.left) / scale,
+        height: (monitor.bottom - monitor.top) / scale,
         scale
       };
-      return true;
     };
-    const moveNativeWindow = () => {
-      if (movePending || !active) return;
-      movePending = true;
-      void windowHandle.setPosition(new PhysicalPosition(
-        Math.round(positionRef.current.x),
-        Math.round(positionRef.current.y)
-      )).catch(() => {}).finally(() => { movePending = false; });
+    const clampPosition = (x: number, y: number) => {
+      const bounds = boundsRef.current;
+      return {
+        x: clamp(x, 8, Math.max(8, bounds.width - catWidth - 8)),
+        y: clamp(y, 8, Math.max(8, bounds.height - catHeight - 8))
+      };
+    };
+    const chooseTarget = () => {
+      const bounds = boundsRef.current;
+      const maxX = Math.max(12, bounds.width - catWidth - 12);
+      const maxY = Math.max(12, bounds.height - catHeight - 12);
+      targetRef.current = {
+        x: 12 + Math.random() * Math.max(1, maxX - 12),
+        y: 12 + Math.random() * Math.max(1, maxY - 12)
+      };
+    };
+    const initialise = async () => {
+      try {
+        await readBounds();
+        if (!active) return;
+        const bounds = boundsRef.current;
+        let saved: { x?: number; y?: number } | null = null;
+        try { saved = JSON.parse(readStored("winisland.companionPosition") || "null"); }
+        catch { saved = null; }
+        const defaultX = bounds.width - catWidth - 34;
+        const defaultY = bounds.height - catHeight - 74;
+        const initial = clampPosition(
+          typeof saved?.x === "number" && Number.isFinite(saved.x) ? (saved.x - bounds.left) / bounds.scale : defaultX,
+          typeof saved?.y === "number" && Number.isFinite(saved.y) ? (saved.y - bounds.top) / bounds.scale : defaultY
+        );
+        positionRef.current = initial;
+        setPetPosition(initial);
+        chooseTarget();
+        animationFrame = window.requestAnimationFrame(tick);
+      } catch {
+        // Keep the transparent full-screen layer alive if monitor metadata is temporarily unavailable.
+      }
     };
     const tick = (timestamp: number) => {
       if (!active) return;
       const bounds = boundsRef.current;
       const elapsed = lastFrame ? Math.min(0.06, (timestamp - lastFrame) / 1000) : 0.016;
       lastFrame = timestamp;
-      if (!draggingRef.current && bounds.right > bounds.left) {
-        if (timestamp >= pauseUntil) {
-          const minX = bounds.left + 8 * bounds.scale;
-          const maxX = bounds.right - bounds.width - 8 * bounds.scale;
-          const nextX = positionRef.current.x + directionRef.current * 42 * bounds.scale * elapsed;
-          if (nextX <= minX || nextX >= maxX) {
-            positionRef.current.x = clamp(nextX, minX, maxX);
-            directionRef.current *= -1;
-            setDirection(directionRef.current);
+
+      if (!draggingRef.current && bounds.width > 0 && bounds.height > 0) {
+        if (timestamp < pauseUntil) {
+          setMood("idle");
+        } else {
+          if (!targetRef.current) chooseTarget();
+          const target = targetRef.current!;
+          const current = positionRef.current;
+          const dx = target.x - current.x;
+          const dy = target.y - current.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 3) {
+            targetRef.current = null;
+            pauseUntil = timestamp + 900 + Math.random() * 1700;
             setMood("idle");
-            pauseUntil = timestamp + 1450;
           } else {
-            positionRef.current.x = nextX;
+            const step = Math.min(distance, 64 * elapsed);
+            const next = clampPosition(
+              current.x + dx / distance * step,
+              current.y + dy / distance * step
+            );
+            positionRef.current = next;
+            if ((dx < 0 ? -1 : 1) !== directionRef.current) {
+              directionRef.current = dx < 0 ? -1 : 1;
+              setDirection(directionRef.current);
+            }
             setMood("walk");
           }
-        } else {
-          setMood("idle");
         }
-        if (timestamp - lastNativeMove >= 48) {
-          lastNativeMove = timestamp;
-          moveNativeWindow();
+        if (timestamp - lastUiUpdate >= 32) {
+          lastUiUpdate = timestamp;
+          setPetPosition({ ...positionRef.current });
         }
-        if (timestamp - lastPersist >= 1100) {
-          lastPersist = timestamp;
-          storePosition();
+        if (timestamp - lastControlSync >= 56) {
+          lastControlSync = timestamp;
+          void emitTo("companion-control", "winisland-companion-position", {
+            x: Math.round(bounds.left + positionRef.current.x * bounds.scale),
+            y: Math.round(bounds.top + positionRef.current.y * bounds.scale)
+          }).catch(() => {});
         }
       }
       animationFrame = window.requestAnimationFrame(tick);
     };
-    const initialise = async () => {
-      try {
-        const ready = await refreshBounds();
-        if (!active || !ready) return;
-        const bounds = boundsRef.current;
-        let saved: { x?: number; y?: number } | null = null;
-        try {
-          saved = JSON.parse(readStored("winisland.companionPosition") || "null");
-        } catch { saved = null; }
-        const margin = 8 * bounds.scale;
-        const initialX = bounds.right - bounds.width - 46 * bounds.scale;
-        const initialY = bounds.bottom - bounds.height - 88 * bounds.scale;
-        positionRef.current = {
-          x: clamp(typeof saved?.x === "number" && Number.isFinite(saved.x) ? saved.x : initialX, bounds.left + margin, bounds.right - bounds.width - margin),
-          y: clamp(typeof saved?.y === "number" && Number.isFinite(saved.y) ? saved.y : initialY, bounds.top + margin, bounds.bottom - bounds.height - margin)
-        };
-        await windowHandle.setSize(new LogicalSize(Math.ceil(size * 1.28 + 34), Math.ceil(size * 1.08 + 34)));
-        await windowHandle.setPosition(new PhysicalPosition(Math.round(positionRef.current.x), Math.round(positionRef.current.y)));
-        if (!active) return;
-        setMood("walk");
-        animationFrame = window.requestAnimationFrame(tick);
-      } catch {
-        // The companion remains visible at its native default position if monitor placement is unavailable.
-      }
-    };
     void initialise();
+
+    let stopPosition: (() => void) | undefined;
+    let stopDrag: (() => void) | undefined;
+    void listen<{ x: number; y: number }>("winisland-companion-position", event => {
+      if (!active || !draggingRef.current) return;
+      const bounds = boundsRef.current;
+      const next = clampPosition(
+        (event.payload.x - bounds.left) / bounds.scale,
+        (event.payload.y - bounds.top) / bounds.scale
+      );
+      positionRef.current = next;
+      setPetPosition(next);
+    }).then(dispose => {
+      if (active) stopPosition = dispose;
+      else dispose();
+    }).catch(() => {});
+    void listen<{ dragging: boolean }>("winisland-companion-drag", event => {
+      if (!active) return;
+      draggingRef.current = Boolean(event.payload?.dragging);
+      if (draggingRef.current) setMood("drag");
+      else {
+        setMood("idle");
+        pauseUntil = performance.now() + 600;
+        targetRef.current = null;
+      }
+    }).then(dispose => {
+      if (active) stopDrag = dispose;
+      else dispose();
+    }).catch(() => {});
+
     return () => {
       active = false;
       window.cancelAnimationFrame(animationFrame);
-      storePosition();
+      stopPosition?.();
+      stopDrag?.();
     };
-  }, [size, windowHandle]);
+  }, [size]);
 
   useEffect(() => {
     let active = true;
@@ -390,66 +431,17 @@ function FullscreenCatOverlay() {
     };
   }, []);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    draggingRef.current = true;
-    dragStartRef.current = {
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      x: positionRef.current.x,
-      y: positionRef.current.y
-    };
-    setMood("drag");
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const start = dragStartRef.current;
-    const bounds = boundsRef.current;
-    if (!draggingRef.current || !start || bounds.right <= bounds.left) return;
-    const margin = 4 * bounds.scale;
-    positionRef.current = {
-      x: Math.min(Math.max(start.x + (event.clientX - start.pointerX) * bounds.scale, bounds.left + margin), Math.max(bounds.left + margin, bounds.right - bounds.width - margin)),
-      y: Math.min(Math.max(start.y + (event.clientY - start.pointerY) * bounds.scale, bounds.top + margin), Math.max(bounds.top + margin, bounds.bottom - bounds.height - margin))
-    };
-    void windowHandle.setPosition(new PhysicalPosition(Math.round(positionRef.current.x), Math.round(positionRef.current.y))).catch(() => {});
-    if (Math.abs(event.movementX) > 0.1) {
-      directionRef.current = event.movementX >= 0 ? 1 : -1;
-      setDirection(directionRef.current);
-    }
-  };
-  const onPointerUp = () => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    dragStartRef.current = null;
-    writeStored("winisland.companionPosition", JSON.stringify({
-      x: Math.round(positionRef.current.x),
-      y: Math.round(positionRef.current.y)
-    }));
-    setMood("idle");
-    void invoke<CompanionMonitorBounds>("get_companion_monitor_bounds").then(monitor => {
-      const scale = monitor.scaleFactor || 1;
-      boundsRef.current = {
-        left: monitor.left,
-        top: monitor.top,
-        right: monitor.right,
-        bottom: monitor.bottom,
-        width: (Math.ceil(size * 1.28 + 34)) * scale,
-        height: (Math.ceil(size * 1.08 + 34)) * scale,
-        scale
-      };
-    }).catch(() => {});
-  };
-
   return <main className="companion-overlay-shell" aria-label="Полноэкранный котик">
     <div
       className={"companion-pet-hitbox pet-mood-" + mood}
-      style={{ "--companion-size": size + "px", "--companion-color": color, "--pet-direction": direction } as CSSProperties}
-      title="Перетащи котика мышью, чтобы изменить его местоположение"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      style={{
+        "--companion-size": size + "px",
+        "--companion-color": color,
+        "--pet-direction": direction,
+        left: petPosition.x,
+        top: petPosition.y
+      } as CSSProperties}
+      aria-hidden="true"
     >
       <svg className="companion-pet-svg" viewBox="0 0 180 140" role="img" aria-label="Большой гуляющий котик">
         <path className="pet-tail" d="M48 99 C21 102 13 83 21 66 C25 57 33 54 41 56" fill="none" stroke="var(--companion-color)" strokeWidth="13" strokeLinecap="round"/>
@@ -483,9 +475,155 @@ function FullscreenCatOverlay() {
         <circle cx="101" cy="91" r="5" fill="#f5d477" stroke="#8d75d5" strokeWidth="2"/>
         <path d="M153 28 Q158 20 163 28 M158 23 L163 18" fill="none" stroke="rgba(255,255,255,.8)" strokeWidth="3" strokeLinecap="round"/>
       </svg>
-      <span className="pet-drag-hint">перетащи меня</span>
     </div>
   </main>;
+}
+
+function FullscreenCatControl() {
+  const params = new URLSearchParams(window.location.search);
+  const rawSize = Number(params.get("size"));
+  const [size, setSize] = useState(Number.isFinite(rawSize) ? Math.max(130, Math.min(250, Math.round(rawSize))) : 176);
+  const windowHandle = useMemo(() => getCurrentWindow(), []);
+  const boundsRef = useRef({ left: 0, top: 0, right: 0, bottom: 0, scale: 1 });
+  const positionRef = useRef({ x: 0, y: 0 });
+  const draggingRef = useRef(false);
+  const lastPersistRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    let unlistenPosition: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+
+    const updateNativePosition = (x: number, y: number) => {
+      positionRef.current = { x, y };
+      void windowHandle.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(() => {});
+    };
+    const initialise = async () => {
+      try {
+        const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
+        const scale = monitor.scaleFactor || 1;
+        boundsRef.current = { left: monitor.left, top: monitor.top, right: monitor.right, bottom: monitor.bottom, scale };
+        await windowHandle.setSize(new LogicalSize(size, size * (140 / 180)));
+        let saved: { x?: number; y?: number } | null = null;
+        try { saved = JSON.parse(readStored("winisland.companionPosition") || "null"); }
+        catch { saved = null; }
+        const width = size * scale;
+        const height = size * (140 / 180) * scale;
+        const defaultX = monitor.right - width - 34 * scale;
+        const defaultY = monitor.bottom - height - 74 * scale;
+        const x = clamp(typeof saved?.x === "number" && Number.isFinite(saved.x) ? saved.x : defaultX, monitor.left + 4 * scale, monitor.right - width - 4 * scale);
+        const y = clamp(typeof saved?.y === "number" && Number.isFinite(saved.y) ? saved.y : defaultY, monitor.top + 4 * scale, monitor.bottom - height - 4 * scale);
+        updateNativePosition(x, y);
+      } catch {
+        // The small drag surface is optional; the full-screen pet remains visible.
+      }
+    };
+    void initialise();
+
+    void listen<{ x: number; y: number }>("winisland-companion-position", event => {
+      if (!active || draggingRef.current) return;
+      const x = event.payload?.x;
+      const y = event.payload?.y;
+      if (typeof x !== "number" || typeof y !== "number") return;
+      updateNativePosition(x, y);
+      if (Date.now() - lastPersistRef.current > 700) {
+        lastPersistRef.current = Date.now();
+        writeStored("winisland.companionPosition", JSON.stringify({ x: Math.round(x), y: Math.round(y) }));
+      }
+    }).then(dispose => {
+      if (active) unlistenPosition = dispose;
+      else dispose();
+    }).catch(() => {});
+
+    void listen<{ size?: number }>("winisland-companion-update", event => {
+      if (!active) return;
+      const nextSize = event.payload?.size;
+      if (typeof nextSize === "number" && Number.isFinite(nextSize)) setSize(Math.max(130, Math.min(250, Math.round(nextSize))));
+    }).then(dispose => {
+      if (active) unlistenUpdate = dispose;
+      else dispose();
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+      unlistenPosition?.();
+      unlistenUpdate?.();
+    };
+  }, [size, windowHandle]);
+
+  useEffect(() => {
+    void windowHandle.setSize(new LogicalSize(size, size * (140 / 180))).catch(() => {});
+  }, [size, windowHandle]);
+
+  useEffect(() => {
+    const root = document.getElementById("root");
+    const previous = {
+      htmlMin: document.documentElement.style.minWidth,
+      htmlHeight: document.documentElement.style.height,
+      bodyMin: document.body.style.minWidth,
+      bodyHeight: document.body.style.height,
+      rootMin: root?.style.minWidth || "",
+      rootHeight: root?.style.height || ""
+    };
+    document.documentElement.style.minWidth = "0";
+    document.documentElement.style.height = "100%";
+    document.body.style.minWidth = "0";
+    document.body.style.height = "100%";
+    if (root) { root.style.minWidth = "0"; root.style.height = "100%"; }
+    return () => {
+      document.documentElement.style.minWidth = previous.htmlMin;
+      document.documentElement.style.height = previous.htmlHeight;
+      document.body.style.minWidth = previous.bodyMin;
+      document.body.style.height = previous.bodyHeight;
+      if (root) { root.style.minWidth = previous.rootMin; root.style.height = previous.rootHeight; }
+    };
+  }, []);
+
+  const updatePosition = (x: number, y: number) => {
+    positionRef.current = { x, y };
+    void windowHandle.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(() => {});
+    void emitTo("companion-overlay", "winisland-companion-position", { x: Math.round(x), y: Math.round(y) }).catch(() => {});
+  };
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingRef.current = true;
+    void emitTo("companion-overlay", "winisland-companion-drag", { dragging: true }).catch(() => {});
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    const bounds = boundsRef.current;
+    const scale = bounds.scale || 1;
+    const width = size * scale;
+    const height = size * (140 / 180) * scale;
+    const x = Math.min(Math.max(positionRef.current.x + event.movementX * scale, bounds.left + 4 * scale), bounds.right - width - 4 * scale);
+    const y = Math.min(Math.max(positionRef.current.y + event.movementY * scale, bounds.top + 4 * scale), bounds.bottom - height - 4 * scale);
+    updatePosition(x, y);
+  };
+  const onPointerUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    writeStored("winisland.companionPosition", JSON.stringify({
+      x: Math.round(positionRef.current.x),
+      y: Math.round(positionRef.current.y)
+    }));
+    void emitTo("companion-overlay", "winisland-companion-position", {
+      x: Math.round(positionRef.current.x),
+      y: Math.round(positionRef.current.y)
+    }).catch(() => {});
+    void emitTo("companion-overlay", "winisland-companion-drag", { dragging: false }).catch(() => {});
+  };
+
+  return <div
+    className="companion-control-shell"
+    title="Перетащи котика мышью, чтобы изменить его положение"
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    onPointerCancel={onPointerUp}
+  />;
 }
 
 function IslandApp() {
@@ -1943,7 +2081,8 @@ function IslandApp() {
 
 
 export default function App() {
-  return new URLSearchParams(window.location.search).get("companion") === "1"
-    ? <FullscreenCatOverlay />
-    : <IslandApp />;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("companionControl") === "1") return <FullscreenCatControl />;
+  if (params.get("companion") === "1") return <FullscreenCatOverlay />;
+  return <IslandApp />;
 }
