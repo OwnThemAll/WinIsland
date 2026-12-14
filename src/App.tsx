@@ -26,6 +26,7 @@ type ScreenCapture = { dataUrl: string; width: number; height: number };
 type ScreenshotMode = "full" | "region" | "qr";
 type CaptureSelection = { x: number; y: number; width: number; height: number };
 type RecognizedTrack = { found: boolean; title: string | null; artist: string | null; album: string | null; songLink: string | null; spotifyUrl: string | null; appleMusicUrl: string | null };
+type CompanionMonitorBounds = { left: number; top: number; right: number; bottom: number; scaleFactor: number };
 
 function audioBufferToWav16k(audio: AudioBuffer): Uint8Array {
   const targetRate = 16000;
@@ -259,16 +260,15 @@ function FullscreenCatOverlay() {
       } catch { /* Position persistence is optional. */ }
     };
     const refreshBounds = async () => {
-      const monitor = await windowHandle.currentMonitor();
-      if (!monitor) return false;
+      const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
       const scale = monitor.scaleFactor || 1;
       const logicalWidth = Math.ceil(size * 1.28 + 34);
       const logicalHeight = Math.ceil(size * 1.08 + 34);
       boundsRef.current = {
-        left: monitor.position.x,
-        top: monitor.position.y,
-        right: monitor.position.x + monitor.size.width,
-        bottom: monitor.position.y + monitor.size.height,
+        left: monitor.left,
+        top: monitor.top,
+        right: monitor.right,
+        bottom: monitor.bottom,
         width: logicalWidth * scale,
         height: logicalHeight * scale,
         scale
@@ -427,14 +427,13 @@ function FullscreenCatOverlay() {
       y: Math.round(positionRef.current.y)
     }));
     setMood("idle");
-    void windowHandle.currentMonitor().then(monitor => {
-      if (!monitor) return;
+    void invoke<CompanionMonitorBounds>("get_companion_monitor_bounds").then(monitor => {
       const scale = monitor.scaleFactor || 1;
       boundsRef.current = {
-        left: monitor.position.x,
-        top: monitor.position.y,
-        right: monitor.position.x + monitor.size.width,
-        bottom: monitor.position.y + monitor.size.height,
+        left: monitor.left,
+        top: monitor.top,
+        right: monitor.right,
+        bottom: monitor.bottom,
         width: (Math.ceil(size * 1.28 + 34)) * scale,
         height: (Math.ceil(size * 1.08 + 34)) * scale,
         scale
