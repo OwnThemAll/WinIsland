@@ -8,6 +8,8 @@ const capability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/co
 
 assert.match(app, /fullscreenCompanion/);
 assert.match(app, /companionSize/);
+assert.match(app, /const width = Math\.ceil\(640 \* scale \+ 20\)/, "the native island window must include both horizontal CSS gutters");
+assert.match(app, /prefs\.fullscreenCompanion\)\.catch\(\(\) => \{\}\)/, "the island must stay above the full-screen cat while it is enabled");
 assert.match(app, /winisland\.companionPosition/);
 assert.match(app, /winisland-companion-update/);
 assert.match(app, /companion-pet-svg/);
@@ -18,6 +20,7 @@ assert.match(native, /fn get_companion_monitor_bounds/);
 assert.match(native, /PhysicalSize::new\(monitor_size\.width, monitor_size\.height\)/, "the pet visual window must cover the whole monitor");
 assert.match(native, /overlay\.set_ignore_cursor_events\(true\)/, "the full-screen visual layer must pass desktop clicks through");
 assert.match(native, /"companion-control"/, "a separate compact window must capture drag input");
+assert.match(native, /control\.show\(\)[\s\S]*main\.set_always_on_top\(true\)/, "the island must be raised after the drag window appears");
 assert.match(app, /function FullscreenCatControl\(\)/);
 assert.match(app, /emitTo\("companion-overlay", "winisland-companion-position"/);
 assert.match(app, /emitTo\("companion-control", "winisland-companion-position"/);
