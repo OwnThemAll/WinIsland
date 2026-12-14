@@ -4,7 +4,7 @@ use serde_json::Value;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
+    Emitter, Manager, LogicalSize, PhysicalPosition, PhysicalSize, WebviewUrl,
     webview::WebviewWindowBuilder,
 };
 
@@ -267,6 +267,105 @@ async fn set_effects_overlay(
     Ok(())
 }
 
+
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanionOverlayConfig {
+    size: u16,
+    color: String,
+}
+
+#[tauri::command]
+fn set_companion_overlay(
+    app: tauri::AppHandle,
+    enabled: bool,
+    size: u16,
+    color: String,
+) -> Result<(), String> {
+    if !enabled {
+        if let Some(window) = app.get_webview_window("companion-overlay") {
+            window.close().map_err(|error| format!("Не удалось закрыть окно котика: {error}"))?;
+        }
+        return Ok(());
+    }
+
+    let size = size.clamp(130, 250);
+    let color = if color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        color
+    } else {
+        "#d88b4f".to_string()
+    };
+    let config = CompanionOverlayConfig { size, color: color.clone() };
+    let width = f64::from(size) * 1.28 + 34.0;
+    let height = f64::from(size) * 1.08 + 34.0;
+
+    if let Some(window) = app.get_webview_window("companion-overlay") {
+        window.emit("winisland-companion-update", &config)
+            .map_err(|error| format!("Не удалось обновить настройки котика: {error}"))?;
+        window.set_size(LogicalSize::new(width, height))
+            .map_err(|error| format!("Не удалось изменить размер окна котика: {error}"))?;
+        window.set_always_on_top(true)
+            .map_err(|error| format!("Не удалось закрепить котика поверх окон: {error}"))?;
+        window.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
+        return Ok(());
+    }
+
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    let monitor = main.current_monitor()
+        .map_err(|error| format!("Не удалось определить монитор WinIsland: {error}"))?
+        .or(main.primary_monitor()
+            .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
+        .ok_or_else(|| "Не найден монитор для котика.".to_string())?;
+    let scale = monitor.scale_factor();
+    let monitor_position = monitor.position();
+    let monitor_size = monitor.size();
+    let width_px = (width * scale).ceil() as i64;
+    let height_px = (height * scale).ceil() as i64;
+    let margin = (32.0 * scale).ceil() as i64;
+    let x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - width_px - margin)
+        .max(i64::from(monitor_position.x)) as i32;
+    let y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - height_px - margin * 2)
+        .max(i64::from(monitor_position.y)) as i32;
+    let url = format!(
+        "index.html?companion=1&size={}&color=%23{}",
+        size,
+        color.trim_start_matches('#')
+    );
+    let window = WebviewWindowBuilder::new(
+        &app,
+        "companion-overlay",
+        WebviewUrl::App(url.into()),
+    )
+    .title("WinIsland companion")
+    .inner_size(width, height)
+    .decorations(false)
+    .transparent(true)
+    .no_redirection_bitmap(true)
+    .shadow(false)
+    .always_on_top(true)
+    .resizable(false)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible(false)
+    .build()
+    .map_err(|error| format!("Не удалось создать окно котика: {error}"))?;
+
+    window.set_decorations(false)
+        .map_err(|error| format!("Не удалось скрыть рамку окна котика: {error}"))?;
+    window.set_shadow(false)
+        .map_err(|error| format!("Не удалось отключить тень окна котика: {error}"))?;
+    window.set_ignore_cursor_events(false)
+        .map_err(|error| format!("Не удалось включить перетаскивание котика: {error}"))?;
+    window.set_position(PhysicalPosition::new(x, y))
+        .map_err(|error| format!("Не удалось разместить котика на экране: {error}"))?;
+    window.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
+    Ok(())
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -669,7 +768,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
