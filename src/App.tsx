@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
@@ -20,7 +20,7 @@ type ThemeId = "dark" | "light" | "winter" | "autumn" | "christmas" | "custom";
 type TabId = "home" | "clipboard" | "chat" | "identify" | "notes" | "weather" | "system" | "appearance";
 type Shortcut = { id: string; title: string; url: string; avatar?: string };
 type WeatherEffect = "none" | "rain" | "autumn" | "snow" | "sakura";
-type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; weatherDensity: number; weatherSpeed: number; weatherWind: number; trackCoverBackground: boolean; showCompanion: boolean; companionColor: string; liquid: boolean };
+type Preferences = { clock24Hour: boolean; expandOnHover: boolean; accentColor: AccentColor; wallpaper: string; wallpaperName: string; launchAtStartup: boolean; theme: ThemeId; snowEnabled: boolean; glass: boolean; blur: number; customAccent: string; customSurface: string; customBackground: string; customText: string; islandScale: number; pinned: boolean; weatherEffect: WeatherEffect; weatherDensity: number; weatherSpeed: number; weatherWind: number; trackCoverBackground: boolean; showCompanion: boolean; companionColor: string; fullscreenCompanion: boolean; companionSize: number; liquid: boolean };
 type ChatMessage = { role: "user" | "assistant"; text: string };
 type ScreenCapture = { dataUrl: string; width: number; height: number };
 type ScreenshotMode = "full" | "region" | "qr";
@@ -77,7 +77,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0, positionUpdatedAtUnixMs: 0 };
-const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", weatherDensity: 48, weatherSpeed: 1, weatherWind: 35, trackCoverBackground: false, showCompanion: true, companionColor: "#d88b4f", liquid: false };
+const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", weatherDensity: 48, weatherSpeed: 1, weatherWind: 35, trackCoverBackground: false, showCompanion: true, companionColor: "#d88b4f", fullscreenCompanion: false, companionSize: 176, liquid: false };
 function readStored(key: string): string | null {
   try { return localStorage.getItem(key); }
   catch { return null; }
@@ -96,7 +96,7 @@ function readPrefs(): Preferences {
   try { const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
-    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false, weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48, weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1, weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35, trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false };
+    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false, weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48, weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1, weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35, trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false, fullscreenCompanion: typeof v.fullscreenCompanion === "boolean" ? v.fullscreenCompanion : false, companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize };
   } catch { return DEFAULT_PREFS; }
 }
 function resolveActivityName(available: boolean, appId: string, title: string, artist: string, album: string): string {
@@ -225,7 +225,271 @@ function PixelCat({ mood, color }: { mood: string; color: string }) {
   </svg>;
 }
 
-export default function App() {
+
+function FullscreenCatOverlay() {
+  const params = new URLSearchParams(window.location.search);
+  const rawSize = Number(params.get("size"));
+  const [size, setSize] = useState(Number.isFinite(rawSize) ? Math.max(130, Math.min(250, Math.round(rawSize))) : 176);
+  const initialColor = params.get("color") || "#d88b4f";
+  const [color, setColor] = useState(/^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : "#d88b4f");
+  const [mood, setMood] = useState<"walk" | "idle" | "drag">("idle");
+  const [direction, setDirection] = useState(1);
+  const windowHandle = useMemo(() => getCurrentWindow(), []);
+  const positionRef = useRef({ x: 0, y: 0 });
+  const boundsRef = useRef({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, scale: 1 });
+  const dragStartRef = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null);
+  const draggingRef = useRef(false);
+  const directionRef = useRef(1);
+
+  useEffect(() => {
+    let active = true;
+    let animationFrame = 0;
+    let lastFrame = 0;
+    let lastNativeMove = 0;
+    let lastPersist = 0;
+    let pauseUntil = 0;
+    let movePending = false;
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+    const storePosition = () => {
+      try {
+        writeStored("winisland.companionPosition", JSON.stringify({
+          x: Math.round(positionRef.current.x),
+          y: Math.round(positionRef.current.y)
+        }));
+      } catch { /* Position persistence is optional. */ }
+    };
+    const refreshBounds = async () => {
+      const monitor = await windowHandle.currentMonitor();
+      if (!monitor) return false;
+      const scale = monitor.scaleFactor || 1;
+      const logicalWidth = Math.ceil(size * 1.28 + 34);
+      const logicalHeight = Math.ceil(size * 1.08 + 34);
+      boundsRef.current = {
+        left: monitor.position.x,
+        top: monitor.position.y,
+        right: monitor.position.x + monitor.size.width,
+        bottom: monitor.position.y + monitor.size.height,
+        width: logicalWidth * scale,
+        height: logicalHeight * scale,
+        scale
+      };
+      return true;
+    };
+    const moveNativeWindow = () => {
+      if (movePending || !active) return;
+      movePending = true;
+      void windowHandle.setPosition(new PhysicalPosition(
+        Math.round(positionRef.current.x),
+        Math.round(positionRef.current.y)
+      )).catch(() => {}).finally(() => { movePending = false; });
+    };
+    const tick = (timestamp: number) => {
+      if (!active) return;
+      const bounds = boundsRef.current;
+      const elapsed = lastFrame ? Math.min(0.06, (timestamp - lastFrame) / 1000) : 0.016;
+      lastFrame = timestamp;
+      if (!draggingRef.current && bounds.right > bounds.left) {
+        if (timestamp >= pauseUntil) {
+          const minX = bounds.left + 8 * bounds.scale;
+          const maxX = bounds.right - bounds.width - 8 * bounds.scale;
+          const nextX = positionRef.current.x + directionRef.current * 42 * bounds.scale * elapsed;
+          if (nextX <= minX || nextX >= maxX) {
+            positionRef.current.x = clamp(nextX, minX, maxX);
+            directionRef.current *= -1;
+            setDirection(directionRef.current);
+            setMood("idle");
+            pauseUntil = timestamp + 1450;
+          } else {
+            positionRef.current.x = nextX;
+            setMood("walk");
+          }
+        } else {
+          setMood("idle");
+        }
+        if (timestamp - lastNativeMove >= 48) {
+          lastNativeMove = timestamp;
+          moveNativeWindow();
+        }
+        if (timestamp - lastPersist >= 1100) {
+          lastPersist = timestamp;
+          storePosition();
+        }
+      }
+      animationFrame = window.requestAnimationFrame(tick);
+    };
+    const initialise = async () => {
+      try {
+        const ready = await refreshBounds();
+        if (!active || !ready) return;
+        const bounds = boundsRef.current;
+        let saved: { x?: number; y?: number } | null = null;
+        try {
+          saved = JSON.parse(readStored("winisland.companionPosition") || "null");
+        } catch { saved = null; }
+        const margin = 8 * bounds.scale;
+        const initialX = bounds.right - bounds.width - 46 * bounds.scale;
+        const initialY = bounds.bottom - bounds.height - 88 * bounds.scale;
+        positionRef.current = {
+          x: clamp(typeof saved?.x === "number" && Number.isFinite(saved.x) ? saved.x : initialX, bounds.left + margin, bounds.right - bounds.width - margin),
+          y: clamp(typeof saved?.y === "number" && Number.isFinite(saved.y) ? saved.y : initialY, bounds.top + margin, bounds.bottom - bounds.height - margin)
+        };
+        await windowHandle.setSize(new LogicalSize(Math.ceil(size * 1.28 + 34), Math.ceil(size * 1.08 + 34)));
+        await windowHandle.setPosition(new PhysicalPosition(Math.round(positionRef.current.x), Math.round(positionRef.current.y)));
+        if (!active) return;
+        setMood("walk");
+        animationFrame = window.requestAnimationFrame(tick);
+      } catch {
+        // The companion remains visible at its native default position if monitor placement is unavailable.
+      }
+    };
+    void initialise();
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(animationFrame);
+      storePosition();
+    };
+  }, [size, windowHandle]);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen<{ size?: number; color?: string }>("winisland-companion-update", event => {
+      if (!active) return;
+      const nextSize = event.payload?.size;
+      const nextColor = event.payload?.color;
+      if (typeof nextSize === "number" && Number.isFinite(nextSize)) setSize(Math.max(130, Math.min(250, Math.round(nextSize))));
+      if (typeof nextColor === "string" && /^#[0-9a-fA-F]{6}$/.test(nextColor)) setColor(nextColor);
+    }).then(dispose => {
+      if (active) unlisten = dispose;
+      else dispose();
+    }).catch(() => {});
+    return () => { active = false; unlisten?.(); };
+  }, []);
+
+  useEffect(() => {
+    const root = document.getElementById("root");
+    const previous = {
+      htmlMin: document.documentElement.style.minWidth,
+      htmlHeight: document.documentElement.style.height,
+      bodyMin: document.body.style.minWidth,
+      bodyHeight: document.body.style.height,
+      rootMin: root?.style.minWidth || "",
+      rootHeight: root?.style.height || ""
+    };
+    document.documentElement.style.minWidth = "0";
+    document.documentElement.style.height = "100%";
+    document.body.style.minWidth = "0";
+    document.body.style.height = "100%";
+    if (root) { root.style.minWidth = "0"; root.style.height = "100%"; }
+    return () => {
+      document.documentElement.style.minWidth = previous.htmlMin;
+      document.documentElement.style.height = previous.htmlHeight;
+      document.body.style.minWidth = previous.bodyMin;
+      document.body.style.height = previous.bodyHeight;
+      if (root) { root.style.minWidth = previous.rootMin; root.style.height = previous.rootHeight; }
+    };
+  }, []);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingRef.current = true;
+    dragStartRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      x: positionRef.current.x,
+      y: positionRef.current.y
+    };
+    setMood("drag");
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    const bounds = boundsRef.current;
+    if (!draggingRef.current || !start || bounds.right <= bounds.left) return;
+    const margin = 4 * bounds.scale;
+    positionRef.current = {
+      x: Math.min(Math.max(start.x + (event.clientX - start.pointerX) * bounds.scale, bounds.left + margin), Math.max(bounds.left + margin, bounds.right - bounds.width - margin)),
+      y: Math.min(Math.max(start.y + (event.clientY - start.pointerY) * bounds.scale, bounds.top + margin), Math.max(bounds.top + margin, bounds.bottom - bounds.height - margin))
+    };
+    void windowHandle.setPosition(new PhysicalPosition(Math.round(positionRef.current.x), Math.round(positionRef.current.y))).catch(() => {});
+    if (Math.abs(event.movementX) > 0.1) {
+      directionRef.current = event.movementX >= 0 ? 1 : -1;
+      setDirection(directionRef.current);
+    }
+  };
+  const onPointerUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    dragStartRef.current = null;
+    writeStored("winisland.companionPosition", JSON.stringify({
+      x: Math.round(positionRef.current.x),
+      y: Math.round(positionRef.current.y)
+    }));
+    setMood("idle");
+    void windowHandle.currentMonitor().then(monitor => {
+      if (!monitor) return;
+      const scale = monitor.scaleFactor || 1;
+      boundsRef.current = {
+        left: monitor.position.x,
+        top: monitor.position.y,
+        right: monitor.position.x + monitor.size.width,
+        bottom: monitor.position.y + monitor.size.height,
+        width: (Math.ceil(size * 1.28 + 34)) * scale,
+        height: (Math.ceil(size * 1.08 + 34)) * scale,
+        scale
+      };
+    }).catch(() => {});
+  };
+
+  return <main className="companion-overlay-shell" aria-label="Полноэкранный котик">
+    <div
+      className={"companion-pet-hitbox pet-mood-" + mood}
+      style={{ "--companion-size": size + "px", "--companion-color": color, "--pet-direction": direction } as CSSProperties}
+      title="Перетащи котика мышью, чтобы изменить его местоположение"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <svg className="companion-pet-svg" viewBox="0 0 180 140" role="img" aria-label="Большой гуляющий котик">
+        <path className="pet-tail" d="M48 99 C21 102 13 83 21 66 C25 57 33 54 41 56" fill="none" stroke="var(--companion-color)" strokeWidth="13" strokeLinecap="round"/>
+        <path d="M48 99 C21 102 13 83 21 66" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="3" strokeLinecap="round"/>
+        <g className="pet-legs">
+          <path className="pet-leg pet-leg-back" d="M65 103 L61 124 Q60 130 69 130 L83 130 Q88 128 83 123 L78 103" fill="var(--companion-color)"/>
+          <path className="pet-leg pet-leg-front" d="M112 103 L113 124 Q113 131 121 131 L136 131 Q142 128 136 123 L128 102" fill="var(--companion-color)"/>
+          <path d="M62 124 Q70 128 84 125 M114 124 Q124 128 138 125" fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="3" strokeLinecap="round"/>
+        </g>
+        <g className="pet-body">
+          <ellipse cx="88" cy="94" rx="43" ry="31" fill="var(--companion-color)"/>
+          <ellipse cx="86" cy="99" rx="24" ry="20" fill="rgba(255,241,222,.42)"/>
+          <path d="M55 80 Q68 66 79 74 M95 72 Q110 68 123 82" fill="none" stroke="rgba(70,43,35,.28)" strokeWidth="5" strokeLinecap="round"/>
+          <path d="M47 88 Q40 93 43 103 M50 96 Q46 104 51 110" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="3" strokeLinecap="round"/>
+        </g>
+        <g className="pet-head">
+          <path d="M63 44 L57 13 Q56 7 62 12 L84 29 Q101 22 119 30 L137 12 Q142 8 141 17 L136 48" fill="var(--companion-color)" stroke="rgba(45,28,30,.24)" strokeWidth="3" strokeLinejoin="round"/>
+          <path d="M67 36 L64 20 L78 31 Z M126 34 L137 19 L133 39 Z" fill="#f3a5a4"/>
+          <ellipse cx="100" cy="52" rx="40" ry="34" fill="var(--companion-color)"/>
+          <ellipse cx="101" cy="65" rx="24" ry="17" fill="#fff0df"/>
+          <ellipse cx="85" cy="51" rx="5" ry="7" fill="#302331"/>
+          <ellipse cx="116" cy="51" rx="5" ry="7" fill="#302331"/>
+          <circle cx="87" cy="49" r="1.8" fill="#fff"/>
+          <circle cx="118" cy="49" r="1.8" fill="#fff"/>
+          <path d="M96 62 Q101 57 106 62 Q103 68 101 68 Z" fill="#c76e82"/>
+          <path d="M101 68 Q97 73 93 70 M101 68 Q105 73 109 70" fill="none" stroke="#75505a" strokeWidth="2" strokeLinecap="round"/>
+          <path d="M76 65 L57 61 M77 71 L57 74 M124 65 L145 61 M124 71 L145 74" stroke="#fff0df" strokeWidth="2" strokeLinecap="round"/>
+          <path d="M80 35 Q88 29 94 32 M109 32 Q118 28 126 36" fill="none" stroke="rgba(255,255,255,.32)" strokeWidth="3" strokeLinecap="round"/>
+        </g>
+        <path className="pet-collar" d="M73 80 Q99 91 127 78 L132 86 Q102 104 68 89 Z" fill="#8d75d5"/>
+        <circle cx="101" cy="91" r="5" fill="#f5d477" stroke="#8d75d5" strokeWidth="2"/>
+        <path d="M153 28 Q158 20 163 28 M158 23 L163 18" fill="none" stroke="rgba(255,255,255,.8)" strokeWidth="3" strokeLinecap="round"/>
+      </svg>
+      <span className="pet-drag-hint">перетащи меня</span>
+    </div>
+  </main>;
+}
+
+function IslandApp() {
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<TabId>("home");
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
@@ -444,6 +708,21 @@ export default function App() {
       unlisten?.();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void invoke("set_companion_overlay", {
+      enabled: prefs.fullscreenCompanion,
+      size: prefs.companionSize,
+      color: prefs.companionColor
+    }).catch(error => {
+      if (!active || !prefs.fullscreenCompanion) return;
+      setPrefs(current => ({ ...current, fullscreenCompanion: false }));
+      setToast("Не удалось открыть большого котика: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
+    });
+    return () => { active = false; };
+  }, [prefs.fullscreenCompanion, prefs.companionSize, prefs.companionColor]);
+
   useEffect(() => { writeStored("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { writeStored("winisland.shortcuts", JSON.stringify(shortcuts)); }, [shortcuts]);
   useEffect(() => { writeStored("winisland.note", note); }, [note]);
@@ -1578,7 +1857,17 @@ export default function App() {
               {prefs.theme === "custom" && <div className="appearance-block"><strong>Своя палитра</strong><div className="custom-color-grid"><label>Акцент<input type="color" value={prefs.customAccent} onChange={e => setPrefs(p=>({...p,customAccent:e.target.value}))}/></label><label>Панели<input type="color" value={prefs.customSurface} onChange={e => setPrefs(p=>({...p,customSurface:e.target.value}))}/></label><label>Фон<input type="color" value={prefs.customBackground} onChange={e => setPrefs(p=>({...p,customBackground:e.target.value}))}/></label><label>Текст<input type="color" value={prefs.customText} onChange={e => setPrefs(p=>({...p,customText:e.target.value}))}/></label></div></div>}
               <div className="appearance-block"><strong>Размер острова: {Math.round(prefs.islandScale * 100)}%</strong><input className="range-control" type="range" min="0.5" max="0.72" step="0.02" value={prefs.islandScale} onChange={e => setPrefs(p => ({...p,islandScale:Number(e.target.value)}))}/><p className="muted">Меняет размер острова и открытой панели целиком</p></div>
               <div className="appearance-block setting-line"><div><strong>Пиксельный компаньон</strong><small>Кот меняет поведение во время музыки, работы и таймера</small></div><button className={"setting-switch "+(prefs.showCompanion?"on":"")} onClick={() => setPrefs(p=>({...p,showCompanion:!p.showCompanion}))}><i/></button></div>
-              {prefs.showCompanion && <div className="appearance-block cat-colour-block"><strong>Цвет котика</strong><div className="cat-colour-row"><PixelCat mood="idle" color={prefs.companionColor}/><label>Свой цвет<input aria-label="Свой цвет котика" type="color" value={prefs.companionColor} onChange={event => setPrefs(p=>({...p,companionColor:event.target.value}))}/></label></div><div className="cat-colour-swatches">{(["#d88b4f","#8b7cff","#65c3a5","#f08aa8","#79aaff","#d6d9e2","#33333d"] as string[]).map(color => <button type="button" key={color} className={"cat-colour-swatch"+(prefs.companionColor.toLowerCase()===color?" selected":"")} style={{background:color}} onClick={()=>setPrefs(p=>({...p,companionColor:color}))} aria-label={"Цвет котика "+color} aria-pressed={prefs.companionColor.toLowerCase()===color}/>)}</div></div>}
+              {(prefs.showCompanion || prefs.fullscreenCompanion) && <div className="appearance-block cat-colour-block"><strong>Цвет котика</strong><div className="cat-colour-row"><PixelCat mood="idle" color={prefs.companionColor}/><label>Свой цвет<input aria-label="Свой цвет котика" type="color" value={prefs.companionColor} onChange={event => setPrefs(p=>({...p,companionColor:event.target.value}))}/></label></div><div className="cat-colour-swatches">{(["#d88b4f","#8b7cff","#65c3a5","#f08aa8","#79aaff","#d6d9e2","#33333d"] as string[]).map(color => <button type="button" key={color} className={"cat-colour-swatch"+(prefs.companionColor.toLowerCase()===color?" selected":"")} style={{background:color}} onClick={()=>setPrefs(p=>({...p,companionColor:color}))} aria-label={"Цвет котика "+color} aria-pressed={prefs.companionColor.toLowerCase()===color}/>)}</div></div>}
+
+              <div className="appearance-block setting-line">
+                <div><strong>Большой котик на весь экран</strong><small>Отдельный кот будет гулять по рабочему столу. Перетащи его мышью, чтобы выбрать место.</small></div>
+                <button className={"setting-switch " + (prefs.fullscreenCompanion ? "on" : "")} role="switch" aria-label="Большой котик на весь экран" aria-checked={prefs.fullscreenCompanion} onClick={() => setPrefs(p => ({ ...p, fullscreenCompanion: !p.fullscreenCompanion }))}><i/></button>
+              </div>
+              {prefs.fullscreenCompanion && <div className="appearance-block">
+                <strong>Размер большого котика: {prefs.companionSize}px</strong>
+                <input className="range-control" type="range" min="130" max="250" step="10" value={prefs.companionSize} onChange={event => setPrefs(p => ({ ...p, companionSize: Number(event.target.value) }))}/>
+                <p className="muted">Размер не влияет на маленького кота возле часов. Положение большого котика сохраняется автоматически.</p>
+              </div>}
               <div className="appearance-block setting-line"><div><strong>Эффект стекла</strong><small>Размытие фона острова</small></div><button className={"setting-switch "+(prefs.glass?"on":"")} onClick={() => setPrefs(p=>({...p,glass:!p.glass}))}><i/></button></div>
               <div className="appearance-block setting-line"><div><strong>Жидкий остров</strong><small>Переливы света, глубокое стекло и мягкая текучая анимация</small></div><button className={"setting-switch "+(prefs.liquid?"on":"")} onClick={() => setPrefs(p=>({...p,liquid:!p.liquid}))}><i/></button></div>
               {prefs.glass && <div className="appearance-block"><strong>Сила размытия: {prefs.blur}px</strong><input className="range-control" type="range" min="0" max="40" value={prefs.blur} onChange={e=>setPrefs(p=>({...p,blur:Number(e.target.value)}))}/></div>}
@@ -1651,4 +1940,11 @@ export default function App() {
      </div>}
      {toast && <div className="toast">{toast}</div>}
   </main>;
+}
+
+
+export default function App() {
+  return new URLSearchParams(window.location.search).get("companion") === "1"
+    ? <FullscreenCatOverlay />
+    : <IslandApp />;
 }
