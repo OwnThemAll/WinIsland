@@ -19,8 +19,13 @@ assert.match(rust, /overlay\.set_size\(PhysicalSize::new\(size\.width, size\.hei
 assert.match(rust, /\.fullscreen\(false\)[\s\S]*?align_effects_overlay_to_main_monitor\(&app, &window\)/,
   "The effects overlay must use explicit monitor bounds rather than implicit primary fullscreen");
 assert.match(rust, /fn reposition_effects_overlay\(app: tauri::AppHandle\)/);
-assert.match(rust, /set_effects_overlay, reposition_effects_overlay, set_capture_overlay/,
-  "The reposition command must be registered with Tauri");
+const registeredCommands = rust.match(/\.invoke_handler\(tauri::generate_handler!\[([\s\S]*?)\]\)/)?.[1] ?? "";
+for (const command of ["set_effects_overlay", "reposition_effects_overlay", "set_companion_overlay", "set_capture_overlay"]) {
+  assert.ok(
+    registeredCommands.split(",").map(value => value.trim()).includes(command),
+    `The ${command} command must be registered with Tauri`
+  );
+}
 assert.match(rust, /monitor_hit_testing_supports_negative_coordinates/);
 assert.match(rust, /monitor_hit_testing_excludes_right_and_bottom_edges/);
 
