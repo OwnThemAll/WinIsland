@@ -284,8 +284,11 @@ fn set_companion_overlay(
     color: String,
 ) -> Result<(), String> {
     if !enabled {
-        if let Some(window) = app.get_webview_window("companion-overlay") {
-            window.close().map_err(|error| format!("Не удалось закрыть окно котика: {error}"))?;
+        if let Some(control) = app.get_webview_window("companion-control") {
+            control.close().map_err(|error| format!("Не удалось закрыть управление котиком: {error}"))?;
+        }
+        if let Some(overlay) = app.get_webview_window("companion-overlay") {
+            overlay.close().map_err(|error| format!("Не удалось закрыть полноэкранный слой котика: {error}"))?;
         }
         return Ok(());
     }
@@ -300,19 +303,6 @@ fn set_companion_overlay(
         "#d88b4f".to_string()
     };
     let config = CompanionOverlayConfig { size, color: color.clone() };
-    let width = f64::from(size) * 1.28 + 34.0;
-    let height = f64::from(size) * 1.08 + 34.0;
-
-    if let Some(window) = app.get_webview_window("companion-overlay") {
-        window.emit("winisland-companion-update", &config)
-            .map_err(|error| format!("Не удалось обновить настройки котика: {error}"))?;
-        window.set_size(LogicalSize::new(width, height))
-            .map_err(|error| format!("Не удалось изменить размер окна котика: {error}"))?;
-        window.set_always_on_top(true)
-            .map_err(|error| format!("Не удалось закрепить котика поверх окон: {error}"))?;
-        window.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
-        return Ok(());
-    }
 
     let main = app.get_webview_window("main")
         .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
@@ -321,49 +311,110 @@ fn set_companion_overlay(
         .or(main.primary_monitor()
             .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
         .ok_or_else(|| "Не найден монитор для котика.".to_string())?;
-    let scale = monitor.scale_factor();
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
-    let width_px = (width * scale).ceil() as i64;
-    let height_px = (height * scale).ceil() as i64;
-    let margin = (32.0 * scale).ceil() as i64;
-    let x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - width_px - margin)
+    let scale = monitor.scale_factor().max(0.5);
+    let logical_width = f64::from(monitor_size.width) / scale;
+    let logical_height = f64::from(monitor_size.height) / scale;
+    let control_width = f64::from(size);
+    let control_height = f64::from(size) * (140.0 / 180.0);
+    let control_width_px = (control_width * scale).ceil() as i64;
+    let control_height_px = (control_height * scale).ceil() as i64;
+    let margin = (34.0 * scale).ceil() as i64;
+    let control_x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - control_width_px - margin)
         .max(i64::from(monitor_position.x)) as i32;
-    let y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - height_px - margin * 2)
+    let control_y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - control_height_px - margin * 2)
         .max(i64::from(monitor_position.y)) as i32;
-    let url = format!(
+
+    let overlay_url = format!(
         "index.html?companion=1&size={}&color=%23{}",
         size,
         color.trim_start_matches('#')
     );
-    let window = WebviewWindowBuilder::new(
-        &app,
-        "companion-overlay",
-        WebviewUrl::App(url.into()),
-    )
-    .title("WinIsland companion")
-    .inner_size(width, height)
-    .decorations(false)
-    .transparent(true)
-    .no_redirection_bitmap(true)
-    .shadow(false)
-    .always_on_top(true)
-    .resizable(false)
-    .skip_taskbar(true)
-    .focused(false)
-    .visible(false)
-    .build()
-    .map_err(|error| format!("Не удалось создать окно котика: {error}"))?;
+    let overlay = if let Some(existing) = app.get_webview_window("companion-overlay") {
+        existing
+    } else {
+        WebviewWindowBuilder::new(
+            &app,
+            "companion-overlay",
+            WebviewUrl::App(overlay_url.into()),
+        )
+        .title("WinIsland desktop cat")
+        .inner_size(logical_width, logical_height)
+        .decorations(false)
+        .transparent(true)
+        .no_redirection_bitmap(true)
+        .shadow(false)
+        .always_on_top(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|error| format!("Не удалось создать полноэкранный слой котика: {error}"))?
+    };
 
-    window.set_decorations(false)
-        .map_err(|error| format!("Не удалось скрыть рамку окна котика: {error}"))?;
-    window.set_shadow(false)
-        .map_err(|error| format!("Не удалось отключить тень окна котика: {error}"))?;
-    window.set_ignore_cursor_events(false)
+    overlay.set_decorations(false)
+        .map_err(|error| format!("Не удалось скрыть рамку слоя котика: {error}"))?;
+    overlay.set_shadow(false)
+        .map_err(|error| format!("Не удалось отключить тень слоя котика: {error}"))?;
+    overlay.set_always_on_top(true)
+        .map_err(|error| format!("Не удалось закрепить слой котика поверх окон: {error}"))?;
+    overlay.set_size(PhysicalSize::new(monitor_size.width, monitor_size.height))
+        .map_err(|error| format!("Не удалось растянуть слой котика на монитор: {error}"))?;
+    overlay.set_position(PhysicalPosition::new(monitor_position.x, monitor_position.y))
+        .map_err(|error| format!("Не удалось расположить слой котика на мониторе: {error}"))?;
+    overlay.set_ignore_cursor_events(true)
+        .map_err(|error| format!("Не удалось включить сквозные клики слоя котика: {error}"))?;
+    overlay.emit("winisland-companion-update", &config)
+        .map_err(|error| format!("Не удалось передать настройки котику: {error}"))?;
+    overlay.show().map_err(|error| format!("Не удалось показать полноэкранный слой котика: {error}"))?;
+
+    // Keep the regular island above the transparent full-monitor pet layer.
+    let _ = main.set_always_on_top(true);
+
+    let control_url = format!("index.html?companionControl=1&size={}", size);
+    let control = if let Some(existing) = app.get_webview_window("companion-control") {
+        existing
+    } else {
+        WebviewWindowBuilder::new(
+            &app,
+            "companion-control",
+            WebviewUrl::App(control_url.into()),
+        )
+        .title("WinIsland cat controls")
+        .inner_size(control_width, control_height)
+        .decorations(false)
+        .transparent(true)
+        .no_redirection_bitmap(true)
+        .shadow(false)
+        .always_on_top(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|error| format!("Не удалось создать область перемещения котика: {error}"))?
+    };
+
+    control.set_decorations(false)
+        .map_err(|error| format!("Не удалось скрыть рамку управления котиком: {error}"))?;
+    control.set_shadow(false)
+        .map_err(|error| format!("Не удалось отключить тень управления котиком: {error}"))?;
+    control.set_always_on_top(true)
+        .map_err(|error| format!("Не удалось вывести область котика поверх окон: {error}"))?;
+    control.set_ignore_cursor_events(false)
         .map_err(|error| format!("Не удалось включить перетаскивание котика: {error}"))?;
-    window.set_position(PhysicalPosition::new(x, y))
-        .map_err(|error| format!("Не удалось разместить котика на экране: {error}"))?;
-    window.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
+    control.set_size(LogicalSize::new(control_width, control_height))
+        .map_err(|error| format!("Не удалось изменить размер области котика: {error}"))?;
+    if !control.is_visible().unwrap_or(false) {
+        control.set_position(PhysicalPosition::new(control_x, control_y))
+            .map_err(|error| format!("Не удалось разместить область котика: {error}"))?;
+    }
+    control.emit("winisland-companion-update", &config)
+        .map_err(|error| format!("Не удалось передать настройки области котика: {error}"))?;
+    control.show().map_err(|error| format!("Не удалось показать область перемещения котика: {error}"))?;
+
     Ok(())
 }
 
@@ -380,19 +431,19 @@ struct CompanionMonitorBounds {
 #[tauri::command]
 fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonitorBounds, String> {
     let window = app.get_webview_window("companion-overlay")
-        .ok_or_else(|| "Окно большого котика ещё не создано.".to_string())?;
+        .ok_or_else(|| "Полноэкранный слой котика ещё не создан.".to_string())?;
     let monitor = window.current_monitor()
         .map_err(|error| format!("Не удалось определить монитор котика: {error}"))?
         .or(window.primary_monitor()
             .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
         .ok_or_else(|| "Не найден монитор для котика.".to_string())?;
     let position = monitor.position();
-    let size = monitor.size();
+    let monitor_size = monitor.size();
     Ok(CompanionMonitorBounds {
         left: i64::from(position.x),
         top: i64::from(position.y),
-        right: i64::from(position.x) + i64::from(size.width),
-        bottom: i64::from(position.y) + i64::from(size.height),
+        right: i64::from(position.x) + i64::from(monitor_size.width),
+        bottom: i64::from(position.y) + i64::from(monitor_size.height),
         scale_factor: monitor.scale_factor(),
     })
 }
