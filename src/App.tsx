@@ -1010,7 +1010,7 @@ function IslandApp() {
     const resize = async () => {
       try {
         const scale = prefs.islandScale;
-        const width = Math.ceil(640 * scale + 10);
+        const width = Math.ceil(640 * scale + 20);
         const height = expanded ? Math.ceil(686 * scale + 8) : Math.ceil(76 * scale + 8);
         await getCurrentWindow().setSize(new LogicalSize(width, height));
       } catch { /* Window resizing may be unavailable during shutdown. */ }
@@ -1019,8 +1019,8 @@ function IslandApp() {
   }, [expanded, prefs.islandScale]);
   useEffect(() => {
     const selectingScreenRegion = screenshot !== null && screenshotMode !== "full";
-    void getCurrentWindow().setAlwaysOnTop(effectsFullscreen || selectingScreenRegion || !expanded || prefs.pinned).catch(() => {});
-  }, [expanded, prefs.pinned, effectsFullscreen, screenshot, screenshotMode]);
+    void getCurrentWindow().setAlwaysOnTop(effectsFullscreen || selectingScreenRegion || !expanded || prefs.pinned || prefs.fullscreenCompanion).catch(() => {});
+  }, [expanded, prefs.pinned, prefs.fullscreenCompanion, effectsFullscreen, screenshot, screenshotMode]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
 
   const clockText = useMemo(() => clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !prefs.clock24Hour }), [clock, prefs.clock24Hour]);
