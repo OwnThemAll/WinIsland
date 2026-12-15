@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "WinIsland",
-        "width": 330,
-        "height": 46,
+        "width": 379,
+        "height": 55,
         "minWidth": 320,
         "minHeight": 44,
         "center": true,
