@@ -5,6 +5,7 @@ const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 const config = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 const mainWindow = config.app.windows.find(window => window.label === "main");
 
+assert.match(app, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the compact logo must open the island");
 assert.match(app, /island\.getBoundingClientRect\(\)/, "native sizing must use the island's rendered bounds");
 assert.match(app, /window\.getComputedStyle\(shell\)/, "native sizing must include computed shell padding");
 assert.match(app, /paddingLeft[\s\S]*paddingRight[\s\S]*paddingTop[\s\S]*paddingBottom/, "all four shell gutters must be included");
