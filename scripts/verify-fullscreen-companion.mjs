@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
 const native = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const capability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/companion.json", import.meta.url), "utf8"));
@@ -30,5 +31,12 @@ assert.match(css, /\.companion-overlay-shell/);
 assert.match(css, /@keyframes companion-tail-sway/);
 assert.ok(capability.windows.includes("companion-overlay"), "the full-screen visual window must have its own Tauri capability");
 assert.ok(capability.windows.includes("companion-control"), "the drag surface must have its own Tauri capability");
+
+// Transparent full-monitor companion windows must not render the opaque startup splash.
+assert.match(main, /params\.get\("companion"\) === "1"/);
+assert.match(main, /params\.get\("companionControl"\) === "1"/);
+assert.match(main, /const isDesktopOverlay = isWeatherOverlay \|\| isCompanionWindow;/);
+assert.match(main, /if \(isDesktopOverlay\) \{\s*document\.getElementById\("boot-screen"\)\?\.remove\(\);/);
+assert.match(main, /if \(!isDesktopOverlay\)/);
 
 console.log("Fullscreen desktop companion wiring verified.");
