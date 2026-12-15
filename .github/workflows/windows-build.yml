@@ -2,9 +2,9 @@ name: Windows build
 
 on:
   pull_request:
-    branches: [main, "feature/fullscreen-cat-preview"]
-  push:
     branches: [main]
+  push:
+    branches: [main, "feature/fullscreen-cat-preview"]
     tags: ["v*"]
   workflow_dispatch:
 
