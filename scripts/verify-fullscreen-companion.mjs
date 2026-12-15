@@ -9,7 +9,8 @@ const capability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/co
 
 assert.match(app, /fullscreenCompanion/);
 assert.match(app, /companionSize/);
-assert.match(app, /const width = Math\.ceil\(640 \* scale \+ 20\)/, "the native island window must include both horizontal CSS gutters");
+assert.match(app, /const bounds = island\.getBoundingClientRect\(\)/, "the native island window must be sized from the rendered island bounds");
+assert.match(app, /paddingLeft[\s\S]*paddingRight/, "the native window must include both horizontal shell gutters");
 assert.match(app, /prefs\.fullscreenCompanion\)\.catch\(\(\) => \{\}\)/, "the island must stay above the full-screen cat while it is enabled");
 assert.match(app, /winisland\.companionPosition/);
 assert.match(app, /winisland-companion-update/);
