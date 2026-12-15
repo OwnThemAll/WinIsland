@@ -1007,15 +1007,51 @@ function IslandApp() {
     return () => window.clearInterval(id);
   }, [timerRunning, timerDeadline]);
   useEffect(() => {
+    let active = true;
+    let resizeFrame = 0;
+    const shell = document.querySelector<HTMLElement>(".desktop-shell");
+    const island = shell?.querySelector<HTMLElement>(".island");
+    const panel = island?.querySelector<HTMLElement>(".panel");
+
     const resize = async () => {
+      if (!active || !shell || !island) return;
       try {
-        const scale = prefs.islandScale;
-        const width = Math.ceil(640 * scale + 20);
-        const height = expanded ? Math.ceil(686 * scale + 8) : Math.ceil(76 * scale + 8);
+        // Measure the rendered (scaled) island rather than relying on stale
+        // fixed dimensions. Include the shell's real CSS padding so neither
+        // rounded border is clipped by the native transparent window.
+        const bounds = island.getBoundingClientRect();
+        const shellStyle = window.getComputedStyle(shell);
+        const paddingLeft = Number.parseFloat(shellStyle.paddingLeft) || 0;
+        const paddingRight = Number.parseFloat(shellStyle.paddingRight) || 0;
+        const paddingTop = Number.parseFloat(shellStyle.paddingTop) || 0;
+        const paddingBottom = Number.parseFloat(shellStyle.paddingBottom) || 0;
+        const width = Math.max(320, Math.ceil(bounds.width + paddingLeft + paddingRight));
+        const height = Math.max(44, Math.ceil(bounds.height + paddingTop + paddingBottom));
         await getCurrentWindow().setSize(new LogicalSize(width, height));
-      } catch { /* Window resizing may be unavailable during shutdown. */ }
+      } catch (error) {
+        if (active) {
+          setToast("Не удалось изменить размер острова: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
+        }
+      }
     };
-    void resize();
+
+    const scheduleResize = () => {
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(() => { void resize(); });
+    };
+    const onPanelTransitionEnd = (event: TransitionEvent) => {
+      // max-height animates for 480 ms; resize once more at its final height
+      // so the last part of the panel cannot remain clipped.
+      if (event.propertyName === "max-height") scheduleResize();
+    };
+
+    panel?.addEventListener("transitionend", onPanelTransitionEnd);
+    scheduleResize();
+    return () => {
+      active = false;
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      panel?.removeEventListener("transitionend", onPanelTransitionEnd);
+    };
   }, [expanded, prefs.islandScale]);
   useEffect(() => {
     const selectingScreenRegion = screenshot !== null && screenshotMode !== "full";
