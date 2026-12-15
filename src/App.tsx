@@ -1968,7 +1968,7 @@ function IslandApp() {
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
-        <button className="compact-cover" onClick={() => setTab("home")} aria-label="Главная">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
+        <button className="compact-cover" onClick={() => { setTab("home"); setExpanded(true); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
