@@ -4,10 +4,15 @@ import App from "./App";
 import WeatherEffectsOverlay from "./WeatherEffectsOverlay";
 import "./styles.css";
 
-const isWeatherOverlay = new URLSearchParams(window.location.search).get("overlay") === "1";
+const params = new URLSearchParams(window.location.search);
+const isWeatherOverlay = params.get("overlay") === "1";
+const isCompanionWindow = params.get("companion") === "1" || params.get("companionControl") === "1";
+const isDesktopOverlay = isWeatherOverlay || isCompanionWindow;
 
-// A fullscreen effects window must remain transparent: never leave the startup splash above its particles.
-if (isWeatherOverlay) {
+// Full-screen transparent windows must never display the opaque startup splash.
+// The splash belongs only to the compact main island; on desktop overlay windows
+// it would cover the weather particles or the companion before they become visible.
+if (isDesktopOverlay) {
   document.getElementById("boot-screen")?.remove();
 }
 
@@ -17,7 +22,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   </React.StrictMode>
 );
 
-if (!isWeatherOverlay) {
+if (!isDesktopOverlay) {
   requestAnimationFrame(() => {
     const bootScreen = document.getElementById("boot-screen");
     if (!bootScreen) return;
