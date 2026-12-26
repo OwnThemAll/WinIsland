@@ -99,7 +99,7 @@ function readPrefs(): Preferences {
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
     const storedVersion = Number(readStored("winisland.preferencesVersion") || "1");
-    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 4;
+    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 5;
     const expandOnHover = migrateHoverDefault
       ? true
       : typeof v.expandOnHover === "boolean" ? v.expandOnHover : DEFAULT_PREFS.expandOnHover;
@@ -132,15 +132,15 @@ function readPrefs(): Preferences {
       companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize
     };
 
-    // Previous test builds could persist hover expansion as disabled. Migrate once
-    // to the reliable native cursor-based behavior; users can turn it off afterward.
+    // Previous test builds could persist hover expansion as disabled. Re-enable it
+    // once more after switching the native hit-test to Tauri's physical coordinates.
     if (migrateHoverDefault) {
       writeStored("winisland.preferences", JSON.stringify({ ...v, expandOnHover: true }));
     }
-    writeStored("winisland.preferencesVersion", "4");
+    writeStored("winisland.preferencesVersion", "5");
     return prefs;
   } catch {
-    writeStored("winisland.preferencesVersion", "4");
+    writeStored("winisland.preferencesVersion", "5");
     return DEFAULT_PREFS;
   }
 }
@@ -1960,6 +1960,7 @@ function IslandApp() {
     if (!prefs.expandOnHover) return;
     let active = true;
     let inFlight = false;
+    let cursorErrorReported = false;
     const pollCursor = async () => {
       if (!active || inFlight) return;
       inFlight = true;
@@ -1980,8 +1981,11 @@ function IslandApp() {
             }).catch(() => {});
           }, 240);
         }
-      } catch {
-        // Keep the current state if the native cursor query is temporarily unavailable.
+      } catch (error) {
+        if (active && !cursorErrorReported) {
+          cursorErrorReported = true;
+          setToast("Не удалось определить наведение: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
+        }
       } finally {
         inFlight = false;
       }
