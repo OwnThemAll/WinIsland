@@ -21,8 +21,9 @@ assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{
 assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
-assert.match(app, /return <main onPointerEnter=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(true\); \}\} onPointerLeave=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(false\); \}\} className=\{"desktop-shell/, "hover expansion must be handled by the actual desktop WebView root");
-assert.doesNotMatch(app, /<section className="island" onMouseEnter/, "the transformed child must not own the only hover hit target");
+assert.match(app, /return <main[\\s\\S]*?onPointerEnter=\{\(\) => \{[\\s\\S]*?setExpanded\(true\)/, "hovering the desktop WebView root must expand the island");
+assert.match(app, /onPointerLeave=\{event => \{[\\s\\S]*?document\.elementFromPoint\(pointerX, pointerY\)[\\s\\S]*?setExpanded\(false\)[\\s\\S]*?\}, 180\)/, "a resize-generated pointerleave must be checked before collapsing");
+assert.doesNotMatch(app, /<section className="island" onMouseEnter/, "the child island must not own the only hover hit target");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
 assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
@@ -30,6 +31,8 @@ assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations mus
 assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");
 assert.doesNotMatch(css, /transform:scale\(var\(--island-scale/, "island scale must not be a paint-only transform");
 assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \.island \{ border-radius: 999px !important; \}/, "the compact island must remain a rounded pill");
+assert.match(css, /clip-path: inset\(0 round 999px\) !important/, "the compact shape must be clipped to a pill silhouette");
+assert.match(css, /clip-path: inset\(0 round 26px\) !important/, "the expanded shape must be clipped to rounded corners");
 assert.match(app, /island\.getBoundingClientRect\(\)/, "native sizing must use the island's rendered bounds");
 assert.match(app, /window\.getComputedStyle\(shell\)/, "native sizing must include computed shell padding");
 assert.match(app, /paddingLeft[\s\S]*paddingRight[\s\S]*paddingTop[\s\S]*paddingBottom/, "all four shell gutters must be included");
