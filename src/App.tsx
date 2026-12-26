@@ -582,6 +582,7 @@ function AiBrowserToolbar() {
 function IslandApp() {
   const [expanded, setExpanded] = useState(false);
   const hoverLeaveTimeoutRef = useRef<number | null>(null);
+  const hoverResizeGraceUntilRef = useRef(0);
   const [tab, setTab] = useState<TabId>("home");
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
   const [clock, setClock] = useState(() => new Date());
@@ -1924,31 +1925,54 @@ function IslandApp() {
       setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
     }
   };
+  const expandIsland = () => {
+    if (hoverLeaveTimeoutRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimeoutRef.current);
+      hoverLeaveTimeoutRef.current = null;
+    }
+    // Reserve the expanded native WebView bounds before animating its contents.
+    // Resizing only after the CSS transition can produce a synthetic pointerleave
+    // on Windows, which immediately reverses the expansion.
+    const scale = Math.max(0.5, Math.min(0.72, prefs.islandScale));
+    const width = Math.ceil(640 * scale + 20);
+    const height = Math.ceil(735 * scale + 11);
+    hoverResizeGraceUntilRef.current = Date.now() + 950;
+    void getCurrentWindow().setSize(new LogicalSize(width, height)).catch(error => {
+      setToast("Не удалось подготовить размер острова: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
+    });
+    setExpanded(true);
+  };
+  const collapseIsland = () => {
+    if (hoverLeaveTimeoutRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimeoutRef.current);
+      hoverLeaveTimeoutRef.current = null;
+    }
+    setExpanded(false);
+  };
+  const toggleIslandExpanded = () => {
+    if (expanded) collapseIsland();
+    else expandIsland();
+  };
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main
     onPointerEnter={() => {
-      if (hoverLeaveTimeoutRef.current !== null) {
-        window.clearTimeout(hoverLeaveTimeoutRef.current);
-        hoverLeaveTimeoutRef.current = null;
-      }
-      if (prefs.expandOnHover) setExpanded(true);
+      if (prefs.expandOnHover) expandIsland();
     }}
     onPointerLeave={event => {
       if (!prefs.expandOnHover) return;
       if (hoverLeaveTimeoutRef.current !== null) window.clearTimeout(hoverLeaveTimeoutRef.current);
       const pointerX = event.clientX;
       const pointerY = event.clientY;
-      // Native WebView resizing can emit a synthetic pointerleave even when
-      // the cursor is still over the island. Re-check the hit target after
-      // the OS has applied the new window bounds before collapsing.
+      // Defer leave handling until the native resize/expand animation has settled.
+      const delay = Math.max(220, hoverResizeGraceUntilRef.current - Date.now() + 100);
       hoverLeaveTimeoutRef.current = window.setTimeout(() => {
         hoverLeaveTimeoutRef.current = null;
         const root = document.querySelector(".desktop-shell");
         const hit = document.elementFromPoint(pointerX, pointerY);
-        if (hit && root?.contains(hit)) return;
-        setExpanded(false);
-      }, 180);
+        if (root?.matches(":hover") || (hit && root?.contains(hit))) return;
+        collapseIsland();
+      }, delay);
     }}
     className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ "--island-wallpaper": (prefs.trackCoverBackground && media.thumbnail) ? "url(" + prefsTrackCoverUrl(media.thumbnail) + ")" : (prefs.wallpaper ? "url(" + prefs.wallpaper + ")" : "none"), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
     <svg className="liquid-filter-defs" aria-hidden="true" focusable="false">
@@ -1964,18 +1988,18 @@ function IslandApp() {
     <section className="island">
       <header className="island-compact">
         <div className="drag-grip" title="Перетащить остров" onMouseDown={event => { if (event.button !== 0) return; event.preventDefault(); void getCurrentWindow().startDragging().catch(() => {}); }}><Grip size={18}/></div>
-        <button className="compact-cover" onClick={() => { setTab("home"); setExpanded(true); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
-        <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
+        <button className="compact-cover" onClick={() => { setTab("home"); expandIsland(); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
+        <button className="compact-track" onClick={() => { setTab("home"); expandIsland(); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
           <span>{media.available ? [media.artist || media.album, activityName].filter(Boolean).join(" · ") : "Открой панель · " + clockText}</span>
         </button>
         <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood} color={prefs.companionColor}/>}<span className="compact-clock">{clockText}</span></span>
         <button className={"always-on-top-toggle " + (prefs.pinned ? "active" : "")} type="button" onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Отключить режим поверх всех окон" : "Включить режим поверх всех окон"} title={prefs.pinned ? "Поверх всех окон: включено" : "Поверх всех окон: выключено"} aria-pressed={prefs.pinned}><Pin size={13}/></button>
         {effectsFullscreen && <button className="effects-compact-exit" onClick={() => setEffectsFullscreen(false)} aria-label="Выключить полноэкранный эффект" title="Выключить полноэкранный эффект"><X size={13}/></button>}
-        <button className="expand-button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
+        <button className="expand-button" onClick={toggleIslandExpanded} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
       <div className="panel">
-        <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-star.png" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={() => setExpanded(false)} aria-label="Свернуть"><X size={16}/></button></div></div>
+        <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-star.png" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={collapseIsland} aria-label="Свернуть"><X size={16}/></button></div></div>
         <nav className="tab-row" aria-label="Разделы">{TABS.map(({ id, label, icon: Icon }) => <button key={id} className={"tab " + (tab === id ? "active" : "")} onClick={() => setTab(id)}><Icon size={15}/><span>{label}</span></button>)}</nav>
         <div className="page-content" key={tab}>
           {tab === "home" && <section className="home-page">
