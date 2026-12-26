@@ -284,11 +284,8 @@ fn set_companion_overlay(
     color: String,
 ) -> Result<(), String> {
     if !enabled {
-        if let Some(control) = app.get_webview_window("companion-control") {
-            control.close().map_err(|error| format!("Не удалось закрыть управление котиком: {error}"))?;
-        }
         if let Some(overlay) = app.get_webview_window("companion-overlay") {
-            overlay.close().map_err(|error| format!("Не удалось закрыть полноэкранный слой котика: {error}"))?;
+            overlay.close().map_err(|error| format!("Не удалось закрыть окно котика: {error}"))?;
         }
         return Ok(());
     }
@@ -314,16 +311,14 @@ fn set_companion_overlay(
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
     let scale = monitor.scale_factor().max(0.5);
-    let logical_width = f64::from(monitor_size.width) / scale;
-    let logical_height = f64::from(monitor_size.height) / scale;
-    let control_width = f64::from(size);
-    let control_height = f64::from(size) * (140.0 / 180.0);
-    let control_width_px = (control_width * scale).ceil() as i64;
-    let control_height_px = (control_height * scale).ceil() as i64;
-    let margin = (34.0 * scale).ceil() as i64;
-    let control_x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - control_width_px - margin)
+    let cat_width = f64::from(size);
+    let cat_height = cat_width * (140.0 / 180.0);
+    let cat_width_px = (cat_width * scale).ceil() as i64;
+    let cat_height_px = (cat_height * scale).ceil() as i64;
+    let margin = (30.0 * scale).ceil() as i64;
+    let initial_x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - cat_width_px - margin)
         .max(i64::from(monitor_position.x)) as i32;
-    let control_y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - control_height_px - margin * 2)
+    let initial_y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - cat_height_px - margin)
         .max(i64::from(monitor_position.y)) as i32;
 
     let overlay_url = format!(
@@ -331,16 +326,16 @@ fn set_companion_overlay(
         size,
         color.trim_start_matches('#')
     );
-    let overlay = if let Some(existing) = app.get_webview_window("companion-overlay") {
-        existing
+    let (overlay, is_new) = if let Some(existing) = app.get_webview_window("companion-overlay") {
+        (existing, false)
     } else {
-        WebviewWindowBuilder::new(
+        let created = WebviewWindowBuilder::new(
             &app,
             "companion-overlay",
             WebviewUrl::App(overlay_url.into()),
         )
         .title("WinIsland desktop cat")
-        .inner_size(logical_width, logical_height)
+        .inner_size(cat_width, cat_height)
         .decorations(false)
         .transparent(true)
         .no_redirection_bitmap(true)
@@ -351,74 +346,32 @@ fn set_companion_overlay(
         .focused(false)
         .visible(false)
         .build()
-        .map_err(|error| format!("Не удалось создать полноэкранный слой котика: {error}"))?
+        .map_err(|error| format!("Не удалось создать окно котика: {error}"))?;
+        (created, true)
     };
 
     overlay.set_decorations(false)
-        .map_err(|error| format!("Не удалось скрыть рамку слоя котика: {error}"))?;
+        .map_err(|error| format!("Не удалось скрыть рамку окна котика: {error}"))?;
     overlay.set_shadow(false)
-        .map_err(|error| format!("Не удалось отключить тень слоя котика: {error}"))?;
+        .map_err(|error| format!("Не удалось отключить тень окна котика: {error}"))?;
     overlay.set_always_on_top(true)
-        .map_err(|error| format!("Не удалось закрепить слой котика поверх окон: {error}"))?;
-    overlay.set_size(PhysicalSize::new(monitor_size.width, monitor_size.height))
-        .map_err(|error| format!("Не удалось растянуть слой котика на монитор: {error}"))?;
-    overlay.set_position(PhysicalPosition::new(monitor_position.x, monitor_position.y))
-        .map_err(|error| format!("Не удалось расположить слой котика на мониторе: {error}"))?;
-    overlay.set_ignore_cursor_events(true)
-        .map_err(|error| format!("Не удалось включить сквозные клики слоя котика: {error}"))?;
+        .map_err(|error| format!("Не удалось закрепить котика поверх окон: {error}"))?;
+    overlay.set_size(LogicalSize::new(cat_width, cat_height))
+        .map_err(|error| format!("Не удалось изменить размер окна котика: {error}"))?;
+    // The cat is drawn in this same small transparent window. It receives
+    // pointer input directly, so no second transparent drag window can cover it.
+    overlay.set_ignore_cursor_events(false)
+        .map_err(|error| format!("Не удалось включить перетаскивание котика: {error}"))?;
+    if is_new || !overlay.is_visible().unwrap_or(false) {
+        overlay.set_position(PhysicalPosition::new(initial_x, initial_y))
+            .map_err(|error| format!("Не удалось разместить окно котика: {error}"))?;
+    }
     overlay.emit("winisland-companion-update", &config)
         .map_err(|error| format!("Не удалось передать настройки котику: {error}"))?;
-    overlay.show().map_err(|error| format!("Не удалось показать полноэкранный слой котика: {error}"))?;
+    overlay.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
 
-    // Keep the regular island above the transparent full-monitor pet layer.
+    // Keep the interactive island above the transparent pet when they overlap.
     let _ = main.set_always_on_top(true);
-
-    let control_url = format!("index.html?companionControl=1&size={}", size);
-    let control = if let Some(existing) = app.get_webview_window("companion-control") {
-        existing
-    } else {
-        WebviewWindowBuilder::new(
-            &app,
-            "companion-control",
-            WebviewUrl::App(control_url.into()),
-        )
-        .title("WinIsland cat controls")
-        .inner_size(control_width, control_height)
-        .decorations(false)
-        .transparent(true)
-        .no_redirection_bitmap(true)
-        .shadow(false)
-        .always_on_top(true)
-        .resizable(false)
-        .skip_taskbar(true)
-        .focused(false)
-        .visible(false)
-        .build()
-        .map_err(|error| format!("Не удалось создать область перемещения котика: {error}"))?
-    };
-
-    control.set_decorations(false)
-        .map_err(|error| format!("Не удалось скрыть рамку управления котиком: {error}"))?;
-    control.set_shadow(false)
-        .map_err(|error| format!("Не удалось отключить тень управления котиком: {error}"))?;
-    control.set_always_on_top(true)
-        .map_err(|error| format!("Не удалось вывести область котика поверх окон: {error}"))?;
-    control.set_ignore_cursor_events(false)
-        .map_err(|error| format!("Не удалось включить перетаскивание котика: {error}"))?;
-    control.set_size(LogicalSize::new(control_width, control_height))
-        .map_err(|error| format!("Не удалось изменить размер области котика: {error}"))?;
-    if !control.is_visible().unwrap_or(false) {
-        control.set_position(PhysicalPosition::new(control_x, control_y))
-            .map_err(|error| format!("Не удалось разместить область котика: {error}"))?;
-    }
-    control.emit("winisland-companion-update", &config)
-        .map_err(|error| format!("Не удалось передать настройки области котика: {error}"))?;
-    control.show().map_err(|error| format!("Не удалось показать область перемещения котика: {error}"))?;
-
-    // The drag surface is shown after the island; raise the island again so
-    // neither transparent pet window can sit in front of its controls.
-    let _ = main.set_always_on_top(true);
-
     Ok(())
 }
 
@@ -434,10 +387,12 @@ struct CompanionMonitorBounds {
 
 #[tauri::command]
 fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonitorBounds, String> {
-    let window = app.get_webview_window("companion-overlay")
-        .ok_or_else(|| "Полноэкранный слой котика ещё не создан.".to_string())?;
+    // Use the always-present main window rather than the cat window itself.
+    // The cat may request its bounds while its own WebView is still starting.
+    let window = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
     let monitor = window.current_monitor()
-        .map_err(|error| format!("Не удалось определить монитор котика: {error}"))?
+        .map_err(|error| format!("Не удалось определить монитор WinIsland: {error}"))?
         .or(window.primary_monitor()
             .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
         .ok_or_else(|| "Не найден монитор для котика.".to_string())?;
@@ -450,6 +405,105 @@ fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonito
         bottom: i64::from(position.y) + i64::from(monitor_size.height),
         scale_factor: monitor.scale_factor(),
     })
+}
+
+#[tauri::command]
+fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), String> {
+    // Only the age-appropriate, guardian-consent-gated ChatGPT entry is enabled
+    // in the picker. Do not silently accept arbitrary external URLs here.
+    let target_url = match provider.as_str() {
+        "chatgpt" => "https://chatgpt.com/",
+        _ => return Err("Этот ИИ-сервис недоступен в текущем выборе.".to_string()),
+    };
+
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    let main_position = main.outer_position()
+        .map_err(|error| format!("Не удалось определить положение WinIsland: {error}"))?;
+    let main_size = main.inner_size()
+        .map_err(|error| format!("Не удалось определить размер WinIsland: {error}"))?;
+    let scale = main.scale_factor()
+        .map_err(|error| format!("Не удалось определить масштаб экрана: {error}"))?
+        .max(0.5);
+    let toolbar_height = 48.0;
+    let toolbar_height_px = (toolbar_height * scale).ceil() as u32;
+    let page_height_px = main_size.height.saturating_sub(toolbar_height_px).max(100);
+
+    if let Some(existing) = app.get_webview_window("ai-provider") {
+        existing.close().map_err(|error| format!("Не удалось закрыть предыдущую страницу ИИ: {error}"))?;
+    }
+    if let Some(existing) = app.get_webview_window("ai-browser-toolbar") {
+        existing.close().map_err(|error| format!("Не удалось закрыть панель навигации ИИ: {error}"))?;
+    }
+
+    let url = target_url.parse()
+        .map_err(|error| format!("Некорректный адрес сервиса ИИ: {error}"))?;
+    let browser = WebviewWindowBuilder::new(
+        &app,
+        "ai-provider",
+        WebviewUrl::External(url),
+    )
+    .title("WinIsland · ChatGPT")
+    .inner_size(
+        f64::from(main_size.width) / scale,
+        f64::from(page_height_px) / scale,
+    )
+    .decorations(false)
+    .transparent(false)
+    .shadow(false)
+    .always_on_top(true)
+    .resizable(false)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible(false)
+    .build()
+    .map_err(|error| format!("Не удалось открыть страницу ChatGPT: {error}"))?;
+    browser.set_position(PhysicalPosition::new(
+        main_position.x,
+        main_position.y + toolbar_height_px as i32,
+    )).map_err(|error| format!("Не удалось расположить страницу ChatGPT: {error}"))?;
+
+    let toolbar = WebviewWindowBuilder::new(
+        &app,
+        "ai-browser-toolbar",
+        WebviewUrl::App("index.html?aiBrowserToolbar=1".into()),
+    )
+    .title("WinIsland · Навигация ИИ")
+    .inner_size(f64::from(main_size.width) / scale, toolbar_height)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(true)
+    .resizable(false)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible(false)
+    .build()
+    .map_err(|error| format!("Не удалось создать панель возврата к выбору ИИ: {error}"))?;
+    toolbar.set_position(main_position)
+        .map_err(|error| format!("Не удалось расположить панель навигации ИИ: {error}"))?;
+
+    browser.show().map_err(|error| format!("Не удалось показать страницу ChatGPT: {error}"))?;
+    toolbar.show().map_err(|error| format!("Не удалось показать панель навигации ИИ: {error}"))?;
+    main.hide().map_err(|error| format!("Не удалось временно скрыть островок: {error}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn close_ai_provider_view(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(toolbar) = app.get_webview_window("ai-browser-toolbar") {
+        toolbar.close().map_err(|error| format!("Не удалось закрыть панель навигации ИИ: {error}"))?;
+    }
+    if let Some(browser) = app.get_webview_window("ai-provider") {
+        browser.close().map_err(|error| format!("Не удалось закрыть страницу ИИ: {error}"))?;
+    }
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    main.show().map_err(|error| format!("Не удалось вернуть WinIsland: {error}"))?;
+    main.set_always_on_top(true)
+        .map_err(|error| format!("Не удалось вернуть островок поверх окон: {error}"))?;
+    main.set_focus().map_err(|error| format!("Не удалось активировать WinIsland: {error}"))?;
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -853,7 +907,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, get_companion_monitor_bounds, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, get_companion_monitor_bounds, open_ai_provider_view, close_ai_provider_view, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
