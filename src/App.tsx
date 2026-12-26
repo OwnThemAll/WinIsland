@@ -78,7 +78,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 const EMPTY_MEDIA: MediaSession = { available: false, title: "", artist: "", album: "", appId: "", playbackState: "Unavailable", thumbnail: null, positionSeconds: 0, durationSeconds: 0, positionUpdatedAtUnixMs: 0 };
-const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: false, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", weatherDensity: 48, weatherSpeed: 1, weatherWind: 35, trackCoverBackground: false, showCompanion: true, companionColor: "#d88b4f", fullscreenCompanion: false, companionSize: 176, liquid: false };
+const DEFAULT_PREFS: Preferences = { clock24Hour: true, expandOnHover: true, accentColor: "violet", wallpaper: "", wallpaperName: "", launchAtStartup: false, theme: "dark", snowEnabled: true, glass: true, blur: 24, customAccent: "#a78bfa", customSurface: "#292633", customBackground: "#111018", customText: "#f6f5fa", islandScale: 0.56, pinned: false, weatherEffect: "none", weatherDensity: 48, weatherSpeed: 1, weatherWind: 35, trackCoverBackground: false, showCompanion: true, companionColor: "#d88b4f", fullscreenCompanion: false, companionSize: 176, liquid: false };
 function readStored(key: string): string | null {
   try { return localStorage.getItem(key); }
   catch { return null; }
@@ -94,11 +94,56 @@ const TABS: { id: TabId; label: string; icon: typeof Music2 }[] = [
   { id: "system", label: "Система", icon: Wifi }, { id: "appearance", label: "Оформление", icon: ImageIcon }
 ];
 function readPrefs(): Preferences {
-  try { const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
+  try {
+    const v = JSON.parse(readStored("winisland.preferences") || "{}") as Partial<Preferences>;
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
-    return { ...DEFAULT_PREFS, ...v, accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet", theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark", snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true, glass: typeof v.glass === "boolean" ? v.glass : true, blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24, customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa", customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633", customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018", customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa", wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "", islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale, pinned: typeof v.pinned === "boolean" ? v.pinned : false, weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none", showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true, companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor, liquid: typeof v.liquid === "boolean" ? v.liquid : false, weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48, weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1, weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35, trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false, fullscreenCompanion: typeof v.fullscreenCompanion === "boolean" ? v.fullscreenCompanion : false, companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize };
-  } catch { return DEFAULT_PREFS; }
+    const storedVersion = Number(readStored("winisland.preferencesVersion") || "1");
+    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 2;
+    const expandOnHover = migrateHoverDefault
+      ? true
+      : typeof v.expandOnHover === "boolean" ? v.expandOnHover : DEFAULT_PREFS.expandOnHover;
+
+    const prefs: Preferences = {
+      ...DEFAULT_PREFS,
+      ...v,
+      expandOnHover,
+      accentColor: colors.includes(v.accentColor as AccentColor) ? v.accentColor as AccentColor : "violet",
+      theme: themes.includes(v.theme as ThemeId) ? v.theme as ThemeId : "dark",
+      snowEnabled: typeof v.snowEnabled === "boolean" ? v.snowEnabled : true,
+      glass: typeof v.glass === "boolean" ? v.glass : true,
+      blur: typeof v.blur === "number" ? Math.max(0, Math.min(40, v.blur)) : 24,
+      customAccent: typeof v.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customAccent) ? v.customAccent : "#a78bfa",
+      customSurface: typeof v.customSurface === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customSurface) ? v.customSurface : "#292633",
+      customBackground: typeof v.customBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customBackground) ? v.customBackground : "#111018",
+      customText: typeof v.customText === "string" && /^#[0-9a-fA-F]{6}$/.test(v.customText) ? v.customText : "#f6f5fa",
+      wallpaper: typeof v.wallpaper === "string" ? v.wallpaper : "",
+      islandScale: typeof v.islandScale === "number" ? Math.max(0.5, Math.min(0.72, v.islandScale)) : DEFAULT_PREFS.islandScale,
+      pinned: typeof v.pinned === "boolean" ? v.pinned : false,
+      weatherEffect: ["none", "rain", "autumn", "snow", "sakura"].includes(v.weatherEffect as string) ? v.weatherEffect as WeatherEffect : "none",
+      showCompanion: typeof v.showCompanion === "boolean" ? v.showCompanion : true,
+      companionColor: typeof v.companionColor === "string" && /^#[0-9a-fA-F]{6}$/.test(v.companionColor) ? v.companionColor : DEFAULT_PREFS.companionColor,
+      liquid: typeof v.liquid === "boolean" ? v.liquid : false,
+      weatherDensity: Number.isInteger(v.weatherDensity) ? Math.max(12, Math.min(240, Number(v.weatherDensity))) : 48,
+      weatherSpeed: typeof v.weatherSpeed === "number" && Number.isFinite(v.weatherSpeed) ? Math.max(0.4, Math.min(2.5, v.weatherSpeed)) : 1,
+      weatherWind: typeof v.weatherWind === "number" && Number.isFinite(v.weatherWind) ? Math.max(0, Math.min(100, v.weatherWind)) : 35,
+      trackCoverBackground: typeof v.trackCoverBackground === "boolean" ? v.trackCoverBackground : false,
+      fullscreenCompanion: typeof v.fullscreenCompanion === "boolean" ? v.fullscreenCompanion : false,
+      companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize
+    };
+
+    // The old release defaulted hover expansion to off. Migrate once so the
+    // updated island opens immediately on hover while keeping future user
+    // choices (including explicitly turning hover expansion off).
+    if (migrateHoverDefault) {
+      writeStored("winisland.preferences", JSON.stringify({ ...v, expandOnHover: true }));
+    }
+    writeStored("winisland.preferencesVersion", "2");
+    return prefs;
+  } catch {
+    writeStored("winisland.preferencesVersion", "2");
+    return DEFAULT_PREFS;
+  }
 }
 function resolveActivityName(available: boolean, appId: string, title: string, artist: string, album: string): string {
   if (!available) return "Нет активности";
@@ -1892,16 +1937,8 @@ function IslandApp() {
       </defs>
     </svg>
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
-      <header
-        className="island-compact"
-        onMouseDown={event => {
-          if (event.button !== 0) return;
-          const target = event.target as HTMLElement;
-          if (target.closest(".compact-cover, .always-on-top-toggle, .effects-compact-exit, .expand-button")) return;
-          void getCurrentWindow().startDragging().catch(() => {});
-        }}
-      >
-        <div className="drag-grip" title="Перетащить остров"><Grip size={18}/></div>
+      <header className="island-compact">
+        <div className="drag-grip" title="Перетащить остров" onMouseDown={event => { if (event.button !== 0) return; event.preventDefault(); void getCurrentWindow().startDragging().catch(() => {}); }}><Grip size={18}/></div>
         <button className="compact-cover" onClick={() => { setTab("home"); setExpanded(true); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
