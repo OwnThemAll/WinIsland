@@ -3,8 +3,7 @@
   "identifier": "companion",
   "description": "Minimal permissions for the standalone WinIsland desktop pet window",
   "windows": [
-    "companion-overlay",
-    "companion-control"
+    "companion-overlay"
   ],
   "permissions": [
     "core:default",
