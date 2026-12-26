@@ -1023,7 +1023,6 @@ function IslandApp() {
     };
   }, [expanded, prefs.islandScale]);
   useEffect(() => {
-    const selectingScreenRegion = screenshot !== null && screenshotMode !== "full";
     void getCurrentWindow().setAlwaysOnTop(true).catch(() => {});
   }, [expanded, prefs.pinned, prefs.fullscreenCompanion, effectsFullscreen, screenshot, screenshotMode]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
