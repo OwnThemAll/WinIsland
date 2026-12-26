@@ -55,7 +55,7 @@
 
 
 /* WinIsland compact-scale redesign and theme system */
-.island{width:640px;flex:0 0 640px;transform:scale(.5);transform-origin:top center}
+.island{width:640px;flex:0 0 640px}
 .desktop-shell{padding-top:4px}
 .island-compact{height:76px}
 .is-expanded .panel{max-height:610px}
@@ -164,7 +164,7 @@
 
 
 /* Readability and proportional scaling */
-.island{position:relative;z-index:2;transform:scale(var(--island-scale,.56));transform-origin:top center}
+.island{position:relative;z-index:2;zoom:var(--island-scale,.56);transform:none;transform-origin:top center}
 .compact-track strong{font-size:22px;line-height:1.2}
 .compact-track span{font-size:17px;line-height:1.25}
 .compact-live{gap:8px;font-size:22px}
@@ -560,3 +560,10 @@ button.ai-provider-card:hover{transform:translateY(-2px);border-color:rgba(var(-
 .companion-overlay-error{position:absolute;left:2px;right:2px;bottom:0;padding:2px 4px;border-radius:5px;background:rgba(120,30,30,.9);color:white;font-size:8px;line-height:1.2;text-align:center}
 @media(max-width:420px){.ai-provider-grid{grid-template-columns:1fr}.ai-provider-card{min-height:70px}}
 
+
+
+/* Keep the compact island pill-shaped and keep its hit-test/layout bounds in sync.
+   CSS zoom scales layout; transform only scales painting and caused a mismatch
+   with the small native Tauri window. */
+.desktop-shell:not(.is-expanded) .island { border-radius: 999px !important; }
+.desktop-shell.is-expanded .island { border-radius: 26px !important; }
