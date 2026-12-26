@@ -28,6 +28,8 @@ assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must
 assert.match(app, /<header className="island-compact" onMouseEnter=/, "the visible compact capsule header must independently receive hover events");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
+assert.match(app, /storedVersion < 3/, "existing installations must receive the hover-enabled migration");
+assert.match(app, /preferencesVersion", "3"/, "the hover preference migration must be versioned for existing installs");
 assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
 
 assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");
