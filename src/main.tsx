@@ -6,12 +6,13 @@ import "./styles.css";
 
 const params = new URLSearchParams(window.location.search);
 const isWeatherOverlay = params.get("overlay") === "1";
-const isCompanionWindow = params.get("companion") === "1" || params.get("companionControl") === "1";
-const isDesktopOverlay = isWeatherOverlay || isCompanionWindow;
+const isCompanionWindow = params.get("companion") === "1";
+const isAiBrowserToolbar = params.get("aiBrowserToolbar") === "1";
+const isDesktopOverlay = isWeatherOverlay || isCompanionWindow || isAiBrowserToolbar;
 
 // Full-screen transparent windows must never display the opaque startup splash.
 // The splash belongs only to the compact main island; on desktop overlay windows
-// it would cover the weather particles or the companion before they become visible.
+// it would cover the weather particles, the companion, or the AI browser toolbar before they become visible.
 if (isDesktopOverlay) {
   document.getElementById("boot-screen")?.remove();
 }
