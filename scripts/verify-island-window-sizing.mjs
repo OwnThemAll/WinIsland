@@ -21,8 +21,10 @@ assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{
 assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
-assert.ok(app.includes("return <main") && app.includes("onPointerEnter={() => {") && app.includes("if (prefs.expandOnHover) setExpanded(true);"), "hovering the desktop WebView root must expand the island");
-assert.ok(app.includes("onPointerLeave={event => {") && app.includes("document.elementFromPoint(pointerX, pointerY)") && app.includes("setExpanded(false);") && app.includes("}, 180);"), "a resize-generated pointerleave must be checked before collapsing");
+assert.ok(app.includes("onPointerEnter={() => {") && app.includes("if (prefs.expandOnHover) expandIsland();"), "hovering the desktop WebView root must expand the island");
+assert.ok(app.includes("hoverResizeGraceUntilRef.current = Date.now() + 950;") && app.includes("new LogicalSize(width, height)") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the native window must be pre-sized before the island expands");
+assert.ok(app.includes("root?.matches(\":hover\")") && app.includes("document.elementFromPoint(pointerX, pointerY)") && app.includes("collapseIsland();"), "a resize-generated pointerleave must not collapse while the cursor is still over the island");
+assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
 assert.doesNotMatch(app, /<section className="island" onMouseEnter/, "the child island must not own the only hover hit target");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
@@ -50,3 +52,6 @@ assert.equal(mainWindow.width, expectedWidth, "the initial width must fit the de
 assert.equal(mainWindow.height, expectedHeight, "the initial height must include the compact island borders and shell padding");
 
 console.log("Verified island hover expansion, clickable compact header, dedicated drag grip and native sizing.");
+
+assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \{[\s\S]*?clip-path: inset\(0 round 999px\) !important/ , "the compact WebView surface must be clipped to a pill");
+assert.match(css, /\.desktop-shell\.is-expanded \{[\s\S]*?clip-path: inset\(0 round 26px\) !important/, "the expanded WebView surface must keep rounded corners");
