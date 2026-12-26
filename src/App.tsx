@@ -1928,6 +1928,7 @@ function IslandApp() {
       setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
     }
   };
+  // Mouse hover fallbacks are kept here with the native resize handshake.
   const expandIsland = async () => {
     if (expanded || expandInProgressRef.current) return;
     expandInProgressRef.current = true;
