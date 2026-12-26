@@ -34,7 +34,7 @@ assert.equal(capability.windows.includes("companion-control"), false, "the old d
 
 // Only the dedicated grip is draggable; title and logo clicks must remain usable.
 assert.match(app, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*getCurrentWindow\(\)\.startDragging\(\)/);
-const compactHeaderStart = app.indexOf('<header className="island-compact">');
+const compactHeaderStart = app.indexOf('<header className="island-compact"');
 const compactHeaderTagEnd = app.indexOf(">", compactHeaderStart);
 const compactHeaderEnd = app.indexOf("</header>", compactHeaderStart);
 assert.ok(compactHeaderStart >= 0 && compactHeaderTagEnd > compactHeaderStart && compactHeaderEnd > compactHeaderTagEnd);
