@@ -768,6 +768,18 @@ function IslandApp() {
     return () => { active = false; };
   }, [prefs.fullscreenCompanion, prefs.companionSize, prefs.companionColor]);
 
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen<{ message?: string }>("winisland-companion-error", event => {
+      if (!active) return;
+      setToast("Большой котик: " + String(event.payload?.message || "Не удалось определить монитор.").slice(0, 130));
+    }).then(dispose => {
+      if (active) unlisten = dispose;
+      else dispose();
+    }).catch(() => {});
+    return () => { active = false; unlisten?.(); };
+  }, []);
   useEffect(() => { writeStored("winisland.preferences", JSON.stringify(prefs)); }, [prefs]);
   useEffect(() => { writeStored("winisland.shortcuts", JSON.stringify(shortcuts)); }, [shortcuts]);
   useEffect(() => { writeStored("winisland.note", note); }, [note]);
