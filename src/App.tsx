@@ -1013,9 +1013,12 @@ function IslandApp() {
     };
 
     panel?.addEventListener("transitionend", onPanelTransitionEnd);
-    scheduleResize();
+    // Keep the native window large during the CSS transition. Resizing on the
+    // first render frame would shrink it back before the panel has opened.
+    const resizeFallback = window.setTimeout(scheduleResize, 520);
     return () => {
       active = false;
+      window.clearTimeout(resizeFallback);
       if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
       panel?.removeEventListener("transitionend", onPanelTransitionEnd);
     };
