@@ -583,6 +583,7 @@ function IslandApp() {
   const [expanded, setExpanded] = useState(false);
   const hoverLeaveTimeoutRef = useRef<number | null>(null);
   const hoverResizeGraceUntilRef = useRef(0);
+  const expandInProgressRef = useRef(false);
   const [tab, setTab] = useState<TabId>("home");
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
   const [clock, setClock] = useState(() => new Date());
@@ -1025,7 +1026,7 @@ function IslandApp() {
   }, [expanded, prefs.islandScale]);
   useEffect(() => {
     const selectingScreenRegion = screenshot !== null && screenshotMode !== "full";
-    void getCurrentWindow().setAlwaysOnTop(effectsFullscreen || selectingScreenRegion || !expanded || prefs.pinned || prefs.fullscreenCompanion).catch(() => {});
+    void getCurrentWindow().setAlwaysOnTop(true).catch(() => {});
   }, [expanded, prefs.pinned, prefs.fullscreenCompanion, effectsFullscreen, screenshot, screenshotMode]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
 
@@ -1928,22 +1929,27 @@ function IslandApp() {
       setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
     }
   };
-  const expandIsland = () => {
+  const expandIsland = async () => {
+    if (expanded || expandInProgressRef.current) return;
+    expandInProgressRef.current = true;
     if (hoverLeaveTimeoutRef.current !== null) {
       window.clearTimeout(hoverLeaveTimeoutRef.current);
       hoverLeaveTimeoutRef.current = null;
     }
-    // Reserve the expanded native WebView bounds before animating its contents.
-    // Resizing only after the CSS transition can produce a synthetic pointerleave
-    // on Windows, which immediately reverses the expansion.
+    // Wait until Windows has applied the larger native WebView bounds before
+    // making the panel visible. Starting the CSS transition before this promise
+    // resolves lets the old compact window clip the opening animation.
     const scale = Math.max(0.5, Math.min(0.72, prefs.islandScale));
     const width = Math.ceil(640 * scale + 20);
     const height = Math.ceil(735 * scale + 11);
-    hoverResizeGraceUntilRef.current = Date.now() + 950;
-    void getCurrentWindow().setSize(new LogicalSize(width, height)).catch(error => {
+    hoverResizeGraceUntilRef.current = Date.now() + 1200;
+    try {
+      await getCurrentWindow().setSize(new LogicalSize(width, height));
+    } catch (error) {
       setToast("Не удалось подготовить размер острова: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
-    });
+    }
     setExpanded(true);
+    window.setTimeout(() => { expandInProgressRef.current = false; }, 0);
   };
   const collapseIsland = () => {
     if (hoverLeaveTimeoutRef.current !== null) {
@@ -1956,7 +1962,15 @@ function IslandApp() {
 
   return <main
     onPointerEnter={() => {
-      if (prefs.expandOnHover) expandIsland();
+      if (prefs.expandOnHover) void expandIsland();
+    }}
+    onMouseEnter={() => {
+      if (prefs.expandOnHover) void expandIsland();
+    }}
+    onMouseMove={() => {
+      // WebView2 can miss the initial enter notification after a native resize.
+      // Mouse movement over the capsule is an independent, low-cost fallback.
+      if (prefs.expandOnHover && !expanded && !expandInProgressRef.current) void expandIsland();
     }}
     onPointerLeave={event => {
       if (!prefs.expandOnHover) return;
@@ -1985,7 +1999,7 @@ function IslandApp() {
       </defs>
     </svg>
     <section className="island">
-      <header className="island-compact">
+      <header className="island-compact" onMouseEnter={() => { if (prefs.expandOnHover) void expandIsland(); }} onMouseMove={() => { if (prefs.expandOnHover && !expanded && !expandInProgressRef.current) void expandIsland(); }}>
         <div className="drag-grip" title="Перетащить остров" onMouseDown={event => { if (event.button !== 0) return; event.preventDefault(); void getCurrentWindow().startDragging().catch(() => {}); }}><Grip size={18}/></div>
         <button className="compact-cover" onClick={() => { setTab("home"); expandIsland(); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); expandIsland(); }}>
