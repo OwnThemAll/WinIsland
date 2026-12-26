@@ -1952,10 +1952,6 @@ function IslandApp() {
     }
     setExpanded(false);
   };
-  const toggleIslandExpanded = () => {
-    if (expanded) collapseIsland();
-    else expandIsland();
-  };
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main
@@ -1999,7 +1995,7 @@ function IslandApp() {
         <span className="compact-live">{prefs.showCompanion && <PixelCat mood={companionMood} color={prefs.companionColor}/>}<span className="compact-clock">{clockText}</span></span>
         <button className={"always-on-top-toggle " + (prefs.pinned ? "active" : "")} type="button" onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Отключить режим поверх всех окон" : "Включить режим поверх всех окон"} title={prefs.pinned ? "Поверх всех окон: включено" : "Поверх всех окон: выключено"} aria-pressed={prefs.pinned}><Pin size={13}/></button>
         {effectsFullscreen && <button className="effects-compact-exit" onClick={() => setEffectsFullscreen(false)} aria-label="Выключить полноэкранный эффект" title="Выключить полноэкранный эффект"><X size={13}/></button>}
-        <button className="expand-button" onClick={toggleIslandExpanded} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
+        <button className="expand-button" onClick={expandIsland} aria-expanded={expanded} aria-label="Открыть остров"><ChevronDown className={expanded ? "turned" : ""} size={17}/></button>
       </header>
       <div className="panel">
         <div className="panel-heading"><div><span className="eyebrow panel-brand"><img src="/winisland-star.png" alt=""/> WINISLAND</span><strong>{clock.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</strong></div><div className="panel-heading-actions"><button className={"icon-button " + (prefs.pinned ? "pinned" : "")} onClick={() => setPrefs(p => ({ ...p, pinned: !p.pinned }))} aria-label={prefs.pinned ? "Открепить окно" : "Закрепить окно"} title={prefs.pinned ? "Открепить окно" : "Закрепить окно"} aria-pressed={prefs.pinned}><Pin size={16}/></button><button className="icon-button" onClick={collapseIsland} aria-label="Свернуть"><X size={16}/></button></div></div>
