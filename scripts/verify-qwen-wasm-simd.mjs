@@ -142,8 +142,9 @@ assert.ok(appSource.includes("const [qwenProgressLabel, setQwenProgressLabel]") 
   appSource.includes('message.status === "progress_total"') &&
   appSource.includes('message.status === "ready"'),
   "The Qwen chat UI must display meaningful model download phases.");
-assert.ok(appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
-  "The Qwen model row must render its current phase and percentage.");
+assert.ok(appSource.includes("AI_PROVIDER_CARDS") &&
+  !appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
+  "The AI tab must render the provider picker instead of the retired Qwen-only model row.");
 
 assert.ok(appSource.includes("timeoutMs: number;") &&
   appSource.includes("onTimeout: () => void;") &&
