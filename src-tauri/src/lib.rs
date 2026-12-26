@@ -385,6 +385,38 @@ struct CompanionMonitorBounds {
     scale_factor: f64,
 }
 
+#[cfg(target_os = "windows")]
+#[tauri::command]
+fn is_cursor_over_main_window(app: tauri::AppHandle) -> Result<bool, String> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    let hwnd = main.hwnd()
+        .map_err(|error| format!("Не удалось получить дескриптор WinIsland: {error}"))?;
+    let mut cursor = POINT::default();
+    let mut rect = RECT::default();
+
+    // Read both values on this command thread via Win32. Windows may virtualize
+    // coordinates per DPI-awareness context; using the same API/context for
+    // GetCursorPos and GetWindowRect keeps their coordinate spaces identical.
+    unsafe {
+        GetCursorPos(&mut cursor)
+            .map_err(|error| format!("Не удалось получить положение курсора: {error}"))?;
+        GetWindowRect(hwnd, &mut rect)
+            .map_err(|error| format!("Не удалось определить границы WinIsland: {error}"))?;
+    }
+
+    Ok(
+        cursor.x >= rect.left
+            && cursor.x < rect.right
+            && cursor.y >= rect.top
+            && cursor.y < rect.bottom
+    )
+}
+
+#[cfg(not(target_os = "windows"))]
 #[tauri::command]
 fn is_cursor_over_main_window(app: tauri::AppHandle) -> Result<bool, String> {
     let main = app.get_webview_window("main")
@@ -393,9 +425,6 @@ fn is_cursor_over_main_window(app: tauri::AppHandle) -> Result<bool, String> {
         .map_err(|error| format!("Не удалось определить положение WinIsland: {error}"))?;
     let size = main.outer_size()
         .map_err(|error| format!("Не удалось определить размер WinIsland: {error}"))?;
-    // Tauri reports both the window rectangle and cursor in physical desktop
-    // coordinates. Keeping the hit-test in this single coordinate space avoids
-    // per-thread Win32 DPI-awareness differences on scaled Windows displays.
     let cursor = main.cursor_position()
         .map_err(|error| format!("Не удалось получить положение курсора: {error}"))?;
     let left = f64::from(position.x);

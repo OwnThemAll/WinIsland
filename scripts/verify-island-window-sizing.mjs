@@ -24,21 +24,25 @@ assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clic
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
 assert.ok(app.includes("onPointerEnter={() => {") && app.includes("if (prefs.expandOnHover) void expandIsland();") && app.includes("onMouseEnter={() => {") && app.includes("onMouseMove={() => {"), "pointer and mouse movement over the island must trigger expansion");
-assert.ok(app.includes("await getCurrentWindow().setSize(new LogicalSize(width, height));") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the native window resize must finish before the island expands");
+const expandStart = app.indexOf("const expandIsland = () => {");
+const expandEnd = app.indexOf("const collapseIsland", expandStart);
+const expandBody = app.slice(expandStart, expandEnd);
+assert.ok(expandBody.includes("setExpanded(true);") && expandBody.includes("void getCurrentWindow().setSize(") && !expandBody.includes("await getCurrentWindow().setSize(") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the island must become visible immediately without waiting for native resizing");
 assert.ok(app.includes('invoke<boolean>("is_cursor_over_main_window")') && app.includes("window.setInterval(() => { void pollCursor(); }, 120)") && app.includes("collapseIsland();"), "native cursor polling must expand on hover and collapse after leaving");
 assert.match(rust, /fn is_cursor_over_main_window/);
-assert.match(rust, /main\.cursor_position\(\)/);
-assert.match(rust, /f64::from\(position\.x\)/);
-assert.match(rust, /cursor\.x >= left && cursor\.x < right/);
-assert.match(rust, /cursor\.y >= top && cursor\.y < bottom/);
-assert.match(rust, /main\.outer_position\(\)[\s\S]*main\.outer_size\(\)/);
-assert.doesNotMatch(cargo, /Win32_UI_WindowsAndMessaging/, "cursor detection must not depend on a separate raw Win32 coordinate query");
+assert.match(rust, /main\\.hwnd\\(\\)/);
+assert.match(rust, /GetCursorPos\\(&mut cursor\\)/);
+assert.match(rust, /GetWindowRect\\(hwnd, &mut rect\\)/);
+assert.match(rust, /cursor\\.x >= rect\\.left && cursor\\.x < rect\\.right/);
+assert.match(rust, /cursor\\.y >= rect\\.top && cursor\\.y < rect\\.bottom/);
+assert.match(cargo, /Win32_UI_WindowsAndMessaging/, "native cursor hit-testing must include the Windows messaging API");
+assert.doesNotMatch(rust, /main\\.cursor_position\\(\\)/, "Windows hit-testing must not mix Tauri and raw Win32 coordinate spaces");
 assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
 assert.match(app, /<header className="island-compact" onMouseEnter=/, "the visible compact capsule header must independently receive hover events");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
-assert.match(app, /storedVersion < 5/, "existing installations must receive the hover-enabled migration");
-assert.match(app, /preferencesVersion", "5"/, "the hover preference migration must be versioned for existing installs");
+assert.match(app, /storedVersion < 6/, "existing installations must receive the hover-enabled migration");
+assert.match(app, /preferencesVersion", "6"/, "the hover preference migration must be versioned for existing installs");
 assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
 
 assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");

@@ -99,7 +99,7 @@ function readPrefs(): Preferences {
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
     const storedVersion = Number(readStored("winisland.preferencesVersion") || "1");
-    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 5;
+    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 6;
     const expandOnHover = migrateHoverDefault
       ? true
       : typeof v.expandOnHover === "boolean" ? v.expandOnHover : DEFAULT_PREFS.expandOnHover;
@@ -133,14 +133,14 @@ function readPrefs(): Preferences {
     };
 
     // Previous test builds could persist hover expansion as disabled. Re-enable it
-    // once more after switching the native hit-test to Tauri's physical coordinates.
+    // once more after switching the native hit-test to matched Win32 coordinates.
     if (migrateHoverDefault) {
       writeStored("winisland.preferences", JSON.stringify({ ...v, expandOnHover: true }));
     }
-    writeStored("winisland.preferencesVersion", "5");
+    writeStored("winisland.preferencesVersion", "6");
     return prefs;
   } catch {
-    writeStored("winisland.preferencesVersion", "5");
+    writeStored("winisland.preferencesVersion", "6");
     return DEFAULT_PREFS;
   }
 }
@@ -1926,8 +1926,9 @@ function IslandApp() {
       setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
     }
   };
-  // Prepare the native window first so the expanded panel is not clipped.
-  const expandIsland = async () => {
+  // Change the React state immediately; native resizing runs alongside the
+  // opening animation and must never block the visible expansion.
+  const expandIsland = () => {
     if (expanded || expandInProgressRef.current) return;
     expandInProgressRef.current = true;
     if (hoverLeaveTimeoutRef.current !== null) {
@@ -1937,13 +1938,11 @@ function IslandApp() {
     const scale = Math.max(0.5, Math.min(0.72, prefs.islandScale));
     const width = Math.ceil(640 * scale + 20);
     const height = Math.ceil(735 * scale + 11);
-    try {
-      await getCurrentWindow().setSize(new LogicalSize(width, height));
-    } catch (error) {
-      setToast("Не удалось подготовить размер острова: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
-    }
     setExpanded(true);
-    window.setTimeout(() => { expandInProgressRef.current = false; }, 0);
+    void getCurrentWindow().setSize(new LogicalSize(width, height)).catch(error => {
+      setToast("Не удалось подготовить размер острова: " + (error instanceof Error ? error.message : String(error)).slice(0, 100));
+    });
+    window.requestAnimationFrame(() => { expandInProgressRef.current = false; });
   };
   const collapseIsland = () => {
     if (hoverLeaveTimeoutRef.current !== null) {
@@ -1954,8 +1953,8 @@ function IslandApp() {
   };
 
   // WebView hover events can be lost when a transparent native window changes
-  // size. Poll the Windows cursor position instead, using physical screen
-  // coordinates from the native window rectangle.
+  // size. Poll a native hit-test that reads the cursor and window rectangle
+  // through the same Win32 API, avoiding mixed DPI coordinate spaces.
   useEffect(() => {
     if (!prefs.expandOnHover) return;
     let active = true;
