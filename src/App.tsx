@@ -10,7 +10,7 @@ import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import {
   Battery, Bell, Bluetooth, Check, ChevronDown, Clipboard, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy,
   Image as ImageIcon, MessageCircle, Mic, Moon, Music2, Pause, Play,
-  Power, RotateCcw, Send, Settings2, SkipBack, SkipForward, Sun,
+  Power, RotateCcw, Settings2, SkipBack, SkipForward, Sun,
   Wifi, X, StickyNote, Grip, Trash2, Plus, ExternalLink, Volume2, Pin, Crop, Monitor, QrCode
 } from "lucide-react";
 
@@ -588,12 +588,12 @@ function IslandApp() {
   const [shortcutAvatar, setShortcutAvatar] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
-  const [qwenStopPending, setQwenStopPending] = useState(false);
-  const [qwenStatus, setQwenStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [qwenBackend, setQwenBackend] = useState<"GPU" | "CPU" | null>(null);
-  const [qwenProgress, setQwenProgress] = useState(0);
-  const [qwenProgressLabel, setQwenProgressLabel] = useState("Ожидание загрузки");
-  const [qwenError, setQwenError] = useState("");
+  const [, setQwenStopPending] = useState(false);
+  const [, setQwenStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [, setQwenBackend] = useState<"GPU" | "CPU" | null>(null);
+  const [, setQwenProgress] = useState(0);
+  const [, setQwenProgressLabel] = useState("Ожидание загрузки");
+  const [, setQwenError] = useState("");
   const qwenWorkerRef = useRef<Worker | null>(null);
   const qwenWorkerReadyRef = useRef(false);
   const qwenAutoLoadPausedRef = useRef(false);
@@ -1290,6 +1290,10 @@ function IslandApp() {
       setChatBusy(false);
     }
   };
+  // Keep the dormant local Qwen worker routines available for future reuse;
+  // the current AI tab is the external provider picker, not the old Qwen chat.
+  void cancelQwenTask;
+  void sendChat;
 
   useEffect(() => {
     const element = chatMessagesRef.current;
