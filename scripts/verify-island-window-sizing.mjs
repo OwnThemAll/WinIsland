@@ -15,8 +15,8 @@ const headerOpeningTag = app.slice(headerStart, headerTagEnd + 1);
 
 assert.doesNotMatch(headerOpeningTag, /onMouseDown/, "the header element itself must not initiate native dragging, or it can steal clicks from its buttons");
 assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=/, "the dedicated grip must remain the only drag target");
-assert.match(compactHeader, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the compact logo must open the island");
-assert.match(compactHeader, /className="compact-track" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the title must open the island");
+assert.match(compactHeader, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); expandIsland\(\); \}\}/, "clicking the compact logo must open the island");
+assert.match(compactHeader, /className="compact-track" onClick=\{\(\) => \{ setTab\("home"\); expandIsland\(\); \}\}/, "clicking the title must open the island");
 assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*startDragging\(\)/, "only the dedicated grip must start native window dragging");
 assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
