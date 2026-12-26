@@ -99,7 +99,7 @@ function readPrefs(): Preferences {
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
     const storedVersion = Number(readStored("winisland.preferencesVersion") || "1");
-    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 2;
+    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 3;
     const expandOnHover = migrateHoverDefault
       ? true
       : typeof v.expandOnHover === "boolean" ? v.expandOnHover : DEFAULT_PREFS.expandOnHover;
@@ -132,16 +132,15 @@ function readPrefs(): Preferences {
       companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize
     };
 
-    // The old release defaulted hover expansion to off. Migrate once so the
-    // updated island opens immediately on hover while keeping future user
-    // choices (including explicitly turning hover expansion off).
+    // Some previous test builds persisted hover expansion as disabled. Migrate once
+    // to enabled for this fix; users can turn it off again after the update.
     if (migrateHoverDefault) {
       writeStored("winisland.preferences", JSON.stringify({ ...v, expandOnHover: true }));
     }
-    writeStored("winisland.preferencesVersion", "2");
+    writeStored("winisland.preferencesVersion", "3");
     return prefs;
   } catch {
-    writeStored("winisland.preferencesVersion", "2");
+    writeStored("winisland.preferencesVersion", "3");
     return DEFAULT_PREFS;
   }
 }
