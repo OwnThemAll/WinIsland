@@ -135,13 +135,13 @@ assert.ok(workerSource.includes('status: "runtime-check"') &&
   workerSource.includes("file: info.file") &&
   workerSource.includes("progress_callback: (info: { status: string; progress?: number; file?: string; name?: string })"),
   "Qwen Worker must emit explicit runtime, metadata and file-download progress stages.");
-assert.ok(appSource.includes("const [qwenProgressLabel, setQwenProgressLabel]") &&
+assert.ok(appSource.includes("setQwenProgressLabel") &&
   appSource.includes('message.status === "runtime-check"') &&
   appSource.includes('message.status === "model-config-ready"') &&
   appSource.includes('message.status === "progress"') &&
   appSource.includes('message.status === "progress_total"') &&
   appSource.includes('message.status === "ready"'),
-  "The Qwen chat UI must display meaningful model download phases.");
+  "The dormant Qwen worker handler must retain its download-progress protocol without requiring the removed Qwen-only chat row.");
 assert.ok(appSource.includes("AI_PROVIDER_CARDS") &&
   !appSource.includes('qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "")'),
   "The AI tab must render the provider picker instead of the retired Qwen-only model row.");
