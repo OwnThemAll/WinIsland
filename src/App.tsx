@@ -99,7 +99,7 @@ function readPrefs(): Preferences {
     const colors: AccentColor[] = ["violet", "blue", "teal", "rose"];
     const themes: ThemeId[] = ["dark", "light", "winter", "autumn", "christmas", "custom"];
     const storedVersion = Number(readStored("winisland.preferencesVersion") || "1");
-    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 3;
+    const migrateHoverDefault = !Number.isFinite(storedVersion) || storedVersion < 4;
     const expandOnHover = migrateHoverDefault
       ? true
       : typeof v.expandOnHover === "boolean" ? v.expandOnHover : DEFAULT_PREFS.expandOnHover;
@@ -132,15 +132,15 @@ function readPrefs(): Preferences {
       companionSize: typeof v.companionSize === "number" && Number.isFinite(v.companionSize) ? Math.max(130, Math.min(250, Math.round(v.companionSize))) : DEFAULT_PREFS.companionSize
     };
 
-    // Some previous test builds persisted hover expansion as disabled. Migrate once
-    // to enabled for this fix; users can turn it off again after the update.
+    // Previous test builds could persist hover expansion as disabled. Migrate once
+    // to the reliable native cursor-based behavior; users can turn it off afterward.
     if (migrateHoverDefault) {
       writeStored("winisland.preferences", JSON.stringify({ ...v, expandOnHover: true }));
     }
-    writeStored("winisland.preferencesVersion", "3");
+    writeStored("winisland.preferencesVersion", "4");
     return prefs;
   } catch {
-    writeStored("winisland.preferencesVersion", "3");
+    writeStored("winisland.preferencesVersion", "4");
     return DEFAULT_PREFS;
   }
 }
@@ -581,7 +581,6 @@ function AiBrowserToolbar() {
 function IslandApp() {
   const [expanded, setExpanded] = useState(false);
   const hoverLeaveTimeoutRef = useRef<number | null>(null);
-  const hoverResizeGraceUntilRef = useRef(0);
   const expandInProgressRef = useRef(false);
   const [tab, setTab] = useState<TabId>("home");
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
@@ -1928,7 +1927,7 @@ function IslandApp() {
       setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
     }
   };
-  // Mouse hover fallbacks are kept here with the native resize handshake.
+  // Prepare the native window first so the expanded panel is not clipped.
   const expandIsland = async () => {
     if (expanded || expandInProgressRef.current) return;
     expandInProgressRef.current = true;
@@ -1936,13 +1935,9 @@ function IslandApp() {
       window.clearTimeout(hoverLeaveTimeoutRef.current);
       hoverLeaveTimeoutRef.current = null;
     }
-    // Wait until Windows has applied the larger native WebView bounds before
-    // making the panel visible. Starting the CSS transition before this promise
-    // resolves lets the old compact window clip the opening animation.
     const scale = Math.max(0.5, Math.min(0.72, prefs.islandScale));
     const width = Math.ceil(640 * scale + 20);
     const height = Math.ceil(735 * scale + 11);
-    hoverResizeGraceUntilRef.current = Date.now() + 1200;
     try {
       await getCurrentWindow().setSize(new LogicalSize(width, height));
     } catch (error) {
@@ -1958,6 +1953,52 @@ function IslandApp() {
     }
     setExpanded(false);
   };
+
+  // WebView hover events can be lost when a transparent native window changes
+  // size. Poll the Windows cursor position instead, using physical screen
+  // coordinates from the native window rectangle.
+  useEffect(() => {
+    if (!prefs.expandOnHover) return;
+    let active = true;
+    let inFlight = false;
+    const pollCursor = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const cursorInside = await invoke<boolean>("is_cursor_over_main_window");
+        if (!active) return;
+        if (cursorInside) {
+          if (hoverLeaveTimeoutRef.current !== null) {
+            window.clearTimeout(hoverLeaveTimeoutRef.current);
+            hoverLeaveTimeoutRef.current = null;
+          }
+          if (!expanded && !expandInProgressRef.current) void expandIsland();
+        } else if (expanded && hoverLeaveTimeoutRef.current === null) {
+          hoverLeaveTimeoutRef.current = window.setTimeout(() => {
+            hoverLeaveTimeoutRef.current = null;
+            void invoke<boolean>("is_cursor_over_main_window").then(stillInside => {
+              if (active && !stillInside) collapseIsland();
+            }).catch(() => {});
+          }, 240);
+        }
+      } catch {
+        // Keep the current state if the native cursor query is temporarily unavailable.
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = window.setInterval(() => { void pollCursor(); }, 120);
+    void pollCursor();
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      if (hoverLeaveTimeoutRef.current !== null) {
+        window.clearTimeout(hoverLeaveTimeoutRef.current);
+        hoverLeaveTimeoutRef.current = null;
+      }
+    };
+  }, [prefs.expandOnHover, expanded]);
+
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main
@@ -1971,21 +2012,6 @@ function IslandApp() {
       // WebView2 can miss the initial enter notification after a native resize.
       // Mouse movement over the capsule is an independent, low-cost fallback.
       if (prefs.expandOnHover && !expanded && !expandInProgressRef.current) void expandIsland();
-    }}
-    onPointerLeave={event => {
-      if (!prefs.expandOnHover) return;
-      if (hoverLeaveTimeoutRef.current !== null) window.clearTimeout(hoverLeaveTimeoutRef.current);
-      const pointerX = event.clientX;
-      const pointerY = event.clientY;
-      // Defer leave handling until the native resize/expand animation has settled.
-      const delay = Math.max(220, hoverResizeGraceUntilRef.current - Date.now() + 100);
-      hoverLeaveTimeoutRef.current = window.setTimeout(() => {
-        hoverLeaveTimeoutRef.current = null;
-        const root = document.querySelector(".desktop-shell");
-        const hit = document.elementFromPoint(pointerX, pointerY);
-        if (root?.matches(":hover") || (hit && root?.contains(hit))) return;
-        collapseIsland();
-      }, delay);
     }}
     className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ "--island-wallpaper": (prefs.trackCoverBackground && media.thumbnail) ? "url(" + prefsTrackCoverUrl(media.thumbnail) + ")" : (prefs.wallpaper ? "url(" + prefs.wallpaper + ")" : "none"), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
     <svg className="liquid-filter-defs" aria-hidden="true" focusable="false">

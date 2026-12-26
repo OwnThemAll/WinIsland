@@ -386,6 +386,34 @@ struct CompanionMonitorBounds {
 }
 
 #[tauri::command]
+fn is_cursor_over_main_window(app: tauri::AppHandle) -> Result<bool, String> {
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
+    let position = main.outer_position()
+        .map_err(|error| format!("Не удалось определить положение WinIsland: {error}"))?;
+    let size = main.outer_size()
+        .map_err(|error| format!("Не удалось определить размер WinIsland: {error}"))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut cursor = POINT::default();
+        unsafe { GetCursorPos(&mut cursor) }
+            .map_err(|error| format!("Не удалось получить положение курсора: {error}"))?;
+        Ok(monitor_contains_point(
+            cursor.x, cursor.y, position.x, position.y, size.width, size.height
+        ))
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (position, size);
+        Ok(false)
+    }
+}
+
+#[tauri::command]
 fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonitorBounds, String> {
     // Use the always-present main window rather than the cat window itself.
     // The cat may request its bounds while its own WebView is still starting.
@@ -907,7 +935,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, get_companion_monitor_bounds, open_ai_provider_view, close_ai_provider_view, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
+        .invoke_handler(tauri::generate_handler![get_battery_status, get_media_session, control_media, recognize_song, get_system_volume, set_system_volume, set_effects_overlay, reposition_effects_overlay, set_companion_overlay, is_cursor_over_main_window, get_companion_monitor_bounds, open_ai_provider_view, close_ai_provider_view, set_capture_overlay, capture_screen, scan_qr_codes, quit_app, restart_app])
         .run(tauri::generate_context!())
         .expect("error while running WinIsland");
 }
