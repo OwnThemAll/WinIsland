@@ -580,3 +580,18 @@ button.ai-provider-card:hover{transform:translateY(-2px);border-color:rgba(var(-
   clip-path: inset(0 round 26px) !important;
 }
 
+
+
+/* Shape the actual transparent WebView surface, not only the inner island card. */
+html, body, #root {
+  background: transparent !important;
+}
+.desktop-shell {
+  background: transparent !important;
+}
+.desktop-shell:not(.is-expanded) {
+  clip-path: inset(0 round 999px) !important;
+}
+.desktop-shell.is-expanded {
+  clip-path: inset(0 round 26px) !important;
+}
