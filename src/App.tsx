@@ -235,43 +235,60 @@ function FullscreenCatOverlay() {
   const [color, setColor] = useState(/^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : "#d88b4f");
   const [mood, setMood] = useState<"walk" | "idle" | "drag">("idle");
   const [direction, setDirection] = useState(1);
-  const [petPosition, setPetPosition] = useState({ x: 0, y: 0 });
+  const [monitorError, setMonitorError] = useState("");
+  const windowHandle = useMemo(() => getCurrentWindow(), []);
   const positionRef = useRef({ x: 0, y: 0 });
   const boundsRef = useRef({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, scale: 1 });
   const targetRef = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef(false);
   const directionRef = useRef(1);
+  const dragStartRef = useRef<{ pointerX: number; pointerY: number; originX: number; originY: number } | null>(null);
+  const pauseUntilRef = useRef(0);
 
   useEffect(() => {
     let active = true;
     let animationFrame = 0;
     let lastFrame = 0;
-    let lastUiUpdate = 0;
-    let lastControlSync = 0;
-    let pauseUntil = 0;
-    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+    let lastNativeMove = 0;
     const catWidth = size;
     const catHeight = size * (140 / 180);
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
     const readBounds = async () => {
-      const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
-      const scale = monitor.scaleFactor || 1;
-      boundsRef.current = {
-        left: monitor.left,
-        top: monitor.top,
-        right: monitor.right,
-        bottom: monitor.bottom,
-        width: (monitor.right - monitor.left) / scale,
-        height: (monitor.bottom - monitor.top) / scale,
-        scale
-      };
+      let lastError: unknown = null;
+      // The companion WebView can mount a fraction before the main window has
+      // finished showing. Retry instead of leaving the cat stranded at (0, 0).
+      for (let attempt = 0; attempt < 12; attempt++) {
+        try {
+          const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
+          const scale = monitor.scaleFactor || 1;
+          const width = (monitor.right - monitor.left) / scale;
+          const height = (monitor.bottom - monitor.top) / scale;
+          if (width <= 0 || height <= 0) throw new Error("Размер монитора ещё не определён.");
+          boundsRef.current = { ...monitor, width, height, scale };
+          return;
+        } catch (error) {
+          lastError = error;
+          if (!active) throw error;
+          await new Promise(resolve => window.setTimeout(resolve, 120));
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error("Не удалось определить монитор для котика.");
     };
+
     const clampPosition = (x: number, y: number) => {
       const bounds = boundsRef.current;
       return {
-        x: clamp(x, 8, Math.max(8, bounds.width - catWidth - 8)),
-        y: clamp(y, 8, Math.max(8, bounds.height - catHeight - 8))
+        x: clamp(x, 6, Math.max(6, bounds.width - catWidth - 6)),
+        y: clamp(y, 6, Math.max(6, bounds.height - catHeight - 6))
       };
+    };
+    const positionNativeWindow = (position: { x: number; y: number }) => {
+      const bounds = boundsRef.current;
+      return windowHandle.setPosition(new PhysicalPosition(
+        Math.round(bounds.left + position.x * bounds.scale),
+        Math.round(bounds.top + position.y * bounds.scale)
+      ));
     };
     const chooseTarget = () => {
       const bounds = boundsRef.current;
@@ -282,6 +299,49 @@ function FullscreenCatOverlay() {
         y: 12 + Math.random() * Math.max(1, maxY - 12)
       };
     };
+    const tick = (timestamp: number) => {
+      if (!active) return;
+      const bounds = boundsRef.current;
+      const elapsed = lastFrame ? Math.min(0.06, (timestamp - lastFrame) / 1000) : 0.016;
+      lastFrame = timestamp;
+
+      if (!draggingRef.current && bounds.width > 0 && bounds.height > 0) {
+        if (timestamp < pauseUntilRef.current) {
+          setMood("idle");
+        } else {
+          if (!targetRef.current) chooseTarget();
+          const target = targetRef.current!;
+          const current = positionRef.current;
+          const dx = target.x - current.x;
+          const dy = target.y - current.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 3) {
+            targetRef.current = null;
+            pauseUntilRef.current = timestamp + 900 + Math.random() * 1700;
+            setMood("idle");
+          } else {
+            const step = Math.min(distance, 64 * elapsed);
+            const next = clampPosition(
+              current.x + dx / distance * step,
+              current.y + dy / distance * step
+            );
+            positionRef.current = next;
+            const nextDirection = dx < 0 ? -1 : 1;
+            if (nextDirection !== directionRef.current) {
+              directionRef.current = nextDirection;
+              setDirection(nextDirection);
+            }
+            setMood("walk");
+            if (timestamp - lastNativeMove >= 45) {
+              lastNativeMove = timestamp;
+              void positionNativeWindow(next).catch(() => {});
+            }
+          }
+        }
+      }
+      animationFrame = window.requestAnimationFrame(tick);
+    };
+
     const initialise = async () => {
       try {
         await readBounds();
@@ -297,99 +357,26 @@ function FullscreenCatOverlay() {
           typeof saved?.y === "number" && Number.isFinite(saved.y) ? (saved.y - bounds.top) / bounds.scale : defaultY
         );
         positionRef.current = initial;
-        setPetPosition(initial);
+        await windowHandle.setSize(new LogicalSize(catWidth, catHeight));
+        await positionNativeWindow(initial);
+        if (!active) return;
+        setMonitorError("");
         chooseTarget();
         animationFrame = window.requestAnimationFrame(tick);
-      } catch {
-        // Keep the transparent full-screen layer alive if monitor metadata is temporarily unavailable.
+      } catch (error) {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setMonitorError(message.slice(0, 140));
+        void emitTo("main", "winisland-companion-error", { message }).catch(() => {});
       }
-    };
-    const tick = (timestamp: number) => {
-      if (!active) return;
-      const bounds = boundsRef.current;
-      const elapsed = lastFrame ? Math.min(0.06, (timestamp - lastFrame) / 1000) : 0.016;
-      lastFrame = timestamp;
-
-      if (!draggingRef.current && bounds.width > 0 && bounds.height > 0) {
-        if (timestamp < pauseUntil) {
-          setMood("idle");
-        } else {
-          if (!targetRef.current) chooseTarget();
-          const target = targetRef.current!;
-          const current = positionRef.current;
-          const dx = target.x - current.x;
-          const dy = target.y - current.y;
-          const distance = Math.hypot(dx, dy);
-          if (distance < 3) {
-            targetRef.current = null;
-            pauseUntil = timestamp + 900 + Math.random() * 1700;
-            setMood("idle");
-          } else {
-            const step = Math.min(distance, 64 * elapsed);
-            const next = clampPosition(
-              current.x + dx / distance * step,
-              current.y + dy / distance * step
-            );
-            positionRef.current = next;
-            if ((dx < 0 ? -1 : 1) !== directionRef.current) {
-              directionRef.current = dx < 0 ? -1 : 1;
-              setDirection(directionRef.current);
-            }
-            setMood("walk");
-          }
-        }
-        if (timestamp - lastUiUpdate >= 32) {
-          lastUiUpdate = timestamp;
-          setPetPosition({ ...positionRef.current });
-        }
-        if (timestamp - lastControlSync >= 56) {
-          lastControlSync = timestamp;
-          void emitTo("companion-control", "winisland-companion-position", {
-            x: Math.round(bounds.left + positionRef.current.x * bounds.scale),
-            y: Math.round(bounds.top + positionRef.current.y * bounds.scale)
-          }).catch(() => {});
-        }
-      }
-      animationFrame = window.requestAnimationFrame(tick);
     };
     void initialise();
-
-    let stopPosition: (() => void) | undefined;
-    let stopDrag: (() => void) | undefined;
-    void listen<{ x: number; y: number }>("winisland-companion-position", event => {
-      if (!active || !draggingRef.current) return;
-      const bounds = boundsRef.current;
-      const next = clampPosition(
-        (event.payload.x - bounds.left) / bounds.scale,
-        (event.payload.y - bounds.top) / bounds.scale
-      );
-      positionRef.current = next;
-      setPetPosition(next);
-    }).then(dispose => {
-      if (active) stopPosition = dispose;
-      else dispose();
-    }).catch(() => {});
-    void listen<{ dragging: boolean }>("winisland-companion-drag", event => {
-      if (!active) return;
-      draggingRef.current = Boolean(event.payload?.dragging);
-      if (draggingRef.current) setMood("drag");
-      else {
-        setMood("idle");
-        pauseUntil = performance.now() + 600;
-        targetRef.current = null;
-      }
-    }).then(dispose => {
-      if (active) stopDrag = dispose;
-      else dispose();
-    }).catch(() => {});
 
     return () => {
       active = false;
       window.cancelAnimationFrame(animationFrame);
-      stopPosition?.();
-      stopDrag?.();
     };
-  }, [size]);
+  }, [size, windowHandle]);
 
   useEffect(() => {
     let active = true;
@@ -409,37 +396,69 @@ function FullscreenCatOverlay() {
 
   useEffect(() => {
     const root = document.getElementById("root");
-    const previous = {
-      htmlMin: document.documentElement.style.minWidth,
-      htmlHeight: document.documentElement.style.height,
-      bodyMin: document.body.style.minWidth,
-      bodyHeight: document.body.style.height,
-      rootMin: root?.style.minWidth || "",
-      rootHeight: root?.style.height || ""
-    };
     document.documentElement.style.minWidth = "0";
     document.documentElement.style.height = "100%";
     document.body.style.minWidth = "0";
     document.body.style.height = "100%";
     if (root) { root.style.minWidth = "0"; root.style.height = "100%"; }
-    return () => {
-      document.documentElement.style.minWidth = previous.htmlMin;
-      document.documentElement.style.height = previous.htmlHeight;
-      document.body.style.minWidth = previous.bodyMin;
-      document.body.style.height = previous.bodyHeight;
-      if (root) { root.style.minWidth = previous.rootMin; root.style.height = previous.rootHeight; }
-    };
   }, []);
 
-  return <main className="companion-overlay-shell" aria-label="Полноэкранный котик">
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || !boundsRef.current.width) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingRef.current = true;
+    targetRef.current = null;
+    dragStartRef.current = {
+      pointerX: event.screenX,
+      pointerY: event.screenY,
+      originX: positionRef.current.x,
+      originY: positionRef.current.y
+    };
+    setMood("drag");
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const start = dragStartRef.current;
+    if (!draggingRef.current || !start) return;
+    const bounds = boundsRef.current;
+    const next = {
+      x: Math.min(Math.max(start.originX + event.screenX - start.pointerX, 6), Math.max(6, bounds.width - size - 6)),
+      y: Math.min(Math.max(start.originY + event.screenY - start.pointerY, 6), Math.max(6, bounds.height - size * (140 / 180) - 6))
+    };
+    positionRef.current = next;
+    void windowHandle.setPosition(new PhysicalPosition(
+      Math.round(bounds.left + next.x * bounds.scale),
+      Math.round(bounds.top + next.y * bounds.scale)
+    )).catch(() => {});
+  };
+  const onPointerUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    dragStartRef.current = null;
+    const bounds = boundsRef.current;
+    writeStored("winisland.companionPosition", JSON.stringify({
+      x: Math.round(bounds.left + positionRef.current.x * bounds.scale),
+      y: Math.round(bounds.top + positionRef.current.y * bounds.scale)
+    }));
+    pauseUntilRef.current = performance.now() + 700;
+    targetRef.current = null;
+    setMood("idle");
+  };
+
+  return <main
+    className="companion-overlay-shell"
+    aria-label="Большой котик на рабочем столе"
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    onPointerCancel={onPointerUp}
+  >
     <div
       className={"companion-pet-hitbox pet-mood-" + mood}
       style={{
         "--companion-size": size + "px",
         "--companion-color": color,
-        "--pet-direction": direction,
-        left: petPosition.x,
-        top: petPosition.y
+        "--pet-direction": direction
       } as CSSProperties}
       aria-hidden="true"
     >
@@ -476,154 +495,43 @@ function FullscreenCatOverlay() {
         <path d="M153 28 Q158 20 163 28 M158 23 L163 18" fill="none" stroke="rgba(255,255,255,.8)" strokeWidth="3" strokeLinecap="round"/>
       </svg>
     </div>
+    {monitorError && <span className="companion-overlay-error">{monitorError}</span>}
   </main>;
 }
 
-function FullscreenCatControl() {
-  const params = new URLSearchParams(window.location.search);
-  const rawSize = Number(params.get("size"));
-  const [size, setSize] = useState(Number.isFinite(rawSize) ? Math.max(130, Math.min(250, Math.round(rawSize))) : 176);
-  const windowHandle = useMemo(() => getCurrentWindow(), []);
-  const boundsRef = useRef({ left: 0, top: 0, right: 0, bottom: 0, scale: 1 });
-  const positionRef = useRef({ x: 0, y: 0 });
-  const draggingRef = useRef(false);
-  const lastPersistRef = useRef(0);
+const CHATGPT_URL = "https://chatgpt.com/";
 
-  useEffect(() => {
-    let active = true;
-    let unlistenPosition: (() => void) | undefined;
-    let unlistenUpdate: (() => void) | undefined;
-    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+const AI_PROVIDER_CARDS = [
+  { id: "qwen", name: "Qwen", note: "Требование сервиса: 18+", accessible: false },
+  { id: "deepseek", name: "DeepSeek", note: "Несовершеннолетним — только с согласием законного представителя", accessible: false },
+  { id: "chatgpt", name: "ChatGPT", note: "До 18 лет требуется разрешение родителя или опекуна", accessible: true },
+  { id: "claude", name: "Claude", note: "Требование сервиса: 18+", accessible: false },
+  { id: "gemini", name: "Gemini", note: "В Польше самостоятельный Google-аккаунт доступен с 16 лет", accessible: false }
+] as const;
 
-    const updateNativePosition = (x: number, y: number) => {
-      positionRef.current = { x, y };
-      void windowHandle.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(() => {});
-    };
-    const initialise = async () => {
-      try {
-        const monitor = await invoke<CompanionMonitorBounds>("get_companion_monitor_bounds");
-        const scale = monitor.scaleFactor || 1;
-        boundsRef.current = { left: monitor.left, top: monitor.top, right: monitor.right, bottom: monitor.bottom, scale };
-        await windowHandle.setSize(new LogicalSize(size, size * (140 / 180)));
-        let saved: { x?: number; y?: number } | null = null;
-        try { saved = JSON.parse(readStored("winisland.companionPosition") || "null"); }
-        catch { saved = null; }
-        const width = size * scale;
-        const height = size * (140 / 180) * scale;
-        const defaultX = monitor.right - width - 34 * scale;
-        const defaultY = monitor.bottom - height - 74 * scale;
-        const x = clamp(typeof saved?.x === "number" && Number.isFinite(saved.x) ? saved.x : defaultX, monitor.left + 4 * scale, monitor.right - width - 4 * scale);
-        const y = clamp(typeof saved?.y === "number" && Number.isFinite(saved.y) ? saved.y : defaultY, monitor.top + 4 * scale, monitor.bottom - height - 4 * scale);
-        updateNativePosition(x, y);
-      } catch {
-        // The small drag surface is optional; the full-screen pet remains visible.
-      }
-    };
-    void initialise();
+function AiProviderMark({ provider }: { provider: string }) {
+  const mark = provider === "claude" ? "✳" : provider === "gemini" ? "✦" : provider.slice(0, 1).toUpperCase();
+  return <span className={"ai-provider-mark ai-provider-mark-" + provider} aria-hidden="true">{mark}</span>;
+}
 
-    void listen<{ x: number; y: number }>("winisland-companion-position", event => {
-      if (!active || draggingRef.current) return;
-      const x = event.payload?.x;
-      const y = event.payload?.y;
-      if (typeof x !== "number" || typeof y !== "number") return;
-      updateNativePosition(x, y);
-      if (Date.now() - lastPersistRef.current > 700) {
-        lastPersistRef.current = Date.now();
-        writeStored("winisland.companionPosition", JSON.stringify({ x: Math.round(x), y: Math.round(y) }));
-      }
-    }).then(dispose => {
-      if (active) unlistenPosition = dispose;
-      else dispose();
-    }).catch(() => {});
-
-    void listen<{ size?: number }>("winisland-companion-update", event => {
-      if (!active) return;
-      const nextSize = event.payload?.size;
-      if (typeof nextSize === "number" && Number.isFinite(nextSize)) setSize(Math.max(130, Math.min(250, Math.round(nextSize))));
-    }).then(dispose => {
-      if (active) unlistenUpdate = dispose;
-      else dispose();
-    }).catch(() => {});
-
-    return () => {
-      active = false;
-      unlistenPosition?.();
-      unlistenUpdate?.();
-    };
-  }, [size, windowHandle]);
-
-  useEffect(() => {
-    void windowHandle.setSize(new LogicalSize(size, size * (140 / 180))).catch(() => {});
-  }, [size, windowHandle]);
-
-  useEffect(() => {
-    const root = document.getElementById("root");
-    const previous = {
-      htmlMin: document.documentElement.style.minWidth,
-      htmlHeight: document.documentElement.style.height,
-      bodyMin: document.body.style.minWidth,
-      bodyHeight: document.body.style.height,
-      rootMin: root?.style.minWidth || "",
-      rootHeight: root?.style.height || ""
-    };
-    document.documentElement.style.minWidth = "0";
-    document.documentElement.style.height = "100%";
-    document.body.style.minWidth = "0";
-    document.body.style.height = "100%";
-    if (root) { root.style.minWidth = "0"; root.style.height = "100%"; }
-    return () => {
-      document.documentElement.style.minWidth = previous.htmlMin;
-      document.documentElement.style.height = previous.htmlHeight;
-      document.body.style.minWidth = previous.bodyMin;
-      document.body.style.height = previous.bodyHeight;
-      if (root) { root.style.minWidth = previous.rootMin; root.style.height = previous.rootHeight; }
-    };
-  }, []);
-
-  const updatePosition = (x: number, y: number) => {
-    positionRef.current = { x, y };
-    void windowHandle.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(() => {});
-    void emitTo("companion-overlay", "winisland-companion-position", { x: Math.round(x), y: Math.round(y) }).catch(() => {});
+function AiBrowserToolbar() {
+  const [error, setError] = useState("");
+  const returnToPicker = async () => {
+    try {
+      await invoke("close_ai_provider_view");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
   };
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    draggingRef.current = true;
-    void emitTo("companion-overlay", "winisland-companion-drag", { dragging: true }).catch(() => {});
+  const openInBrowser = () => {
+    void openUrl(CHATGPT_URL).catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
   };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    const bounds = boundsRef.current;
-    const scale = bounds.scale || 1;
-    const width = size * scale;
-    const height = size * (140 / 180) * scale;
-    const x = Math.min(Math.max(positionRef.current.x + event.movementX * scale, bounds.left + 4 * scale), bounds.right - width - 4 * scale);
-    const y = Math.min(Math.max(positionRef.current.y + event.movementY * scale, bounds.top + 4 * scale), bounds.bottom - height - 4 * scale);
-    updatePosition(x, y);
-  };
-  const onPointerUp = () => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    writeStored("winisland.companionPosition", JSON.stringify({
-      x: Math.round(positionRef.current.x),
-      y: Math.round(positionRef.current.y)
-    }));
-    void emitTo("companion-overlay", "winisland-companion-position", {
-      x: Math.round(positionRef.current.x),
-      y: Math.round(positionRef.current.y)
-    }).catch(() => {});
-    void emitTo("companion-overlay", "winisland-companion-drag", { dragging: false }).catch(() => {});
-  };
-
-  return <div
-    className="companion-control-shell"
-    title="Перетащи котика мышью, чтобы изменить его положение"
-    onPointerDown={onPointerDown}
-    onPointerMove={onPointerMove}
-    onPointerUp={onPointerUp}
-    onPointerCancel={onPointerUp}
-  />;
+  return <main className="ai-browser-toolbar">
+    <button className="ai-browser-back" type="button" onClick={() => void returnToPicker()}>← Вернуться к выбору ИИ</button>
+    <strong>ChatGPT</strong>
+    <button className="ai-browser-external" type="button" onClick={openInBrowser}>Открыть в браузере ↗</button>
+    {error && <span className="ai-browser-error">{error}</span>}
+  </main>;
 }
 
 function IslandApp() {
@@ -1288,11 +1196,6 @@ function IslandApp() {
       if (loading && qwenLoadPromiseRef.current === loading) qwenLoadPromiseRef.current = null;
     }
   };
-  useEffect(() => {
-    if (tab === "chat" && qwenStatus === "idle" && !qwenAutoLoadPausedRef.current) {
-      void loadQwen().catch(() => {});
-    }
-  }, [tab, qwenStatus]);
   useEffect(() => () => {
     qwenWorkerRef.current?.terminate();
     qwenWorkerRef.current = null;
@@ -1952,6 +1855,13 @@ function IslandApp() {
     setToast("Ярлык добавлен");
   };
   const companionMood = timerRunning ? "focus" : tab === "notes" ? "writing" : media.playbackState === "Playing" ? "dance" : media.playbackState === "Paused" ? "sleep" : "idle";
+  const openAiProvider = async (provider: string) => {
+    try {
+      await invoke("open_ai_provider_view", { provider });
+    } catch (error) {
+      setToast("Не удалось открыть ИИ: " + (error instanceof Error ? error.message : String(error)).slice(0, 140));
+    }
+  };
   const quit = async () => { try { await invoke("quit_app"); } catch { await getCurrentWindow().close(); } };
 
   return <main className={"desktop-shell theme-" + prefs.theme + " accent-" + prefs.accentColor + (expanded ? " is-expanded" : "") + (prefs.glass ? " glass-enabled" : "") + (prefs.liquid ? " liquid-enabled" : "")} style={{ "--island-wallpaper": (prefs.trackCoverBackground && media.thumbnail) ? "url(" + prefsTrackCoverUrl(media.thumbnail) + ")" : (prefs.wallpaper ? "url(" + prefs.wallpaper + ")" : "none"), "--glass-blur": prefs.blur + "px", "--island-scale": String(prefs.islandScale), "--accent": prefs.theme === "custom" ? prefs.customAccent : undefined, "--accent-rgb": prefs.theme === "custom" ? hexToRgb(prefs.customAccent) : undefined, "--custom-surface": prefs.customSurface, "--custom-background": prefs.customBackground, "--custom-text": prefs.customText } as CSSProperties}>
@@ -1966,8 +1876,16 @@ function IslandApp() {
       </defs>
     </svg>
     <section className="island" onMouseEnter={() => { if (prefs.expandOnHover) setExpanded(true); }} onMouseLeave={() => { if (prefs.expandOnHover) setExpanded(false); }}>
-      <header className="island-compact">
-        <div className="drag-grip" title="Перетащить остров" onMouseDown={e => { if (e.button === 0) void getCurrentWindow().startDragging(); }}><Grip size={16}/></div>
+      <header
+        className="island-compact"
+        onMouseDown={event => {
+          if (event.button !== 0) return;
+          const target = event.target as HTMLElement;
+          if (target.closest(".compact-cover, .always-on-top-toggle, .effects-compact-exit, .expand-button")) return;
+          void getCurrentWindow().startDragging().catch(() => {});
+        }}
+      >
+        <div className="drag-grip" title="Перетащить остров"><Grip size={18}/></div>
         <button className="compact-cover" onClick={() => { setTab("home"); setExpanded(true); }} aria-label="Открыть главную панель">{media.thumbnail ? <img src={media.thumbnail} alt="Обложка трека"/> : <img className="compact-brand-logo" src="/winisland-star.png" alt="WinIsland"/>}</button>
         <button className="compact-track" onClick={() => { setTab("home"); setExpanded(true); }}>
           <strong>{media.available ? media.title || "Без названия" : "WinIsland"}</strong>
@@ -1992,7 +1910,24 @@ function IslandApp() {
             <div className="launcher-home"><div className="launcher-heading"><strong>Быстрый запуск</strong><span>{shortcuts.length}/12</span></div><form className="shortcut-form" onSubmit={e => { e.preventDefault(); addShortcut(); }}><input value={shortcutTitle} onChange={e => setShortcutTitle(e.target.value)} placeholder="Название"/><input value={shortcutUrl} onChange={e => setShortcutUrl(e.target.value)} placeholder="Сайт или ссылка приложения"/><button className="primary-button" type="submit" disabled={!shortcutTitle.trim() || !shortcutUrl.trim() || shortcuts.length >= 12}><Plus size={14}/></button><label className="shortcut-avatar-pick" title="Аватарка ярлыка">{shortcutAvatar ? <img src={shortcutAvatar} alt=""/> : <ImageIcon size={15}/>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { readShortcutAvatar(event.currentTarget.files?.[0], setShortcutAvatar); event.currentTarget.value = ""; }}/></label></form><div className="shortcut-grid">{shortcuts.map(item => <div className="shortcut-tile" key={item.id}><button onClick={() => void openUrl(item.url).catch(() => setToast("Не удалось открыть ссылку"))}>{item.avatar ? <img className="shortcut-avatar" src={item.avatar} alt=""/> : <ExternalLink size={16}/>}<span>{item.title}</span></button><label className="shortcut-avatar-edit" title="Изменить аватарку"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { updateShortcutAvatar(item.id, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/><ImageIcon size={11}/></label><button className="shortcut-remove" onClick={() => { setShortcuts(list => list.filter(x => x.id !== item.id)); setToast("Ярлык удалён"); }} aria-label="Удалить ярлык"><X size={12}/></button></div>)}{!shortcuts.length && <div className="shortcut-empty">Добавь YouTube, Spotify, Discord или любой нужный сайт</div>}</div></div><div className="player-foot"><span>{activityName}</span><span>{media.playbackState}</span></div>
           </section>}
 {tab === "clipboard" && <section className="tool-page"><div className="section-title"><div><h2>Буфер обмена</h2><p>Недавно считанные фрагменты текста</p></div><div className="clipboard-actions"><button className="primary-button" onClick={() => void addClipboard()}><Copy size={15}/> Считать</button><button className="secondary-button" onClick={() => { setClipboardItems([]); setClipboardStatus("История очищена"); setToast("История удалена"); }} disabled={!clipboardItems.length} aria-label="Очистить историю"><Trash2 size={14}/></button></div></div><div className="clipboard-auto-row"><span><strong>Автосохранение</strong><small>{clipboardAutoCapture ? "Текст копируется в историю, пока WinIsland запущен" : "Выключено — буфер не считывается в фоне"}</small></span><button className={"setting-switch " + (clipboardAutoCapture ? "on" : "")} onClick={() => setClipboardAutoCapture(value => !value)} aria-label="Автосохранение буфера" aria-pressed={clipboardAutoCapture}><i/></button></div><p className="muted">{clipboardStatus}</p>{clipboardItems.length ? <div className="clip-list">{clipboardItems.map((item, i) => <article className="clip-item" key={i}><p>{item}</p><button className="icon-button" onClick={() => void writeText(item).then(() => setToast("Скопировано в буфер")).catch(() => setToast("Не удалось скопировать"))} aria-label="Скопировать"><Copy size={15}/></button></article>)}</div> : <div className="empty-state"><Clipboard size={28}/><strong>История пока пуста</strong><span>Нажми «Считать буфер» после копирования текста</span></div>}</section>}
-          {tab === "chat" && <section className="tool-page chat-page"><div className="section-title"><div><h2>ИИ-чат</h2><p>Qwen 3 · вычисления в отдельном потоке</p></div><span className={"status-pill qwen-pill " + qwenStatus}>{qwenStatus === "ready" ? "Готов" : qwenStatus === "loading" ? "Загрузка" : qwenStatus === "error" ? "Ошибка" : "Без API"}</span></div><div className="qwen-model-row"><div className="qwen-model-copy"><strong>Qwen 3 · 0.6B</strong><span>{qwenStatus === "ready" ? qwenProgressLabel + " · локально, " + (qwenBackend || "CPU") : qwenStatus === "loading" ? qwenProgressLabel + (qwenProgress > 0 ? " · " + qwenProgress + "%" : "") : qwenStatus === "error" ? "Загрузка не удалась — можно повторить" : "Первый запуск скачивает модель один раз (около 1 ГБ)"}</span></div><button className="secondary-button" type="button" onClick={() => { if (qwenStatus === "loading") cancelQwenTask(); else { qwenAutoLoadPausedRef.current = false; void loadQwen().catch(() => {}); } }} disabled={qwenStatus === "ready"}>{qwenStatus === "ready" ? "Загружено" : qwenStatus === "loading" ? "Отменить загрузку" : qwenStatus === "error" ? "Повторить" : "Загрузить Qwen"}</button></div>{qwenError && <p className="qwen-error">{qwenError}</p>}<div className="qwen-progress" role="progressbar" aria-label="Загрузка модели Qwen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={qwenStatus === "ready" ? 100 : qwenProgress}><i style={{ width: (qwenStatus === "ready" ? 100 : qwenProgress) + "%" }}/></div><div className="chat-messages" ref={chatMessagesRef}>{chatMessages.map((m, i) => <div key={i} className={"chat-message " + m.role}>{m.text || (chatBusy && i === chatMessages.length - 1 ? "Qwen печатает…" : "")}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); void sendChat(); }}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Напиши сообщение…" disabled={chatBusy}/>{chatBusy ? <button className="secondary-button qwen-stop-button" type="button" onClick={cancelQwenTask} disabled={qwenStatus !== "ready" || qwenStopPending}><X size={14}/> {qwenStatus === "loading" ? "Загрузка модели…" : qwenStopPending ? "Останавливаю…" : qwenStatus === "ready" ? "Прервать" : "Подождите…"}</button> : <button className="primary-button" type="submit" disabled={!chatInput.trim()}><Send size={16}/></button>}</form><p className="muted qwen-privacy-note">{chatBusy ? "Qwen считает в фоновом потоке — островок остаётся доступен." : "Аккаунт и API-ключ не нужны. Первый запуск требует интернета для загрузки; после этого модель работает локально."}</p></section>}
+          {tab === "chat" && <section className="tool-page ai-select-page">
+            <div className="section-title"><div><h2>Выбор ИИ</h2><p>Выбери сервис, чтобы открыть его страницу в WinIsland</p></div></div>
+            <div className="ai-provider-grid">
+              {AI_PROVIDER_CARDS.map(provider => provider.accessible
+                ? <button className={"ai-provider-card ai-provider-card-" + provider.id} key={provider.id} type="button" onClick={() => void openAiProvider(provider.id)}>
+                    <AiProviderMark provider={provider.id}/>
+                    <span className="ai-provider-copy"><strong>{provider.name}</strong><small>Открыть страницу и войти</small><em>{provider.note}</em></span>
+                    <span className="ai-provider-arrow">↗</span>
+                  </button>
+                : <div className={"ai-provider-card ai-provider-card-" + provider.id + " is-unavailable"} key={provider.id} aria-disabled="true">
+                    <AiProviderMark provider={provider.id}/>
+                    <span className="ai-provider-copy"><strong>{provider.name}</strong><small>Сейчас недоступен</small><em>{provider.note}</em></span>
+                    <span className="ai-provider-lock" aria-hidden="true">⌑</span>
+                  </div>
+              )}
+            </div>
+            <p className="ai-age-note">WinIsland не обходит возрастные ограничения и правила сервисов. ChatGPT требует согласия родителя или опекуна для пользователей младше 18 лет. Некоторые сайты могут попросить войти в аккаунт.</p>
+          </section>}
           {tab === "identify" && <section className="tool-page identify-page"><div className="section-title"><div><h2>Узнать трек</h2><p>Распознавание музыки через микрофон</p></div><span className="status-pill">AudD</span></div><div className="identify-token-block"><label htmlFor="audd-api-token">Токен AudD</label><div className="identify-token-row"><input id="audd-api-token" type="password" autoComplete="off" spellCheck={false} value={auddToken} onChange={event => setAuddToken(event.target.value)} placeholder="Вставь API-токен"/><button className="secondary-button" type="button" onClick={() => void openUrl("https://dashboard.audd.io/").catch(() => setRecognitionStatus("Не удалось открыть сайт AudD."))}>Получить</button></div><small>Токен хранится только в памяти WinIsland до закрытия приложения.</small></div><div className="identify-action-card"><div className="identify-mic-icon"><Mic size={30}/></div><strong>{recognitionPhase === "permission" ? "Подключаю микрофон…" : recognitionPhase === "recording" ? "Слушаю фрагмент…" : recognitionPhase === "processing" ? "Распознаю трек…" : recognizedTrack?.found ? "Музыка распознана" : "Что сейчас играет?"}</strong><p>{recognitionPhase === "recording" && recognitionCountdown > 0 ? "Осталось записать: " + recognitionCountdown + " сек." : recognitionStatus}</p><div className="identify-action-buttons"><button className="primary-button identify-start-button" type="button" onClick={() => void identifyTrack()} disabled={!auddToken.trim() || recognitionBusy}>{recognitionBusy ? recognitionPhase === "processing" ? "Распознаю…" : "Запись…" : "Распознать песню · F8"}</button>{recognitionBusy && (recognitionPhase === "permission" || recognitionPhase === "recording") && <button className="secondary-button identify-cancel-button" type="button" onClick={cancelTrackRecognition}>Отменить</button>}</div></div>{recognizedTrack?.found && <div className="recognized-track"><span className="eyebrow">НАЙДЕННЫЙ ТРЕК</span><strong>{recognizedTrack.title || "Без названия"}</strong><span>{recognizedTrack.artist || "Исполнитель не указан"}{recognizedTrack.album ? " · " + recognizedTrack.album : ""}</span><div className="recognized-links">{recognizedTrack.spotifyUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.spotifyUrl!).catch(() => {})}>Spotify <ExternalLink size={13}/></button>}{recognizedTrack.appleMusicUrl && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.appleMusicUrl!).catch(() => {})}>Apple Music <ExternalLink size={13}/></button>}{recognizedTrack.songLink && <button className="secondary-button" type="button" onClick={() => void openUrl(recognizedTrack.songLink!).catch(() => {})}>Открыть трек <ExternalLink size={13}/></button>}</div></div>}<p className="muted identify-privacy">Запись длится 9 секунд и запускается кнопкой или клавишей F8. Глобальная F8 открывает WinIsland, даже когда активно другое окно; если клавиша занята другой программой, можно воспользоваться кнопкой. Аудиофрагмент отправляется AudD для поиска совпадения; постоянного прослушивания нет.</p></section>}
           {tab === "notes" && <section className="tool-page notes-timer-page"><div className="notes-column"><div className="section-title"><div><h2>Блокнот</h2><p>Автосохранение на этом компьютере</p></div><span className="status-pill"><Check size={13}/></span></div><textarea className="notes-area" value={note} onChange={e => setNote(e.target.value)} placeholder="Запиши идею, список дел или важную мысль…"/></div><aside className="timer-column"><span className="eyebrow">ТАЙМЕР</span><div className="timer-display" role="timer" aria-live="off">{formatTime(remaining)}</div><div className="timer-presets">{[60,300,600,1500].map(v => <button key={v} className={seconds === v ? "selected" : ""} disabled={timerRunning} onClick={() => { stopTimerAlarm(); setSeconds(v); setRemaining(v); setTimerDeadline(null); }}>{v === 60 ? "1м" : v === 300 ? "5м" : v === 600 ? "10м" : "25м"}</button>)}</div><form className="timer-custom" onSubmit={event => { event.preventDefault(); const minutes = Number(customMinutes); if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180 || timerRunning) return; const value = minutes * 60; stopTimerAlarm(); setSeconds(value); setRemaining(value); setTimerDeadline(null); }}><label htmlFor="timer-custom-minutes">Минуты</label><div><input id="timer-custom-minutes" type="number" min="1" max="180" step="1" value={customMinutes} disabled={timerRunning} onChange={event => setCustomMinutes(event.target.value)}/></div></form><div className="timer-actions"><button className="primary-button" onClick={() => { if (timerRunning) { if (timerDeadline !== null) setRemaining(Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000))); setTimerRunning(false); setTimerDeadline(null); } else { stopTimerAlarm(); const value = remaining === 0 ? seconds : remaining; setRemaining(value); if (timerNotificationEnabled) void ensureTimerNotificationPermission(); setTimerDeadline(Date.now() + value * 1000); setTimerRunning(true); } }}>{timerRunning ? "Пауза" : remaining === 0 ? "Повтор" : "Старт"}</button><button className="secondary-button" onClick={() => { stopTimerAlarm(); setTimerRunning(false); setTimerDeadline(null); setRemaining(seconds); }}>Сброс</button></div>{timerAlarmActive && <button className="secondary-button timer-alarm-stop" type="button" onClick={stopTimerAlarm}>Отключить звук</button>}<details className="timer-sound-settings"><summary><Volume2 size={14}/> Звук и уведомления <ChevronDown size={13}/></summary><div className="timer-sound-controls"><div className="timer-sound-file-row"><label className="upload-button"><Music2 size={14}/><span>{timerSoundName || "Выбрать свой звук"}</span><input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac" onChange={event => { void chooseTimerSound(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/></label>{timerSoundName && <button className="icon-button" type="button" onClick={() => void clearTimerSound()} aria-label="Удалить свой звук" title="Удалить свой звук"><Trash2 size={13}/></button>}<button className="icon-button" type="button" onClick={() => void playTimerCompletionSound()} disabled={timerAlarmActive} aria-label="Прослушать звук таймера" title="Прослушать звук таймера"><Play size={13}/></button></div><div className="timer-volume-setting"><label htmlFor="timer-sound-volume">Громкость звука</label><input id="timer-sound-volume" type="range" min="0" max="100" value={timerSoundVolume} onChange={event => setTimerSoundVolume(Number(event.target.value))}/><b>{timerSoundVolume}%</b></div><div className="timer-notification-setting"><div><strong>Уведомление Windows</strong><small>{timerNotificationEnabled ? "Показывать при завершении таймера" : "Выключено"}</small></div><button className={"setting-switch " + (timerNotificationEnabled ? "on" : "")} type="button" onClick={toggleTimerNotifications} aria-label="Уведомление Windows" aria-pressed={timerNotificationEnabled}><i/></button></div><button className="secondary-button timer-notification-test" type="button" onClick={() => void testTimerNotification()}><Bell size={13}/> Проверить уведомление</button><p>Свой звук: MP3, WAV, OGG, WEBM, M4A или AAC до 4 МБ. Без выбранного файла используется стандартный сигнал.</p></div></details></aside></section>}
           
@@ -2118,7 +2053,7 @@ function IslandApp() {
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("companionControl") === "1") return <FullscreenCatControl />;
+  if (params.get("aiBrowserToolbar") === "1") return <AiBrowserToolbar />;
   if (params.get("companion") === "1") return <FullscreenCatOverlay />;
   return <IslandApp />;
 }
