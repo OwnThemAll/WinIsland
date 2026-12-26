@@ -4,7 +4,8 @@
   "description": "Default capabilities for the WinIsland desktop window",
   "windows": [
     "main",
-    "effects-overlay"
+    "effects-overlay",
+    "ai-browser-toolbar"
   ],
   "permissions": [
     "core:default",
