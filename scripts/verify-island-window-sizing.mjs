@@ -27,15 +27,17 @@ assert.ok(app.includes("onPointerEnter={() => {") && app.includes("if (prefs.exp
 assert.ok(app.includes("await getCurrentWindow().setSize(new LogicalSize(width, height));") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the native window resize must finish before the island expands");
 assert.ok(app.includes('invoke<boolean>("is_cursor_over_main_window")') && app.includes("window.setInterval(() => { void pollCursor(); }, 120)") && app.includes("collapseIsland();"), "native cursor polling must expand on hover and collapse after leaving");
 assert.match(rust, /fn is_cursor_over_main_window/);
-assert.match(rust, /GetCursorPos/);
+assert.match(rust, /main\.cursor_position\(\)/);
+assert.match(rust, /f64::from\(position\.x\)/);
+assert.match(rust, /cursor\.x >= left && cursor\.x < right/);
 assert.match(rust, /main\.outer_position\(\)[\s\S]*main\.outer_size\(\)/);
 assert.match(cargo, /Win32_UI_WindowsAndMessaging/);
 assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
 assert.match(app, /<header className="island-compact" onMouseEnter=/, "the visible compact capsule header must independently receive hover events");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
-assert.match(app, /storedVersion < 4/, "existing installations must receive the hover-enabled migration");
-assert.match(app, /preferencesVersion", "4"/, "the hover preference migration must be versioned for existing installs");
+assert.match(app, /storedVersion < 5/, "existing installations must receive the hover-enabled migration");
+assert.match(app, /preferencesVersion", "5"/, "the hover preference migration must be versioned for existing installs");
 assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
 
 assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");
