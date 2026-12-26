@@ -393,24 +393,16 @@ fn is_cursor_over_main_window(app: tauri::AppHandle) -> Result<bool, String> {
         .map_err(|error| format!("Не удалось определить положение WinIsland: {error}"))?;
     let size = main.outer_size()
         .map_err(|error| format!("Не удалось определить размер WinIsland: {error}"))?;
-
-    #[cfg(target_os = "windows")]
-    {
-        use windows::Win32::Foundation::POINT;
-        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-        let mut cursor = POINT::default();
-        unsafe { GetCursorPos(&mut cursor) }
-            .map_err(|error| format!("Не удалось получить положение курсора: {error}"))?;
-        Ok(monitor_contains_point(
-            cursor.x, cursor.y, position.x, position.y, size.width, size.height
-        ))
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (position, size);
-        Ok(false)
-    }
+    // Tauri reports both the window rectangle and cursor in physical desktop
+    // coordinates. Keeping the hit-test in this single coordinate space avoids
+    // per-thread Win32 DPI-awareness differences on scaled Windows displays.
+    let cursor = main.cursor_position()
+        .map_err(|error| format!("Не удалось получить положение курсора: {error}"))?;
+    let left = f64::from(position.x);
+    let top = f64::from(position.y);
+    let right = left + f64::from(size.width);
+    let bottom = top + f64::from(size.height);
+    Ok(cursor.x >= left && cursor.x < right && cursor.y >= top && cursor.y < bottom)
 }
 
 #[tauri::command]
