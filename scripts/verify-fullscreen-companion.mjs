@@ -35,9 +35,11 @@ assert.equal(capability.windows.includes("companion-control"), false, "the old d
 // Only the dedicated grip is draggable; title and logo clicks must remain usable.
 assert.match(app, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*getCurrentWindow\(\)\.startDragging\(\)/);
 const compactHeaderStart = app.indexOf('<header className="island-compact">');
+const compactHeaderTagEnd = app.indexOf(">", compactHeaderStart);
 const compactHeaderEnd = app.indexOf("</header>", compactHeaderStart);
-assert.ok(compactHeaderStart >= 0 && compactHeaderEnd > compactHeaderStart);
-assert.doesNotMatch(app.slice(compactHeaderStart, compactHeaderEnd), /onMouseDown/, "the title bar must not steal clicks from its own buttons");
+assert.ok(compactHeaderStart >= 0 && compactHeaderTagEnd > compactHeaderStart && compactHeaderEnd > compactHeaderTagEnd);
+assert.doesNotMatch(app.slice(compactHeaderStart, compactHeaderTagEnd + 1), /onMouseDown/, "the header element itself must not initiate dragging");
+assert.match(app.slice(compactHeaderStart, compactHeaderEnd), /className="drag-grip"[^>]*onMouseDown=/, "the dedicated grip remains the only drag target");
 
 // Transparent companion and AI toolbar windows must not render the opaque startup splash.
 assert.match(main, /params\.get\("companion"\) === "1"/);
