@@ -32,9 +32,12 @@ assert.match(css, /@keyframes companion-tail-sway/);
 assert.ok(capability.windows.includes("companion-overlay"), "the movable cat window must have its own Tauri capability");
 assert.equal(capability.windows.includes("companion-control"), false, "the old drag-only window must be removed");
 
-// The app title bar is draggable from its free area, not only from a tiny grip.
-assert.match(app, /target\.closest\("\.compact-cover, \.always-on-top-toggle, \.effects-compact-exit, \.expand-button"\)/);
-assert.match(app, /getCurrentWindow\(\)\.startDragging\(\)/);
+// Only the dedicated grip is draggable; title and logo clicks must remain usable.
+assert.match(app, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*getCurrentWindow\(\)\.startDragging\(\)/);
+const compactHeaderStart = app.indexOf('<header className="island-compact">');
+const compactHeaderEnd = app.indexOf("</header>", compactHeaderStart);
+assert.ok(compactHeaderStart >= 0 && compactHeaderEnd > compactHeaderStart);
+assert.doesNotMatch(app.slice(compactHeaderStart, compactHeaderEnd), /onMouseDown/, "the title bar must not steal clicks from its own buttons");
 
 // Transparent companion and AI toolbar windows must not render the opaque startup splash.
 assert.match(main, /params\.get\("companion"\) === "1"/);
