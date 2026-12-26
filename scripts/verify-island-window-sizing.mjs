@@ -31,7 +31,7 @@ assert.match(rust, /main\.cursor_position\(\)/);
 assert.match(rust, /f64::from\(position\.x\)/);
 assert.match(rust, /cursor\.x >= left && cursor\.x < right/);
 assert.match(rust, /main\.outer_position\(\)[\s\S]*main\.outer_size\(\)/);
-assert.match(cargo, /Win32_UI_WindowsAndMessaging/);
+assert.doesNotMatch(cargo, /Win32_UI_WindowsAndMessaging/, "cursor detection must not depend on a separate raw Win32 coordinate query");
 assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
 assert.match(app, /<header className="island-compact" onMouseEnter=/, "the visible compact capsule header must independently receive hover events");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
