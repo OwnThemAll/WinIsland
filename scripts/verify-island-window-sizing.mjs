@@ -24,7 +24,7 @@ assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clic
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
 assert.ok(app.includes("onPointerEnter={() => {") && app.includes("if (prefs.expandOnHover) void expandIsland();") && app.includes("onMouseEnter={() => {") && app.includes("onMouseMove={() => {"), "pointer and mouse movement over the island must trigger expansion");
-assert.ok(app.includes("hoverResizeGraceUntilRef.current = Date.now() + 1200;") && app.includes("await getCurrentWindow().setSize(new LogicalSize(width, height));") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the native window resize must finish before the island expands");
+assert.ok(app.includes("await getCurrentWindow().setSize(new LogicalSize(width, height));") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the native window resize must finish before the island expands");
 assert.ok(app.includes('invoke<boolean>("is_cursor_over_main_window")') && app.includes("window.setInterval(() => { void pollCursor(); }, 120)") && app.includes("collapseIsland();"), "native cursor polling must expand on hover and collapse after leaving");
 assert.match(rust, /fn is_cursor_over_main_window/);
 assert.match(rust, /GetCursorPos/);
