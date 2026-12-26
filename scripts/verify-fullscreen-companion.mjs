@@ -9,35 +9,38 @@ const capability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/co
 
 assert.match(app, /fullscreenCompanion/);
 assert.match(app, /companionSize/);
-assert.match(app, /const bounds = island\.getBoundingClientRect\(\)/, "the native island window must be sized from the rendered island bounds");
-assert.match(app, /paddingLeft[\s\S]*paddingRight/, "the native window must include both horizontal shell gutters");
-assert.match(app, /prefs\.fullscreenCompanion\)\.catch\(\(\) => \{\}\)/, "the island must stay above the full-screen cat while it is enabled");
+assert.match(app, /function FullscreenCatOverlay\(\)/);
+assert.match(app, /windowHandle\.setPosition\(new PhysicalPosition/);
+assert.match(app, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/, "the visible cat window must capture its own drag input");
 assert.match(app, /winisland\.companionPosition/);
 assert.match(app, /winisland-companion-update/);
 assert.match(app, /companion-pet-svg/);
+assert.doesNotMatch(app, /FullscreenCatControl|companion-control/, "the pet must use one window rather than a second transparent drag surface");
+
 assert.match(native, /fn set_companion_overlay/);
 assert.match(native, /"companion-overlay"/);
-assert.match(native, /set_companion_overlay/);
+assert.match(native, /LogicalSize::new\(cat_width, cat_height\)/, "the visible cat window must be only as large as the cat");
+assert.match(native, /overlay\.set_ignore_cursor_events\(false\)/, "the cat itself must accept mouse input for dragging");
 assert.match(native, /fn get_companion_monitor_bounds/);
-assert.match(native, /PhysicalSize::new\(monitor_size\.width, monitor_size\.height\)/, "the pet visual window must cover the whole monitor");
-assert.match(native, /overlay\.set_ignore_cursor_events\(true\)/, "the full-screen visual layer must pass desktop clicks through");
-assert.match(native, /"companion-control"/, "a separate compact window must capture drag input");
-assert.match(native, /control\.show\(\)[\s\S]*main\.set_always_on_top\(true\)/, "the island must be raised after the drag window appears");
-assert.match(app, /function FullscreenCatControl\(\)/);
-assert.match(app, /emitTo\("companion-overlay", "winisland-companion-position"/);
-assert.match(app, /emitTo\("companion-control", "winisland-companion-position"/);
-assert.match(app, /invoke<CompanionMonitorBounds>\("get_companion_monitor_bounds"\)/);
-assert.doesNotMatch(app, /windowHandle\.currentMonitor\(\)/, "monitor discovery must use the typed native command");
-assert.match(css, /\.companion-overlay-shell/);
-assert.match(css, /@keyframes companion-tail-sway/);
-assert.ok(capability.windows.includes("companion-overlay"), "the full-screen visual window must have its own Tauri capability");
-assert.ok(capability.windows.includes("companion-control"), "the drag surface must have its own Tauri capability");
+assert.match(native, /app\.get_webview_window\("main"\)/, "monitor discovery must use the always-present main window");
+assert.doesNotMatch(native, /companion-control/, "the native companion must not create a second control window");
 
-// Transparent full-monitor companion windows must not render the opaque startup splash.
+assert.match(css, /\.companion-overlay-shell/);
+assert.match(css, /\.companion-pet-hitbox\{[^}]*pointer-events:auto/s);
+assert.doesNotMatch(css, /companion-control-shell/);
+assert.match(css, /@keyframes companion-tail-sway/);
+assert.ok(capability.windows.includes("companion-overlay"), "the movable cat window must have its own Tauri capability");
+assert.equal(capability.windows.includes("companion-control"), false, "the old drag-only window must be removed");
+
+// The app title bar is draggable from its free area, not only from a tiny grip.
+assert.match(app, /target\.closest\("\.compact-cover, \.always-on-top-toggle, \.effects-compact-exit, \.expand-button"\)/);
+assert.match(app, /getCurrentWindow\(\)\.startDragging\(\)/);
+
+// Transparent companion and AI toolbar windows must not render the opaque startup splash.
 assert.match(main, /params\.get\("companion"\) === "1"/);
-assert.match(main, /params\.get\("companionControl"\) === "1"/);
-assert.match(main, /const isDesktopOverlay = isWeatherOverlay \|\| isCompanionWindow;/);
+assert.match(main, /params\.get\("aiBrowserToolbar"\) === "1"/);
+assert.match(main, /const isDesktopOverlay = isWeatherOverlay \|\| isCompanionWindow \|\| isAiBrowserToolbar;/);
 assert.match(main, /if \(isDesktopOverlay\) \{\s*document\.getElementById\("boot-screen"\)\?\.remove\(\);/);
 assert.match(main, /if \(!isDesktopOverlay\)/);
 
-console.log("Fullscreen desktop companion wiring verified.");
+console.log("Verified single-window movable desktop cat, monitor routing and draggable island header.");
