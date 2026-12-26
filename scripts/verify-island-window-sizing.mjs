@@ -21,8 +21,8 @@ assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{
 assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
-assert.match(app, /return <main[\\s\\S]*?onPointerEnter=\{\(\) => \{[\\s\\S]*?setExpanded\(true\)/, "hovering the desktop WebView root must expand the island");
-assert.match(app, /onPointerLeave=\{event => \{[\\s\\S]*?document\.elementFromPoint\(pointerX, pointerY\)[\\s\\S]*?setExpanded\(false\)[\\s\\S]*?\}, 180\)/, "a resize-generated pointerleave must be checked before collapsing");
+assert.match(app, /return <main[\s\S]*?onPointerEnter=\{\(\) => \{[\s\S]*?setExpanded\(true\)/, "hovering the desktop WebView root must expand the island");
+assert.match(app, /onPointerLeave=\{event => \{[\s\S]*?document\.elementFromPoint\(pointerX, pointerY\)[\s\S]*?setExpanded\(false\)[\s\S]*?\}, 180\)/, "a resize-generated pointerleave must be checked before collapsing");
 assert.doesNotMatch(app, /<section className="island" onMouseEnter/, "the child island must not own the only hover hit target");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
