@@ -7,11 +7,14 @@ const config = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", i
 const mainWindow = config.app.windows.find(window => window.label === "main");
 
 const headerStart = app.indexOf('<header className="island-compact">');
+const headerTagEnd = app.indexOf(">", headerStart);
 const headerEnd = app.indexOf("</header>", headerStart);
-assert.ok(headerStart >= 0 && headerEnd > headerStart, "the compact island header must render");
+assert.ok(headerStart >= 0 && headerTagEnd > headerStart && headerEnd > headerTagEnd, "the compact island header must render");
 const compactHeader = app.slice(headerStart, headerEnd);
+const headerOpeningTag = app.slice(headerStart, headerTagEnd + 1);
 
-assert.doesNotMatch(compactHeader, /onMouseDown/, "the whole header must not initiate native dragging, or it can steal clicks from its buttons");
+assert.doesNotMatch(headerOpeningTag, /onMouseDown/, "the header element itself must not initiate native dragging, or it can steal clicks from its buttons");
+assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=/, "the dedicated grip must remain the only drag target");
 assert.match(compactHeader, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the compact logo must open the island");
 assert.match(compactHeader, /className="compact-track" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the title must open the island");
 assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*startDragging\(\)/, "only the dedicated grip must start native window dragging");
