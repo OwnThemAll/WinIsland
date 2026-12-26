@@ -29,18 +29,22 @@ const expandEnd = app.indexOf("const collapseIsland", expandStart);
 const expandBody = app.slice(expandStart, expandEnd);
 assert.ok(expandBody.includes("setExpanded(true);") && expandBody.includes("void getCurrentWindow().setSize(") && !expandBody.includes("await getCurrentWindow().setSize(") && app.includes("const height = Math.ceil(735 * scale + 11);"), "the island must become visible immediately without waiting for native resizing");
 assert.ok(app.includes('invoke<boolean>("is_cursor_over_main_window")') && app.includes("window.setInterval(() => { void pollCursor(); }, 120)") && app.includes("collapseIsland();"), "native cursor polling must expand on hover and collapse after leaving");
-assert.match(rust, /fn is_cursor_over_main_window/);
-assert.match(rust, /main\\.hwnd\\(\\)/);
-assert.match(rust, /GetCursorPos\\(&mut cursor\\)/);
-assert.match(rust, /GetWindowRect\\(hwnd, &mut rect\\)/);
-assert.match(rust, /cursor\\.x >= rect\\.left && cursor\\.x < rect\\.right/);
-assert.match(rust, /cursor\\.y >= rect\\.top && cursor\\.y < rect\\.bottom/);
-assert.match(cargo, /Win32_UI_WindowsAndMessaging/, "native cursor hit-testing must include the Windows messaging API");
+assert.ok(rust.includes("fn is_cursor_over_main_window"), "the native cursor command must exist");
 const windowsHitTestStart = rust.indexOf('#[cfg(target_os = "windows")]\\n#[tauri::command]\\nfn is_cursor_over_main_window');
 const windowsHitTestEnd = rust.indexOf('#[cfg(not(target_os = "windows"))]', windowsHitTestStart);
 const windowsHitTest = rust.slice(windowsHitTestStart, windowsHitTestEnd);
 assert.ok(windowsHitTestStart >= 0 && windowsHitTestEnd > windowsHitTestStart, "the native Windows hit-test block must be isolated for verification");
-assert.doesNotMatch(windowsHitTest, /main\\.cursor_position\\(\\)/, "Windows hit-testing must not mix Tauri and raw Win32 coordinate spaces");
+for (const required of [
+  "main.hwnd()",
+  "GetCursorPos(&mut cursor)",
+  "GetWindowRect(hwnd, &mut rect)",
+  "cursor.x >= rect.left",
+  "cursor.x < rect.right",
+  "cursor.y >= rect.top",
+  "cursor.y < rect.bottom"
+]) assert.ok(windowsHitTest.includes(required), "Windows hit-test must include " + required);
+assert.ok(cargo.includes("Win32_UI_WindowsAndMessaging"), "native cursor hit-testing must include the Windows messaging API");
+assert.ok(!windowsHitTest.includes("main.cursor_position()"), "Windows hit-testing must not mix Tauri and raw Win32 coordinate spaces");
 assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
 assert.match(app, /<header className="island-compact" onMouseEnter=/, "the visible compact capsule header must independently receive hover events");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
