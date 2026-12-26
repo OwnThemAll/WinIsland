@@ -30,6 +30,7 @@ assert.match(rust, /fn is_cursor_over_main_window/);
 assert.match(rust, /main\.cursor_position\(\)/);
 assert.match(rust, /f64::from\(position\.x\)/);
 assert.match(rust, /cursor\.x >= left && cursor\.x < right/);
+assert.match(rust, /cursor\.y >= top && cursor\.y < bottom/);
 assert.match(rust, /main\.outer_position\(\)[\s\S]*main\.outer_size\(\)/);
 assert.doesNotMatch(cargo, /Win32_UI_WindowsAndMessaging/, "cursor detection must not depend on a separate raw Win32 coordinate query");
 assert.ok(app.includes("setTimeout(scheduleResize, 520)"), "native resizing must settle after the panel transition");
