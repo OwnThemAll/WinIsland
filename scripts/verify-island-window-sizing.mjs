@@ -2,11 +2,28 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const config = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 const mainWindow = config.app.windows.find(window => window.label === "main");
 
-assert.match(app, /onMouseDown=\{event => \{[\s\S]*target\.closest\("\.compact-cover, \.always-on-top-toggle, \.effects-compact-exit, \.expand-button"\)/, "the free area of the header must start native window dragging");
-assert.match(app, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the compact logo must open the island");
+const headerStart = app.indexOf('<header className="island-compact">');
+const headerEnd = app.indexOf("</header>", headerStart);
+assert.ok(headerStart >= 0 && headerEnd > headerStart, "the compact island header must render");
+const compactHeader = app.slice(headerStart, headerEnd);
+
+assert.doesNotMatch(compactHeader, /onMouseDown/, "the whole header must not initiate native dragging, or it can steal clicks from its buttons");
+assert.match(compactHeader, /className="compact-cover" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the compact logo must open the island");
+assert.match(compactHeader, /className="compact-track" onClick=\{\(\) => \{ setTab\("home"\); setExpanded\(true\); \}\}/, "clicking the title must open the island");
+assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{[^}]*startDragging\(\)/, "only the dedicated grip must start native window dragging");
+assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
+assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
+
+assert.match(app, /onMouseEnter=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(true\); \}\}/, "hovering the island must expand it when the setting is enabled");
+assert.match(app, /onMouseLeave=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(false\); \}\}/, "leaving the island must collapse it when hover expansion is enabled");
+assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
+assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
+assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
+
 assert.match(app, /island\.getBoundingClientRect\(\)/, "native sizing must use the island's rendered bounds");
 assert.match(app, /window\.getComputedStyle\(shell\)/, "native sizing must include computed shell padding");
 assert.match(app, /paddingLeft[\s\S]*paddingRight[\s\S]*paddingTop[\s\S]*paddingBottom/, "all four shell gutters must be included");
@@ -23,4 +40,4 @@ const expectedHeight = Math.ceil(78 * defaultScale + 11);
 assert.equal(mainWindow.width, expectedWidth, "the initial width must fit the default scaled island");
 assert.equal(mainWindow.height, expectedHeight, "the initial height must include the compact island borders and shell padding");
 
-console.log("Verified island native sizing uses rendered bounds, transition completion and matching startup dimensions.");
+console.log("Verified island hover expansion, clickable compact header, dedicated drag grip and native sizing.");
