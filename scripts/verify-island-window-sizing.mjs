@@ -21,12 +21,15 @@ assert.match(compactHeader, /className="drag-grip"[^>]*onMouseDown=\{event => \{
 assert.match(css, /\.compact-track\{cursor:pointer\}/, "the title must look clickable");
 assert.doesNotMatch(css, /\.island-compact\{cursor:grab\}/, "the entire header must not look like a drag handle");
 
-assert.match(app, /onMouseEnter=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(true\); \}\}/, "hovering the island must expand it when the setting is enabled");
-assert.match(app, /onMouseLeave=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(false\); \}\}/, "leaving the island must collapse it when hover expansion is enabled");
+assert.match(app, /return <main onPointerEnter=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(true\); \}\} onPointerLeave=\{\(\) => \{ if \(prefs\.expandOnHover\) setExpanded\(false\); \}\} className=\{"desktop-shell/, "hover expansion must be handled by the actual desktop WebView root");
+assert.doesNotMatch(app, /<section className="island" onMouseEnter/, "the transformed child must not own the only hover hit target");
 assert.match(app, /expandOnHover: true/, "hover expansion must be enabled by default");
 assert.match(app, /winisland\.preferencesVersion/, "the hover default migration must be versioned");
 assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations must migrate from the old off-by-default setting");
 
+assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");
+assert.doesNotMatch(css, /transform:scale\(var\(--island-scale/, "island scale must not be a paint-only transform");
+assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \.island \{ border-radius: 999px !important; \}/, "the compact island must remain a rounded pill");
 assert.match(app, /island\.getBoundingClientRect\(\)/, "native sizing must use the island's rendered bounds");
 assert.match(app, /window\.getComputedStyle\(shell\)/, "native sizing must include computed shell padding");
 assert.match(app, /paddingLeft[\s\S]*paddingRight[\s\S]*paddingTop[\s\S]*paddingBottom/, "all four shell gutters must be included");
