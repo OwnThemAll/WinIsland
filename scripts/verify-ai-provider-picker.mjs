@@ -27,12 +27,13 @@ assert.match(css, /\.chat-compose input\{[^}]*font-size:14px/);
 
 assert.match(native, /fn open_ai_provider_view/);
 for (const [provider,providerName,url] of [
-  ["qwen", "Qwen", "https://qwen.ai/qwenchat"],
   ["deepseek", "DeepSeek", "https://chat.deepseek.com/"],
   ["chatgpt", "ChatGPT", "https://chatgpt.com/"],
-  ["claude", "Claude", "https://claude.ai/"],
   ["gemini", "Gemini", "https://gemini.google.com/app"]
 ]) assert.ok(native.includes('"' + provider + '" => ("' + providerName + '", "' + url + '")'), "native routing must open " + provider);
+assert.match(app, /id: "qwen", name: "Qwen", note: "Сервис устанавливает минимальный возраст 18\+", accessible: false/);
+assert.match(app, /id: "claude", name: "Claude", note: "Сервис устанавливает минимальный возраст 18\+", accessible: false/);
+assert.doesNotMatch(native, /"qwen" =>|"claude" =>/, "18+ services must remain visible but not clickable for a teen");
 assert.match(native, /let browser_width =/);
 assert.match(native, /let browser_height =/);
 assert.match(native, /monitor_size\.width\.saturating_sub/);

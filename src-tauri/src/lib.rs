@@ -449,12 +449,10 @@ fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), 
     // Open only the official provider pages. WinIsland does not rewrite account
     // details, region settings, age checks, or any provider access controls.
     let (provider_name, target_url) = match provider.as_str() {
-        "qwen" => ("Qwen", "https://qwen.ai/qwenchat"),
         "deepseek" => ("DeepSeek", "https://chat.deepseek.com/"),
         "chatgpt" => ("ChatGPT", "https://chatgpt.com/"),
-        "claude" => ("Claude", "https://claude.ai/"),
         "gemini" => ("Gemini", "https://gemini.google.com/app"),
-        _ => return Err("Неизвестный ИИ-сервис.".to_string()),
+        _ => return Err("Этот сервис недоступен для текущего выбора.".to_string()),
     };
 
     let main = app.get_webview_window("main")

@@ -503,18 +503,16 @@ function FullscreenCatOverlay() {
 }
 
 const AI_PROVIDER_URLS: Record<string, string> = {
-  qwen: "https://qwen.ai/qwenchat",
   deepseek: "https://chat.deepseek.com/",
   chatgpt: "https://chatgpt.com/",
-  claude: "https://claude.ai/",
   gemini: "https://gemini.google.com/app"
 };
 
 const AI_PROVIDER_CARDS = [
-  { id: "qwen", name: "Qwen", note: "Вход и допустимость аккаунта проверяет сам сервис", accessible: true },
+  { id: "qwen", name: "Qwen", note: "Сервис устанавливает минимальный возраст 18+", accessible: false },
   { id: "deepseek", name: "DeepSeek", note: "Условия, вход и согласие представителя — на стороне сервиса", accessible: true },
   { id: "chatgpt", name: "ChatGPT", note: "Условия возраста и аккаунта проверяет сам сервис", accessible: true },
-  { id: "claude", name: "Claude", note: "Возрастные и региональные условия проверяет сам сервис", accessible: true },
+  { id: "claude", name: "Claude", note: "Сервис устанавливает минимальный возраст 18+", accessible: false },
   { id: "gemini", name: "Gemini", note: "Доступность аккаунта и отдельных функций определяет Google", accessible: true }
 ] as const;
 
