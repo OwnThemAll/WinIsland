@@ -26,11 +26,11 @@ assert.match(css, /\.chat-message\{[^}]*font-size:14px/);
 assert.match(css, /\.chat-compose input\{[^}]*font-size:14px/);
 
 assert.match(native, /fn open_ai_provider_view/);
-for (const [provider,url] of [
-  ["deepseek", "https:\/\/chat\.deepseek\.com\/"],
-  ["chatgpt", "https:\/\/chatgpt\.com\/"],
-  ["gemini", "https:\/\/gemini\.google\.com\/app"]
-]) assert.match(native, new RegExp('"' + provider + '" => \("' + url + '"'), "native routing must open " + provider);
+for (const [provider,providerName,url] of [
+  ["deepseek", "DeepSeek", "https://chat.deepseek.com/"],
+  ["chatgpt", "ChatGPT", "https://chatgpt.com/"],
+  ["gemini", "Gemini", "https://gemini.google.com/app"]
+]) assert.ok(native.includes('"' + provider + '" => ("' + providerName + '", "' + url + '")'), "native routing must open " + provider);
 assert.match(native, /let browser_width =/);
 assert.match(native, /let browser_height =/);
 assert.match(native, /monitor_size\.width\.saturating_sub/);
