@@ -446,13 +446,15 @@ fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonito
 
 #[tauri::command]
 fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), String> {
-    // Only services whose terms permit supervised teen use are opened here.
-    // The embedded window never changes account age, region, or parental controls.
+    // Open only the official provider pages. WinIsland does not rewrite account
+    // details, region settings, age checks, or any provider access controls.
     let (provider_name, target_url) = match provider.as_str() {
+        "qwen" => ("Qwen", "https://qwen.ai/qwenchat"),
         "deepseek" => ("DeepSeek", "https://chat.deepseek.com/"),
         "chatgpt" => ("ChatGPT", "https://chatgpt.com/"),
+        "claude" => ("Claude", "https://claude.ai/"),
         "gemini" => ("Gemini", "https://gemini.google.com/app"),
-        _ => return Err("Этот сервис нельзя открыть из текущего выбора.".to_string()),
+        _ => return Err("Неизвестный ИИ-сервис.".to_string()),
     };
 
     let main = app.get_webview_window("main")

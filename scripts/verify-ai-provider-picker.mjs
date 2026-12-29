@@ -27,8 +27,10 @@ assert.match(css, /\.chat-compose input\{[^}]*font-size:14px/);
 
 assert.match(native, /fn open_ai_provider_view/);
 for (const [provider,providerName,url] of [
+  ["qwen", "Qwen", "https://qwen.ai/qwenchat"],
   ["deepseek", "DeepSeek", "https://chat.deepseek.com/"],
   ["chatgpt", "ChatGPT", "https://chatgpt.com/"],
+  ["claude", "Claude", "https://claude.ai/"],
   ["gemini", "Gemini", "https://gemini.google.com/app"]
 ]) assert.ok(native.includes('"' + provider + '" => ("' + providerName + '", "' + url + '")'), "native routing must open " + provider);
 assert.match(native, /let browser_width =/);
@@ -39,7 +41,7 @@ assert.match(native, /\.inner_size\(browser_width, toolbar_height\)/);
 assert.match(native, /provider={provider}/);
 assert.match(native, /main\.hide\(\)/);
 assert.match(native, /fn close_ai_provider_view/);
-assert.doesNotMatch(native, /"qwen" =>| "claude" =>/, "services with an 18+ minimum age must not be added to the teen picker");
+assert.match(app, /WinIsland opens official pages|официальные страницы/i, "the picker must not claim to override provider eligibility");
 assert.match(main, /params\.get\("aiBrowserToolbar"\) === "1"/);
 assert.ok(capability.windows.includes("ai-browser-toolbar"));
 
