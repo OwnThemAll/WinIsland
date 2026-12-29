@@ -78,7 +78,7 @@ assert.equal(mainWindow.height, expectedHeight, "the initial height must include
 
 console.log("Verified island hover expansion, clickable compact header, dedicated drag grip and native sizing.");
 
-assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \{[\s\S]*?clip-path: inset\(0 round 999px\) !important/ , "the compact WebView surface must be clipped to a pill");
-assert.match(css, /\.desktop-shell\.is-expanded \{[\s\S]*?clip-path: inset\(0 round 26px\) !important/, "the expanded WebView surface must keep rounded corners");
+assert.match(css, /\.desktop-shell \{\s*clip-path: none !important;/, "the transparent WebView surface must not apply a root-level rounded mask");
+assert.doesNotMatch(css, /\.desktop-shell:not\(\.is-expanded\) \{[^}]*clip-path: inset|\.desktop-shell\.is-expanded \{[^}]*clip-path: inset/, "the transparent root must not be clipped during the collapse transition");
 
 assert.match(app, /setAlwaysOnTop\(true\)/, "the floating island must remain above other windows while its panel expands");
