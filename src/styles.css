@@ -30,7 +30,7 @@
 .empty-state{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;border:1px dashed rgba(255,255,255,.12);border-radius:15px;color:#898593;text-align:center}.empty-state strong{color:#e5e0eb;font-size:13px}.empty-state span{max-width:340px;font-size:10px;line-height:1.5}
 .clip-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.clip-item{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid rgba(255,255,255,.075);border-radius:12px;background:rgba(255,255,255,.03)}.clip-item p{flex:1;min-width:0;max-height:70px;margin:0;overflow:auto;color:#d4d0dc;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .status-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid rgba(var(--accent-rgb),.2);border-radius:20px;background:rgba(var(--accent-rgb),.07);color:#c9baff;font-size:9px;white-space:nowrap}
-.chat-page{height:100%;display:flex;flex-direction:column}.chat-messages{flex:1;min-height:200px;max-height:300px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;padding:4px 3px 12px}.chat-message{max-width:88%;padding:11px 13px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(255,255,255,.045);color:#d9d5e1;font-size:11px;line-height:1.55;white-space:pre-wrap}.chat-message.user{align-self:flex-end;border-color:rgba(var(--accent-rgb),.22);background:rgba(var(--accent-rgb),.12)}.chat-compose{display:flex;gap:8px;padding-top:10px}.chat-compose input{min-width:0;flex:1;height:39px;padding:0 12px;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:rgba(255,255,255,.045);font-size:11px}.chat-compose .primary-button{width:40px;padding:0}
+.chat-page{height:100%;display:flex;flex-direction:column}.chat-messages{flex:1;min-height:200px;max-height:300px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;padding:4px 3px 12px}.chat-message{max-width:88%;padding:12px 14px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(255,255,255,.045);color:#f0edf5;font-size:14px;line-height:1.55;white-space:pre-wrap}.chat-message.user{align-self:flex-end;border-color:rgba(var(--accent-rgb),.22);background:rgba(var(--accent-rgb),.12)}.chat-compose{display:flex;gap:8px;padding-top:10px}.chat-compose input{min-width:0;flex:1;height:44px;padding:0 13px;border:1px solid rgba(255,255,255,.14);border-radius:11px;background:rgba(255,255,255,.06);font-size:14px}.chat-compose .primary-button{width:44px;padding:0}
 .notes-area{width:100%;height:330px;resize:none;padding:15px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.035);color:#eeeaf5;font-size:12px;line-height:1.7}.notes-area::placeholder,.chat-compose input::placeholder{color:#777481}
 .timer-page{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}.timer-display{font-size:76px;font-weight:300;letter-spacing:-.06em;font-variant-numeric:tabular-nums;text-shadow:0 0 35px rgba(var(--accent-rgb),.15)}.timer-presets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.timer-presets button{padding:8px 13px;border:1px solid rgba(255,255,255,.09);border-radius:20px;background:rgba(255,255,255,.04);color:#aaa6b4;font-size:10px;transition:all .2s ease}.timer-presets button.selected{border-color:rgba(var(--accent-rgb),.4);background:rgba(var(--accent-rgb),.14);color:#eee8ff}.timer-actions{display:flex;gap:10px}.timer-actions button{min-width:95px;min-height:38px}
 .weather-card{min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(var(--accent-rgb),.2);border-radius:17px;background:radial-gradient(circle at 50% 10%,rgba(var(--accent-rgb),.2),transparent 55%),rgba(255,255,255,.025)}.weather-card>svg{color:#f4c879}.weather-card>strong{font-size:54px;font-weight:300;letter-spacing:-.05em}.weather-card>span{color:#aaa6b4;font-size:11px}.weather-stats{width:90%;display:flex;justify-content:space-around;gap:7px;margin-top:14px;padding-top:13px;border-top:1px solid rgba(255,255,255,.08)}.weather-stats span{display:flex;flex-direction:column;gap:5px;color:#85818e;font-size:9px;text-align:center}.weather-stats b{color:#e4dfeb;font-size:11px}
@@ -510,9 +510,8 @@
 
 
 /* Large desktop companion: a compact transparent window that can roam across the monitor. */
-.companion-overlay-shell{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;overflow:visible;background:transparent;user-select:none;-webkit-user-select:none;pointer-events:auto;cursor:grab;touch-action:none}
-.companion-pet-hitbox{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 8px 8px rgba(0,0,0,.24));pointer-events:auto;cursor:grab}
-.companion-pet-hitbox:active{cursor:grabbing}
+.companion-overlay-shell{position:fixed;inset:0;display:block;width:100vw;height:100vh;min-width:0;min-height:0;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;pointer-events:none;touch-action:none}
+.companion-pet-hitbox{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 8px 8px rgba(0,0,0,.24));pointer-events:none;will-change:transform}
 .companion-pet-svg{display:block;width:100%;height:100%;overflow:visible;image-rendering:pixelated;transform:scaleX(var(--pet-direction));transform-origin:center}
 .pet-tail{transform-origin:34px 92px;animation:companion-tail-sway 1.9s ease-in-out infinite}
 .pet-body{transform-origin:87px 92px;animation:companion-body-bob .42s ease-in-out infinite}
@@ -531,34 +530,34 @@
 @keyframes companion-legs-walk{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}
 @keyframes companion-idle-tilt{0%,100%{transform:rotate(0)}45%{transform:rotate(-3deg)}70%{transform:rotate(2deg)}}
 
-/* AI provider picker: all choices remain visible, while restricted services are disabled. */
-.ai-select-page{height:100%;display:flex;flex-direction:column;gap:12px}
-.ai-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ai-provider-card{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:82px;padding:12px;border:1px solid rgba(255,255,255,.095);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.025));color:#f3f0f8;text-align:left;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+/* AI service picker: clearer typography and larger tap targets. */
+.ai-select-page{height:100%;display:flex;flex-direction:column;gap:14px}
+.ai-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.ai-provider-card{position:relative;display:flex;align-items:center;gap:11px;min-width:0;min-height:94px;padding:14px;border:1px solid rgba(255,255,255,.11);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.03));color:#f7f5fa;text-align:left;transition:transform .18s ease,border-color .18s ease,background .18s ease}
 button.ai-provider-card{cursor:pointer}
 button.ai-provider-card:hover{transform:translateY(-2px);border-color:rgba(var(--accent-rgb),.45);background:rgba(var(--accent-rgb),.09)}
-.ai-provider-card.is-unavailable{opacity:.62;filter:saturate(.6);cursor:not-allowed}
-.ai-provider-mark{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:rgba(255,255,255,.08);font-size:23px;font-weight:800;letter-spacing:-.06em}
+.ai-provider-card.is-unavailable{opacity:.7;filter:saturate(.7);cursor:not-allowed}
+.ai-provider-mark{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:rgba(255,255,255,.08);font-size:24px;font-weight:800;letter-spacing:-.06em}
 .ai-provider-mark-qwen{color:#f6c75e;background:rgba(246,199,94,.12)}
 .ai-provider-mark-deepseek{color:#83c9ff;background:rgba(75,157,234,.13)}
 .ai-provider-mark-chatgpt{color:#8be0b8;background:rgba(54,174,128,.14)}
 .ai-provider-mark-claude{color:#f1a16e;background:rgba(224,129,75,.14)}
 .ai-provider-mark-gemini{color:#a7adff;background:rgba(113,128,255,.15)}
-.ai-provider-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-.ai-provider-copy strong{font-size:14px;line-height:1.2}
-.ai-provider-copy small{color:#c9c4d2;font-size:10px;line-height:1.25}
-.ai-provider-copy em{color:#898493;font-size:9px;font-style:normal;line-height:1.3}
-.ai-provider-arrow,.ai-provider-lock{flex:0 0 auto;color:#aaa5b5;font-size:17px}
-.ai-age-note{margin:0;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.025);color:#9e99a8;font-size:10px;line-height:1.5}
-.ai-browser-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:100%;min-width:0;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(19,18,26,.98);color:#f4f1f8;font-family:"Segoe UI",Arial,sans-serif}
-.ai-browser-toolbar strong{overflow:hidden;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
-.ai-browser-toolbar button{min-height:31px;padding:0 10px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:rgba(255,255,255,.06);color:#e9e5ef;font-size:11px;white-space:nowrap}
+.ai-provider-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.ai-provider-copy strong{font-size:16px;line-height:1.25}
+.ai-provider-copy small{color:#e0dce8;font-size:12px;line-height:1.35}
+.ai-provider-copy em{color:#c2bdcc;font-size:11px;font-style:normal;line-height:1.35}
+.ai-provider-arrow,.ai-provider-lock{flex:0 0 auto;color:#c5c0ce;font-size:18px}
+.ai-age-note{margin:0;padding:11px 13px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035);color:#ded9e7;font-size:12px;line-height:1.55}
+.ai-browser-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:100%;min-width:0;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(19,18,26,.98);color:#f4f1f8;font-family:"Segoe UI",Arial,sans-serif}
+.ai-browser-toolbar strong{overflow:hidden;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
+.ai-browser-toolbar button{min-height:36px;padding:0 13px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:rgba(255,255,255,.06);color:#e9e5ef;font-size:13px;white-space:nowrap}
 .ai-browser-toolbar button:hover{background:rgba(255,255,255,.13)}
 .ai-browser-back{margin-right:auto}
 .ai-browser-external{flex:0 0 auto}
-.ai-browser-error{position:absolute;top:100%;left:10px;z-index:5;max-width:90%;padding:5px 8px;border-radius:7px;background:rgba(120,30,30,.95);color:#fff;font-size:10px}
+.ai-browser-error{position:absolute;top:100%;left:10px;z-index:5;max-width:90%;padding:6px 9px;border-radius:7px;background:rgba(120,30,30,.95);color:#fff;font-size:12px}
 .companion-overlay-error{position:absolute;left:2px;right:2px;bottom:0;padding:2px 4px;border-radius:5px;background:rgba(120,30,30,.9);color:white;font-size:8px;line-height:1.2;text-align:center}
-@media(max-width:420px){.ai-provider-grid{grid-template-columns:1fr}.ai-provider-card{min-height:70px}}
+@media(max-width:420px){.ai-provider-grid{grid-template-columns:1fr}.ai-provider-card{min-height:82px}}
 
 
 
@@ -568,30 +567,22 @@ button.ai-provider-card:hover{transform:translateY(-2px);border-color:rgba(var(-
 .desktop-shell:not(.is-expanded) .island { border-radius: 999px !important; }
 .desktop-shell.is-expanded .island { border-radius: 26px !important; }
 
-/* Explicitly clip the floating window content to its rounded island silhouette. */
+/* Round only the visible island card. Clipping the transparent WebView root
+   during the expanded-to-compact resize can shear the capsule while the
+   native window is still shrinking. */
 .desktop-shell:not(.is-expanded) .island {
   overflow: hidden !important;
   border-radius: 999px !important;
-  clip-path: inset(0 round 999px) !important;
+  clip-path: none !important;
 }
 .desktop-shell.is-expanded .island {
   overflow: hidden !important;
   border-radius: 26px !important;
-  clip-path: inset(0 round 26px) !important;
+  clip-path: none !important;
 }
-
-
-
-/* Shape the actual transparent WebView surface, not only the inner island card. */
-html, body, #root {
+html, body, #root, .desktop-shell {
   background: transparent !important;
 }
 .desktop-shell {
-  background: transparent !important;
-}
-.desktop-shell:not(.is-expanded) {
-  clip-path: inset(0 round 999px) !important;
-}
-.desktop-shell.is-expanded {
-  clip-path: inset(0 round 26px) !important;
+  clip-path: none !important;
 }

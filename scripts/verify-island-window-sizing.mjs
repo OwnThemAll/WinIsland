@@ -56,9 +56,10 @@ assert.match(app, /migrateHoverDefault\s*\?\s*true/, "existing installations mus
 
 assert.match(css, /zoom:var\(--island-scale,\.56\)/, "island scale must participate in layout and native hit testing");
 assert.doesNotMatch(css, /transform:scale\(var\(--island-scale/, "island scale must not be a paint-only transform");
-assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \.island \{ border-radius: 999px !important; \}/, "the compact island must remain a rounded pill");
-assert.match(css, /clip-path: inset\(0 round 999px\) !important/, "the compact shape must be clipped to a pill silhouette");
-assert.match(css, /clip-path: inset\(0 round 26px\) !important/, "the expanded shape must be clipped to rounded corners");
+assert.match(css, /\.desktop-shell:not\(\.is-expanded\) \.island \{[^}]*border-radius: 999px !important;/, "the compact island must remain a rounded pill");
+assert.match(css, /\.desktop-shell\.is-expanded \.island \{[^}]*border-radius: 26px !important;/, "the expanded island must keep rounded corners");
+assert.match(css, /\.desktop-shell \{\s*clip-path: none !important;/, "the transparent root must not clip the island during native window resizing");
+assert.doesNotMatch(css, /\.desktop-shell(?::not\(\.is-expanded\)|\.is-expanded)?\s*\{[^}]*clip-path: inset/, "root-level clip-path must not shear the island when collapsing");
 assert.match(app, /island\.getBoundingClientRect\(\)/, "native sizing must use the island's rendered bounds");
 assert.match(app, /window\.getComputedStyle\(shell\)/, "native sizing must include computed shell padding");
 assert.match(app, /paddingLeft[\s\S]*paddingRight[\s\S]*paddingTop[\s\S]*paddingBottom/, "all four shell gutters must be included");

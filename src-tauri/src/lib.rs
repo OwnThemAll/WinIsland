@@ -458,25 +458,42 @@ fn get_companion_monitor_bounds(app: tauri::AppHandle) -> Result<CompanionMonito
 
 #[tauri::command]
 fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), String> {
-    // Only the age-appropriate, guardian-consent-gated ChatGPT entry is enabled
-    // in the picker. Do not silently accept arbitrary external URLs here.
-    let target_url = match provider.as_str() {
-        "chatgpt" => "https://chatgpt.com/",
-        _ => return Err("Этот ИИ-сервис недоступен в текущем выборе.".to_string()),
+    // Only services whose terms permit supervised teen use are opened here.
+    // The embedded window never changes account age, region, or parental controls.
+    let (provider_name, target_url) = match provider.as_str() {
+        "deepseek" => ("DeepSeek", "https://chat.deepseek.com/"),
+        "chatgpt" => ("ChatGPT", "https://chatgpt.com/"),
+        "gemini" => ("Gemini", "https://gemini.google.com/app"),
+        _ => return Err("Этот сервис нельзя открыть из текущего выбора.".to_string()),
     };
 
     let main = app.get_webview_window("main")
         .ok_or_else(|| "Не найдено главное окно WinIsland.".to_string())?;
-    let main_position = main.outer_position()
-        .map_err(|error| format!("Не удалось определить положение WinIsland: {error}"))?;
-    let main_size = main.inner_size()
-        .map_err(|error| format!("Не удалось определить размер WinIsland: {error}"))?;
-    let scale = main.scale_factor()
-        .map_err(|error| format!("Не удалось определить масштаб экрана: {error}"))?
-        .max(0.5);
+    let monitor = main.current_monitor()
+        .map_err(|error| format!("Не удалось определить монитор WinIsland: {error}"))?
+        .or(main.primary_monitor()
+            .map_err(|error| format!("Не удалось определить основной монитор: {error}"))?)
+        .ok_or_else(|| "Не найден монитор для окна ИИ.".to_string())?;
+    let monitor_position = monitor.position();
+    let monitor_size = monitor.size();
+    let scale = monitor.scale_factor().max(0.5);
+    let logical_monitor_width = f64::from(monitor_size.width) / scale;
+    let logical_monitor_height = f64::from(monitor_size.height) / scale;
     let toolbar_height = 48.0;
-    let toolbar_height_px = (toolbar_height * scale).ceil() as u32;
-    let page_height_px = main_size.height.saturating_sub(toolbar_height_px).max(100);
+    let total_height = (logical_monitor_height * 0.86)
+        .min(900.0)
+        .max(520.0)
+        .min((logical_monitor_height - 24.0).max(320.0));
+    let browser_width = (logical_monitor_width * 0.86)
+        .min(1180.0)
+        .max(620.0)
+        .min((logical_monitor_width - 24.0).max(360.0));
+    let browser_height = (total_height - toolbar_height).max(260.0);
+    let width_px = (browser_width * scale).round().max(1.0) as u32;
+    let total_height_px = (total_height * scale).round().max(1.0) as u32;
+    let toolbar_height_px = (toolbar_height * scale).round().max(1.0) as i32;
+    let left = monitor_position.x + (monitor_size.width.saturating_sub(width_px) / 2) as i32;
+    let top = monitor_position.y + (monitor_size.height.saturating_sub(total_height_px) / 2) as i32;
 
     if let Some(existing) = app.get_webview_window("ai-provider") {
         existing.close().map_err(|error| format!("Не удалось закрыть предыдущую страницу ИИ: {error}"))?;
@@ -492,11 +509,8 @@ fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), 
         "ai-provider",
         WebviewUrl::External(url),
     )
-    .title("WinIsland · ChatGPT")
-    .inner_size(
-        f64::from(main_size.width) / scale,
-        f64::from(page_height_px) / scale,
-    )
+    .title(format!("WinIsland · {provider_name}"))
+    .inner_size(browser_width, browser_height)
     .decorations(false)
     .transparent(false)
     .shadow(false)
@@ -506,21 +520,19 @@ fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), 
     .focused(false)
     .visible(false)
     .build()
-    .map_err(|error| format!("Не удалось открыть страницу ChatGPT: {error}"))?;
-    browser.set_position(PhysicalPosition::new(
-        main_position.x,
-        main_position.y + toolbar_height_px as i32,
-    )).map_err(|error| format!("Не удалось расположить страницу ChatGPT: {error}"))?;
+    .map_err(|error| format!("Не удалось открыть страницу {provider_name}: {error}"))?;
+    browser.set_position(PhysicalPosition::new(left, top + toolbar_height_px))
+        .map_err(|error| format!("Не удалось расположить страницу {provider_name}: {error}"))?;
 
     let toolbar = WebviewWindowBuilder::new(
         &app,
         "ai-browser-toolbar",
-        WebviewUrl::App("index.html?aiBrowserToolbar=1".into()),
+        WebviewUrl::App(format!("index.html?aiBrowserToolbar=1&provider={provider}").into()),
     )
     .title("WinIsland · Навигация ИИ")
-    .inner_size(f64::from(main_size.width) / scale, toolbar_height)
+    .inner_size(browser_width, toolbar_height)
     .decorations(false)
-    .transparent(true)
+    .transparent(false)
     .shadow(false)
     .always_on_top(true)
     .resizable(false)
@@ -529,15 +541,14 @@ fn open_ai_provider_view(app: tauri::AppHandle, provider: String) -> Result<(), 
     .visible(false)
     .build()
     .map_err(|error| format!("Не удалось создать панель возврата к выбору ИИ: {error}"))?;
-    toolbar.set_position(main_position)
+    toolbar.set_position(PhysicalPosition::new(left, top))
         .map_err(|error| format!("Не удалось расположить панель навигации ИИ: {error}"))?;
 
-    browser.show().map_err(|error| format!("Не удалось показать страницу ChatGPT: {error}"))?;
+    browser.show().map_err(|error| format!("Не удалось показать страницу {provider_name}: {error}"))?;
     toolbar.show().map_err(|error| format!("Не удалось показать панель навигации ИИ: {error}"))?;
     main.hide().map_err(|error| format!("Не удалось временно скрыть островок: {error}"))?;
     Ok(())
 }
-
 #[tauri::command]
 fn close_ai_provider_view(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(toolbar) = app.get_webview_window("ai-browser-toolbar") {
