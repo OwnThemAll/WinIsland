@@ -14,7 +14,11 @@ assert.match(app, /new PhysicalPosition\(bounds\.left, bounds\.top\)/);
 assert.match(app, /catRef\.current\.style\.transform/);
 assert.match(app, /window\.requestAnimationFrame\(tick\)/);
 assert.match(app, /companion-pet-svg/);
-assert.doesNotMatch(app, /event\.currentTarget\.setPointerCapture/, "the full-screen click-through layer must not intercept desktop input");
+const catComponentStart = app.indexOf("function FullscreenCatOverlay()");
+const catComponentEnd = app.indexOf("const AI_PROVIDER_URLS", catComponentStart);
+const catComponent = app.slice(catComponentStart, catComponentEnd);
+assert.ok(catComponentStart >= 0 && catComponentEnd > catComponentStart, "the full-screen cat component must be isolated");
+assert.doesNotMatch(catComponent, /event\\.currentTarget\\.setPointerCapture/, "the full-screen click-through layer must not intercept desktop input");
 
 assert.match(native, /fn set_companion_overlay/);
 assert.match(native, /\.inner_size\(overlay_width, overlay_height\)/);

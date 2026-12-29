@@ -311,31 +311,24 @@ fn set_companion_overlay(
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
     let scale = monitor.scale_factor().max(0.5);
-    let cat_width = f64::from(size);
-    let cat_height = cat_width * (140.0 / 180.0);
-    let cat_width_px = (cat_width * scale).ceil() as i64;
-    let cat_height_px = (cat_height * scale).ceil() as i64;
-    let margin = (30.0 * scale).ceil() as i64;
-    let initial_x = (i64::from(monitor_position.x) + i64::from(monitor_size.width) - cat_width_px - margin)
-        .max(i64::from(monitor_position.x)) as i32;
-    let initial_y = (i64::from(monitor_position.y) + i64::from(monitor_size.height) - cat_height_px - margin)
-        .max(i64::from(monitor_position.y)) as i32;
+    let overlay_width = f64::from(monitor_size.width) / scale;
+    let overlay_height = f64::from(monitor_size.height) / scale;
 
     let overlay_url = format!(
         "index.html?companion=1&size={}&color=%23{}",
         size,
         color.trim_start_matches('#')
     );
-    let (overlay, is_new) = if let Some(existing) = app.get_webview_window("companion-overlay") {
-        (existing, false)
+    let overlay = if let Some(existing) = app.get_webview_window("companion-overlay") {
+        existing
     } else {
-        let created = WebviewWindowBuilder::new(
+        WebviewWindowBuilder::new(
             &app,
             "companion-overlay",
             WebviewUrl::App(overlay_url.into()),
         )
         .title("WinIsland desktop cat")
-        .inner_size(cat_width, cat_height)
+        .inner_size(overlay_width, overlay_height)
         .decorations(false)
         .transparent(true)
         .no_redirection_bitmap(true)
@@ -346,8 +339,7 @@ fn set_companion_overlay(
         .focused(false)
         .visible(false)
         .build()
-        .map_err(|error| format!("Не удалось создать окно котика: {error}"))?;
-        (created, true)
+        .map_err(|error| format!("Не удалось создать полноэкранный слой котика: {error}"))?
     };
 
     overlay.set_decorations(false)
@@ -356,22 +348,18 @@ fn set_companion_overlay(
         .map_err(|error| format!("Не удалось отключить тень окна котика: {error}"))?;
     overlay.set_always_on_top(true)
         .map_err(|error| format!("Не удалось закрепить котика поверх окон: {error}"))?;
-    overlay.set_size(LogicalSize::new(cat_width, cat_height))
-        .map_err(|error| format!("Не удалось изменить размер окна котика: {error}"))?;
-    // The cat is drawn in this same small transparent window. It receives
-    // pointer input directly, so no second transparent drag window can cover it.
-    overlay.set_ignore_cursor_events(false)
-        .map_err(|error| format!("Не удалось включить перетаскивание котика: {error}"))?;
-    if is_new || !overlay.is_visible().unwrap_or(false) {
-        overlay.set_position(PhysicalPosition::new(initial_x, initial_y))
-            .map_err(|error| format!("Не удалось разместить окно котика: {error}"))?;
-    }
+    overlay.set_size(LogicalSize::new(overlay_width, overlay_height))
+        .map_err(|error| format!("Не удалось растянуть слой котика на монитор: {error}"))?;
+    overlay.set_position(PhysicalPosition::new(monitor_position.x, monitor_position.y))
+        .map_err(|error| format!("Не удалось разместить слой котика на мониторе: {error}"))?;
+    // The full-monitor native window is transparent and click-through so it
+    // cannot intercept normal desktop work. Only the cat is painted in WebView.
+    overlay.set_ignore_cursor_events(true)
+        .map_err(|error| format!("Не удалось включить сквозные клики слоя котика: {error}"))?;
     overlay.emit("winisland-companion-update", &config)
         .map_err(|error| format!("Не удалось передать настройки котику: {error}"))?;
     overlay.show().map_err(|error| format!("Не удалось показать котика: {error}"))?;
 
-    // Keep the interactive island above the transparent pet when they overlap.
-    let _ = main.set_always_on_top(true);
     Ok(())
 }
 
